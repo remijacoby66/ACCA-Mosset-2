@@ -146,7 +146,7 @@
             <div class="flex items-center gap-1.5 sm:gap-2">
                 <span id="fb-badge" class="hidden md:inline-block text-[10px] font-extrabold px-2.5 py-1 rounded-full bg-white/15 text-emerald-100 whitespace-nowrap">● Direct</span>
                 <input type="date" id="dt" class="rounded-xl px-2.5 py-1.5 text-xs sm:text-sm font-extrabold bg-white/15 border border-white/25 w-[124px] sm:w-auto transition" style="color:#fff;color-scheme:dark">
-                <select id="ses-sel" title="Moment de la journée" class="rounded-xl px-2.5 py-1.5 text-xs sm:text-sm font-extrabold bg-amber-500/30 border border-amber-300/40" style="color:#fef08a;width:auto" onchange="setSession(this.value)">
+                <select id="ses-sel" title="Moment de la journée (bascule auto à 12h)" class="rounded-xl px-2.5 py-1.5 text-xs sm:text-sm font-extrabold bg-amber-500/30 border border-amber-300/40" style="color:#fef08a;width:auto" onchange="setSession(this.value, true)">
                     <option value="1" class="text-slate-900">Matin</option>
                     <option value="2" class="text-slate-900">Après-midi</option>
                 </select>
@@ -234,6 +234,24 @@
         const now = new Date();
         const yr = now.getFullYear();
 
+        /* ---------- PÉRIODE SELON L'HEURE (>= 12h = APRÈS-MIDI) ---------- */
+        const getTimeBasedSession = (refDate = new Date()) => (refDate.getHours() >= 12 ? '2' : '1');
+        let manualSessionLock = false;
+
+        function slugifyLogin(prenom, nom, fallbackId = '') {
+            const base = `${prenom || ''}.${nom || ''}`
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .toLowerCase()
+                .replace(/[^a-z0-9]+/g, '.')
+                .replace(/^\.+|\.+$/g, '');
+            return base || fallbackId || ('chasseur.' + Math.floor(100 + Math.random() * 900));
+        }
+
+        function randomPin4() {
+            return String(Math.floor(1000 + Math.random() * 9000));
+        }
+
         /* ---------- CALENDRIER : JOURS DE CHASSE (MER, SAM, DIM + FÉRIÉS) ---------- */
         const pad2 = n => String(n).padStart(2, '0');
         const toIsoDate = d => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
@@ -262,23 +280,17 @@
 
         function getFrenchHolidaysSet(year) {
             const set = new Set([
-                `${year}-01-01`, // Jour de l'an
-                `${year}-05-01`, // Fête du Travail
-                `${year}-05-08`, // Victoire 1945
-                `${year}-07-14`, // Fête nationale
-                `${year}-08-15`, // Assomption
-                `${year}-11-01`, // Toussaint
-                `${year}-11-11`, // Armistice
-                `${year}-12-25`  // Noël
+                `${year}-01-01`, `${year}-05-01`, `${year}-05-08`, `${year}-07-14`,
+                `${year}-08-15`, `${year}-11-01`, `${year}-11-11`, `${year}-12-25`
             ]);
             const easter = getEasterSunday(year);
             const addDays = (baseDate, offset) => {
                 const x = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate() + offset);
                 set.add(toIsoDate(x));
             };
-            addDays(easter, 1);  // Lundi de Pâques
-            addDays(easter, 39); // Jeudi de l'Ascension
-            addDays(easter, 50); // Lundi de Pentecôte
+            addDays(easter, 1);
+            addDays(easter, 39);
+            addDays(easter, 50);
             return set;
         }
 
@@ -293,7 +305,7 @@
 
         function getHuntDayInfo(iso) {
             const dtObj = parseIsoDate(iso);
-            const dow = dtObj.getDay(); // 0=dim, 3=mer, 6=sam
+            const dow = dtObj.getDay();
             const holiday = isFrenchHoliday(iso);
             const isWedSatSun = dow === 3 || dow === 6 || dow === 0;
             const isHuntDay = isWedSatSun || holiday;
@@ -367,18 +379,9 @@
         ];
 
         const MOS = [
-            [42.6948, 2.3155],
-            [42.7075, 2.3010],
-            [42.7115, 2.2740],
-            [42.6960, 2.2510],
-            [42.6730, 2.2440],
-            [42.6515, 2.2535],
-            [42.6415, 2.2810],
-            [42.6425, 2.3160],
-            [42.6475, 2.3480],
-            [42.6530, 2.3755],
-            [42.6675, 2.3845],
-            [42.6845, 2.3760],
+            [42.6948, 2.3155], [42.7075, 2.3010], [42.7115, 2.2740], [42.6960, 2.2510],
+            [42.6730, 2.2440], [42.6515, 2.2535], [42.6415, 2.2810], [42.6425, 2.3160],
+            [42.6475, 2.3480], [42.6530, 2.3755], [42.6675, 2.3845], [42.6845, 2.3760],
             [42.6935, 2.3495]
         ];
 
@@ -465,12 +468,22 @@
             if (!Array.isArray(base.hunters)) base.hunters = [];
             else {
                 base.hunters = base.hunters.filter(Boolean);
+                const seenLogins = new Set();
                 base.hunters.forEach(h => {
                     if (h.permis == null) h.permis = '';
                     if (h.naissance == null) h.naissance = '';
                     if (h.adresse == null) h.adresse = '';
                     if (h.permisPhoto == null) h.permisPhoto = '';
                     if (h.present == null) h.present = false;
+                    let login = String(h.identifiant || '').trim().toLowerCase() || slugifyLogin(h.prenom, h.nom, h.id);
+                    if (seenLogins.has(login)) {
+                        const suffix = String(h.id || '').slice(-3) || String(Math.floor(10 + Math.random() * 89));
+                        login = `${login}.${suffix}`;
+                    }
+                    seenLogins.add(login);
+                    h.identifiant = login;
+                    const cleanPin = String(h.pin || '').replace(/\D/g, '');
+                    h.pin = cleanPin.length >= 4 ? cleanPin.slice(0, 6) : randomPin4();
                 });
             }
             if (!Array.isArray(base.tags)) base.tags = DEF().tags;
@@ -514,24 +527,28 @@
         s = normalizeState(s);
 
         let D = new Date(Date.now() - now.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
-        let SESS = '1';
+        let SESS = getTimeBasedSession(now);
         let map, cur, BL, ML, TL, ZL, DL, mosPoly, tab = 'carte', mode = null, draft = [], PH = '';
         let gs = 'A';
         let eqFilter = '';
         let postFilter = 'all';
 
-        const clearInitialZoneSelection = () => {
+        const clearInitialZoneSelection = (syncRemoteSession = false) => {
+            const currentSess = manualSessionLock ? SESS : getTimeBasedSession(new Date());
+            SESS = currentSess;
             if (s.battues && s.battues[D]) {
-                s.battues[D].activeSession = '1';
+                s.battues[D].activeSession = currentSess;
                 if (s.battues[D].sessions) {
                     ['1', '2'].forEach(sn => {
                         if (s.battues[D].sessions[sn]) s.battues[D].sessions[sn].zoneId = '';
                     });
                 }
             }
-            SESS = '1';
+            if (syncRemoteSession) {
+                ensureDayRecord(D).activeSession = currentSess;
+            }
         };
-        clearInitialZoneSelection();
+        clearInitialZoneSelection(false);
 
         const save = (pushCloud = true) => {
             try {
@@ -554,7 +571,10 @@
                 s = normalizeState(remote);
                 if (!initialRemoteDone) {
                     initialRemoteDone = true;
-                    clearInitialZoneSelection();
+                    clearInitialZoneSelection(false);
+                } else if (!manualSessionLock) {
+                    const rec = ensureDayRecord(D);
+                    SESS = rec.activeSession || getTimeBasedSession(new Date());
                 }
                 try { localStorage.setItem(K, JSON.stringify(s)); } catch (e) {}
                 setFbBadge('● En direct', false);
@@ -570,9 +590,10 @@
         });
 
         function ensureDayRecord(d = D) {
+            const defaultSess = getTimeBasedSession(new Date());
             if (!s.battues[d]) {
                 s.battues[d] = {
-                    activeSession: '1',
+                    activeSession: defaultSess,
                     sessions: {
                         '1': { zoneId: '', secteur: '', consignes: 'Tir fichant 30° - gilet fluo - arme déchargée hors poste', as: {}, trackers: [] },
                         '2': { zoneId: '', secteur: '', consignes: 'Tir fichant 30° - gilet fluo - arme déchargée hors poste', as: {}, trackers: [] }
@@ -602,15 +623,16 @@
             if (!rec.sessions['2']) rec.sessions['2'] = { zoneId: '', secteur: '', consignes: 'Tir fichant 30° - gilet fluo - arme déchargée hors poste', as: {}, trackers: [] };
             if (!Array.isArray(rec.sessions['1'].trackers)) rec.sessions['1'].trackers = [];
             if (!Array.isArray(rec.sessions['2'].trackers)) rec.sessions['2'].trackers = [];
-            if (!rec.activeSession) rec.activeSession = '1';
+            if (!rec.activeSession) rec.activeSession = defaultSess;
             return rec;
         }
 
         const day = (d = D, sess = SESS) => ensureDayRecord(d).sessions[sess];
         const sessLabel = (sn = SESS) => sn == '2' ? 'Après-midi' : 'Matin';
 
-        function setSession(v) {
+        function setSession(v, isManual = true) {
             SESS = v == '2' ? '2' : '1';
+            if (isManual) manualSessionLock = true;
             const rec = ensureDayRecord(D);
             rec.activeSession = SESS;
             if ($('ses-sel')) $('ses-sel').value = SESS;
@@ -618,6 +640,26 @@
             zones();
             render();
         }
+
+        function syncSessionWithClock() {
+            manualSessionLock = false;
+            const autoSess = getTimeBasedSession(new Date());
+            setSession(autoSess, false);
+        }
+
+        setInterval(() => {
+            if (manualSessionLock) return;
+            const clockSess = getTimeBasedSession(new Date());
+            if (clockSess !== SESS) {
+                const rec = ensureDayRecord(D);
+                SESS = clockSess;
+                rec.activeSession = clockSess;
+                if ($('ses-sel')) $('ses-sel').value = SESS;
+                save();
+                zones();
+                render();
+            }
+        }, 30000);
 
         function selectDayZone(zid) {
             day().zoneId = zid || '';
@@ -668,7 +710,6 @@
             return parts.join(' <span class="text-slate-400">·</span> ');
         };
 
-        /* Helpers prélèvements liés à un poste / chasseur pour la journée */
         const postKillsToday = (pid, hid) => {
             const p = s.postes.find(x => x.id == pid);
             const h = H(hid);
@@ -734,9 +775,7 @@
                 return `<button onclick="go('${k}')" class="flex items-center justify-center gap-1 rounded-2xl py-2.5 font-extrabold text-[11px] shrink-0 ${on ? 'px-3 text-white' : 'px-2 text-slate-400'}" style="min-width:${on ? '86px' : '38px'};transition:all .2s;${on ? 'background:linear-gradient(135deg,#1b4332,#2d6a4f);box-shadow:0 4px 12px #1b433260' : ''}"><svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${i}</svg>${on ? `<span>${l}</span>` : ''}</button>`;
             }).join('');
             render();
-            if (t == 'carte' && map) {
-                setTimeout(() => map.invalidateSize(), 100);
-            }
+            if (t == 'carte' && map) setTimeout(() => map.invalidateSize(), 100);
         }
 
         function syncMapZoneSelect() {
@@ -768,12 +807,7 @@
             };
             cur = BL.hyb.addTo(map);
             mosPoly = L.polygon(s.mossetPts, {
-                color: '#DC2626',
-                weight: 4,
-                opacity: 0.95,
-                fillColor: '#DC2626',
-                fillOpacity: 0.06,
-                interactive: false
+                color: '#DC2626', weight: 4, opacity: 0.95, fillColor: '#DC2626', fillOpacity: 0.06, interactive: false
             });
             syncMossetLayer();
             ZL = L.layerGroup().addTo(map);
@@ -830,8 +864,7 @@
                 id: 'tr' + Date.now(),
                 hunterId: hid,
                 zoneId: b.zoneId || '',
-                lat,
-                lng,
+                lat, lng,
                 radius: Math.max(20, Math.min(2000, +radius || 150))
             });
             save();
@@ -875,15 +908,10 @@
         function syncMossetLayer() {
             if (!map || !mosPoly) return;
             mosPoly.setLatLngs(s.mossetPts);
-            if (s.showMosset && mode != 'editMosset') {
-                mosPoly.addTo(map);
-            } else {
-                map.removeLayer(mosPoly);
-            }
+            if (s.showMosset && mode != 'editMosset') mosPoly.addTo(map);
+            else map.removeLayer(mosPoly);
             const btn = $('btn-mosset');
-            if (btn) {
-                btn.className = s.showMosset ? 'btn bg-red-600 shadow' : 'btn bg-slate-500 shadow';
-            }
+            if (btn) btn.className = s.showMosset ? 'btn bg-red-600 shadow' : 'btn bg-slate-500 shadow';
         }
 
         function toggleMosset() {
@@ -926,9 +954,7 @@
                 const m = L.marker(pt, {
                     draggable: true,
                     icon: L.divIcon({
-                        className: 'lf',
-                        iconSize: [18, 18],
-                        iconAnchor: [9, 9],
+                        className: 'lf', iconSize: [18, 18], iconAnchor: [9, 9],
                         html: `<div style="width:18px;height:18px;border-radius:999px;background:#DC2626;border:3px solid #fff;box-shadow:0 2px 6px #0008"></div>`
                     })
                 }).addTo(DL);
@@ -971,18 +997,11 @@
                 const h = H(tr.hunterId);
                 const rad = Math.max(20, Math.min(2000, +tr.radius || 150));
                 L.circle([tr.lat, tr.lng], {
-                    radius: rad,
-                    color: '#1d4ed8',
-                    weight: 2.5,
-                    dashArray: '5 4',
-                    fillColor: '#2563eb',
-                    fillOpacity: 0.18,
-                    interactive: false
+                    radius: rad, color: '#1d4ed8', weight: 2.5, dashArray: '5 4', fillColor: '#2563eb', fillOpacity: 0.18, interactive: false
                 }).addTo(TL);
                 L.marker([tr.lat, tr.lng], {
                     icon: L.divIcon({
-                        className: 'lf',
-                        iconSize: [0, 0],
+                        className: 'lf', iconSize: [0, 0],
                         html: `<div class="pm"><b style="background:#1d4ed8">🐕 ${E(hn(h) || 'Traqueur')}</b><i>Rayon ${rad} m</i></div>`
                     })
                 }).on('click', () => editTrackerModal(tr.id)).addTo(TL);
@@ -995,8 +1014,7 @@
                 const kTag = pk.length ? ` · 🦌 ${pk.map(x => E(x.sp)).join(', ')}` : '';
                 L.marker([p.lat, p.lng], {
                     icon: L.divIcon({
-                        className: 'lf',
-                        iconSize: [0, 0],
+                        className: 'lf', iconSize: [0, 0],
                         html: `<div class="pm"><b style="background:${pk.length ? '#B91C1C' : (h ? '#EA580C' : '#2D6A4F')}">${E(p.numero)}${p.photo ? ' 📷' : ''}${pk.length ? ' 🎯' : ''}</b>${(h || pk.length) ? `<i>${h ? E(hn(h)) : ''}${kTag}</i>` : ''}</div>`
                     })
                 }).on('click', () => pform(p.id)).addTo(ML);
@@ -1007,9 +1025,7 @@
             if (!ZL) return;
             ZL.clearLayers();
             const activeZoneId = day().zoneId;
-            const list = s.showAllZones
-                ? s.zones
-                : (activeZoneId ? s.zones.filter(z => z.id == activeZoneId) : []);
+            const list = s.showAllZones ? s.zones : (activeZoneId ? s.zones.filter(z => z.id == activeZoneId) : []);
             list.forEach(z => L.polygon(z.pts, { color: z.col, weight: 3, fillOpacity: .2 })
                 .bindTooltip(E(z.nom), { sticky: true })
                 .on('click', e => {
@@ -1146,22 +1162,13 @@
             const z1 = $('pf-z').value;
             const z2 = $('pf-z2').value;
             const p = {
-                numero: $('pf-n').value,
-                nom: $('pf-m').value,
-                zoneId: z1,
-                zone2Id: (z2 && z2 != z1) ? z2 : '',
-                zoneIds: [z1, (z2 && z2 != z1) ? z2 : ''].filter(Boolean),
-                lat: +$('pf-la').value,
-                lng: +$('pf-ln').value,
-                notes: $('pf-t').value,
-                photo: PH
+                numero: $('pf-n').value, nom: $('pf-m').value,
+                zoneId: z1, zone2Id: (z2 && z2 != z1) ? z2 : '', zoneIds: [z1, (z2 && z2 != z1) ? z2 : ''].filter(Boolean),
+                lat: +$('pf-la').value, lng: +$('pf-ln').value, notes: $('pf-t').value, photo: PH
             };
             if (!p.lat || !p.lng) return alert('Coordonnées manquantes.');
             if (id) Object.assign(s.postes.find(x => x.id == id), p);
-            else {
-                p.id = id = 'm' + Date.now();
-                s.postes.push(p);
-            }
+            else { p.id = id = 'm' + Date.now(); s.postes.push(p); }
             assign(id, $('pf-h').value, 1);
             closeM();
             save();
@@ -1228,11 +1235,7 @@
         }
 
         /* ---------- SCAN PERMIS DE CHASSER (QR + OCR) ---------- */
-        const cleanFieldLine = v => String(v || '')
-            .replace(/[\[\]|{}<>~`^_=+*\\]+/g, ' ')
-            .replace(/\s{2,}/g, ' ')
-            .trim();
-
+        const cleanFieldLine = v => String(v || '').replace(/[\[\]|{}<>~`^_=+*\\]+/g, ' ').replace(/\s{2,}/g, ' ').trim();
         const looksLikeNoise = v => {
             const t = cleanFieldLine(v);
             if (!t || t.length < 4) return true;
@@ -1246,12 +1249,10 @@
             const lines = txt.split('\n').map(l => cleanFieldLine(l)).filter(Boolean);
             const flat = lines.join(' ');
             const res = {};
-
             const mPerm = flat.match(/(?:permis\s*(?:de\s*chasser\s*)?(?:n[°o\.\*]*)?\s*[:\-]?\s*)([0-9A-Z\-]{5,20})/i)
                 || flat.match(/\b(\d{2,3}[\-\s]?\d{2,4}[\-\s]?\d{4,8})\b/)
                 || flat.match(/\b(\d{9,14})\b/);
             if (mPerm) res.permis = mPerm[1].replace(/\s+/g, '');
-
             const mNaissLine = txt.match(/(?:n[ée]\(?e?\)?\s*(?:le|à)?|naissance)\s*[:\-]?\s*([^\n]{4,50})/i);
             const mDate = flat.match(/\b(\d{2}[\/\.\-]\d{2}[\/\.\-]\d{4})\b/);
             if (mNaissLine && !looksLikeNoise(mNaissLine[1])) {
@@ -1259,12 +1260,9 @@
             } else if (mDate) {
                 const idx = flat.indexOf(mDate[1]);
                 const after = cleanFieldLine(flat.slice(idx + mDate[1].length, idx + mDate[1].length + 32))
-                    .replace(/^(?:à|a|en|au)\s+/i, '')
-                    .split(/\b(?:adresse|domicile|permis|délivr[ée])\b/i)[0]
-                    .trim();
+                    .replace(/^(?:à|a|en|au)\s+/i, '').split(/\b(?:adresse|domicile|permis|délivr[ée])\b/i)[0].trim();
                 res.naissance = (after && !looksLikeNoise(after)) ? `${mDate[1]} à ${after}` : mDate[1];
             }
-
             const mAdrLabeled = txt.match(/(?:^|\n)\s*(?:adresse|domicile|demeurant(?:\s+à)?)\s*[:\-]?\s*([^\n]{5,65})/i);
             const postalLine = lines.find(l => /\b\d{5}\s+[A-Za-zÀ-ÿ\-\s]{2,30}$/.test(l) && !looksLikeNoise(l));
             if (mAdrLabeled && !looksLikeNoise(mAdrLabeled[1])) {
@@ -1276,7 +1274,6 @@
                 const prevLine = (pIdx > 0 && lines[pIdx - 1] && !looksLikeNoise(lines[pIdx - 1]) && !/\d{2}[\/\.\-]\d{2}[\/\.\-]\d{4}/.test(lines[pIdx - 1])) ? lines[pIdx - 1] : '';
                 res.adresse = cleanFieldLine([prevLine, postalLine].filter(Boolean).join(', '));
             }
-
             const mNom = txt.match(/(?:^|\n)\s*NOM\s*[:\-]?\s*([A-ZÀ-Ÿ\-\s]{2,30})/i);
             const mPre = txt.match(/(?:^|\n)\s*PR[ÉE]NOMS?\s*[:\-]?\s*([A-Za-zÀ-ÿ\-\s]{2,30})/i);
             if (mNom && !looksLikeNoise(mNom[1])) res.nom = cleanFieldLine(mNom[1].split('\n')[0]).toUpperCase();
@@ -1284,17 +1281,12 @@
                 const rawP = cleanFieldLine(mPre[1].split('\n')[0]);
                 res.prenom = rawP.charAt(0).toUpperCase() + rawP.slice(1).toLowerCase();
             }
-
-            const setIf = (elId, v) => {
-                const el = $(elId);
-                if (el && v) el.value = v;
-            };
+            const setIf = (elId, v) => { const el = $(elId); if (el && v) el.value = v; };
             setIf(prefix + 'n', res.nom);
             setIf(prefix + 'p', res.prenom);
             setIf(prefix + 'perm', res.permis);
             setIf(prefix + 'nais', res.naissance);
             setIf(prefix + 'adr', res.adresse);
-
             if (rawIdPrefix && $(rawIdPrefix)) {
                 $(rawIdPrefix).value = txt.trim();
                 $(rawIdPrefix).classList.remove('hidden');
@@ -1307,69 +1299,52 @@
             if (!f) return;
             const st = $(statusId);
             if (st) st.textContent = '⏳ Lecture de la photo du permis en cours...';
-
             const dataUrl = await new Promise((resolve, reject) => {
                 const r = new FileReader();
                 r.onload = e => resolve(e.target.result);
                 r.onerror = reject;
                 r.readAsDataURL(f);
             });
-
             const img = await new Promise((resolve, reject) => {
                 const i = new Image();
                 i.onload = () => resolve(i);
                 i.onerror = reject;
                 i.src = dataUrl;
             });
-
             const c = document.createElement('canvas');
             const k = Math.min(1, 1400 / Math.max(img.width, img.height));
             c.width = Math.max(1, Math.round(img.width * k));
             c.height = Math.max(1, Math.round(img.height * k));
             c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-
             const thumb = document.createElement('canvas');
             const tk = Math.min(1, 750 / Math.max(img.width, img.height));
             thumb.width = Math.max(1, Math.round(img.width * tk));
             thumb.height = Math.max(1, Math.round(img.height * tk));
             thumb.getContext('2d').drawImage(img, 0, 0, thumb.width, thumb.height);
             PH = thumb.toDataURL('image/jpeg', 0.72);
-            if ($(imgId)) {
-                $(imgId).src = PH;
-                $(imgId).classList.remove('hidden');
-            }
-
+            if ($(imgId)) { $(imgId).src = PH; $(imgId).classList.remove('hidden'); }
             let qrText = '';
             try {
                 if ('BarcodeDetector' in window) {
                     const detector = new BarcodeDetector({ formats: ['qr_code', 'data_matrix', 'code_128', 'pdf417'] });
                     const codes = await detector.detect(c);
-                    if (codes && codes.length) {
-                        qrText = codes.map(x => x.rawValue).join('\n');
-                    }
+                    if (codes && codes.length) qrText = codes.map(x => x.rawValue).join('\n');
                 }
             } catch (e) {}
-
             let ocrText = '';
             try {
                 if (typeof Tesseract !== 'undefined') {
                     const out = await Tesseract.recognize(c, 'fra', {
                         logger: m => {
-                            if (st && m.status === 'recognizing text') {
-                                st.textContent = `⏳ Analyse du texte du permis : ${Math.round((m.progress || 0) * 100)}%`;
-                            }
+                            if (st && m.status === 'recognizing text') st.textContent = `⏳ Analyse du texte du permis : ${Math.round((m.progress || 0) * 100)}%`;
                         }
                     });
                     ocrText = (out && out.data && out.data.text) ? out.data.text : '';
-                } else if (st) {
-                    st.textContent = '⚠ Module OCR non chargé : vérifiez la connexion internet ou saisissez les champs.';
-                }
+                } else if (st) st.textContent = '⚠ Module OCR non chargé : vérifiez la connexion internet ou saisissez les champs.';
             } catch (e) {
                 if (st) st.textContent = '⚠ Lecture impossible sur cette image : saisissez les infos ci-dessous.';
             }
-
-            const combined = (qrText ? qrText + '\n' : '') + ocrText;
-            const found = parsePermisText(combined, prefix, rawId);
+            const found = parsePermisText((qrText ? qrText + '\n' : '') + ocrText, prefix, rawId);
             const count = Object.keys(found).length;
             if (st) {
                 st.textContent = count
@@ -1384,7 +1359,7 @@
             D = newIso;
             if ($('dt')) $('dt').value = D;
             const rec = ensureDayRecord(D);
-            SESS = rec.activeSession || '1';
+            SESS = manualSessionLock ? SESS : (rec.activeSession || getTimeBasedSession(new Date()));
             if ($('ses-sel')) $('ses-sel').value = SESS;
             updateHeaderDateHighlight();
             zones();
@@ -1399,8 +1374,9 @@
                     <div class="flex items-center justify-between gap-2">
                         <b>🎯 Zone du jour (${sessLabel(SESS)})</b>
                         <div class="flex gap-1">
-                            <button onclick="setSession('1')" class="px-2.5 py-1 rounded-lg text-xs font-extrabold ${SESS == '1' ? 'bg-green-900 text-white' : 'bg-slate-200 text-slate-700'}">Matin</button>
-                            <button onclick="setSession('2')" class="px-2.5 py-1 rounded-lg text-xs font-extrabold ${SESS == '2' ? 'bg-green-900 text-white' : 'bg-slate-200 text-slate-700'}">Après-midi</button>
+                            <button onclick="setSession('1', true)" class="px-2.5 py-1 rounded-lg text-xs font-extrabold ${SESS == '1' ? 'bg-green-900 text-white' : 'bg-slate-200 text-slate-700'}">Matin</button>
+                            <button onclick="setSession('2', true)" class="px-2.5 py-1 rounded-lg text-xs font-extrabold ${SESS == '2' ? 'bg-green-900 text-white' : 'bg-slate-200 text-slate-700'}">Après-midi</button>
+                            <button onclick="syncSessionWithClock()" class="px-2 py-1 rounded-lg text-xs font-extrabold ${!manualSessionLock ? 'bg-amber-500 text-slate-950' : 'bg-slate-100 text-slate-600'}">Auto 12h</button>
                         </div>
                     </div>
                     <select class="in font-bold" onchange="selectDayZone(this.value)">${zOpts}</select>
@@ -1414,9 +1390,7 @@
             },
             postes() {
                 const unassignedCount = s.postes.filter(p => posteZones(p).length == 0).length;
-                const list = postFilter == 'unassigned'
-                    ? s.postes.filter(p => posteZones(p).length == 0)
-                    : s.postes;
+                const list = postFilter == 'unassigned' ? s.postes.filter(p => posteZones(p).length == 0) : s.postes;
                 const zOpts = id => `<option value="">— Aucune zone —</option>` + s.zones.map(z => `<option value="${E(z.id)}" ${z.id == id ? 'selected' : ''}>${E(z.nom)}</option>`).join('');
                 $('v-postes').innerHTML = `<div class="flex gap-2"><button class="btn bg-orange-600 flex-1" onclick="setMode('post')">📍 Placer sur la carte</button><button class="btn bg-green-900 flex-1" onclick="pform(null,42.668,2.348)">+ Nouveau poste</button></div>`
                     + `<div class="card space-y-2">
@@ -1462,7 +1436,7 @@
                 const emptyMsg = (!b.zoneId && s.hideUntilZoneSelected)
                     ? '<div class="card text-center text-slate-500 py-5">Choisissez une zone ci-dessus pour faire apparaître les postes de cette battue.</div>'
                     : '<div class="card text-center text-slate-500 py-5">Aucun poste rattaché à cette zone.</div>';
-                $('v-battue').innerHTML = `<div class="flex items-center justify-between gap-2"><h2 class="font-extrabold text-sm sm:text-base">${E(s.name)} – ${fd(D)}</h2><div class="flex gap-1 np"><button onclick="setSession('1')" class="px-2.5 py-1.5 rounded-xl text-xs font-extrabold ${SESS == '1' ? 'bg-orange-600 text-white' : 'bg-white text-slate-700'}">Matin</button><button onclick="setSession('2')" class="px-2.5 py-1.5 rounded-xl text-xs font-extrabold ${SESS == '2' ? 'bg-orange-600 text-white' : 'bg-white text-slate-700'}">Après-midi</button></div></div>
+                $('v-battue').innerHTML = `<div class="flex items-center justify-between gap-2"><h2 class="font-extrabold text-sm sm:text-base">${E(s.name)} – ${fd(D)}</h2><div class="flex gap-1 np"><button onclick="setSession('1', true)" class="px-2.5 py-1.5 rounded-xl text-xs font-extrabold ${SESS == '1' ? 'bg-orange-600 text-white' : 'bg-white text-slate-700'}">Matin</button><button onclick="setSession('2', true)" class="px-2.5 py-1.5 rounded-xl text-xs font-extrabold ${SESS == '2' ? 'bg-orange-600 text-white' : 'bg-white text-slate-700'}">Après-midi</button><button onclick="syncSessionWithClock()" class="px-2 py-1.5 rounded-xl text-xs font-extrabold ${!manualSessionLock ? 'bg-amber-400 text-slate-950' : 'bg-white text-slate-600'}" title="Bascule automatique Après-midi à partir de 12h">Auto 12h</button></div></div>
                 <div class="card np py-2.5 px-3 space-y-2 ${huntInfo.isHuntDay ? 'border-amber-400 bg-amber-50/80' : 'border-slate-200'}">
                     <div class="flex items-center justify-between gap-2 text-xs">
                         <span class="font-extrabold ${huntInfo.isHuntDay ? 'text-amber-900' : 'text-slate-600'}">${E(huntInfo.label)}</span>
@@ -1478,7 +1452,7 @@
                 <p class="hidden print:block">Moment : <b>${sessLabel(SESS)}</b> · Secteur : <b>${E(b.secteur)}</b><br>Consignes : <b>${E(b.consignes)}</b></p>
                 <div class="np space-y-2"><select class="in font-bold" onchange="selectDayZone(this.value)">${zOpts}</select><input class="in" placeholder="Secteur / traque du jour" value="${E(b.secteur)}" oninput="day().secteur=this.value;save()"><input class="in" placeholder="Consignes et gibier autorisé" value="${E(b.consignes)}" oninput="day().consignes=this.value;save()">
                 <div class="flex gap-2"><button class="btn bg-blue-600 flex-1" onclick="startPlaceTracker()">🐕 + Traqueur</button><button class="btn bg-slate-500" onclick="day().as={};save();render()">Vider</button><button class="btn bg-slate-800" onclick="window.print()">🖨️</button></div></div>
-                <div class="text-xs font-bold text-green-900">${n} / ${ps.length} postes occupés${b.zoneId ? ' (zone sélectionnée)' : ''}</div>`
+                <div class="text-xs font-bold text-green-900">${n} / ${ps.length} postes occupés · <b>${sessLabel(SESS)}</b>${b.zoneId ? ' (zone sélectionnée)' : ''}</div>`
                     + (ps.length ? ps.map(p => {
                         const hid = b.as[p.id];
                         const hObj = H(hid);
@@ -1521,7 +1495,7 @@
                     return (x.prenom || '').localeCompare(y.prenom || '', 'fr', { sensitivity: 'base' });
                 });
                 const filteredHunters = q
-                    ? sortedHunters.filter(h => (`${h.nom || ''} ${h.prenom || ''} ${h.permis || ''} ${h.naissance || ''} ${h.adresse || ''} ${h.role || ''}`).toLowerCase().includes(q))
+                    ? sortedHunters.filter(h => (`${h.nom || ''} ${h.prenom || ''} ${h.identifiant || ''} ${h.permis || ''} ${h.naissance || ''} ${h.adresse || ''} ${h.role || ''}`).toLowerCase().includes(q))
                     : sortedHunters;
                 $('v-equipe').innerHTML = `<form onsubmit="addH(event)" class="card space-y-2">
                     <div class="flex items-center justify-between gap-2">
@@ -1534,6 +1508,8 @@
                     <div class="grid grid-cols-2 gap-2">
                         <input id="hn" required placeholder="Nom" class="in">
                         <input id="hp" required placeholder="Prénom" class="in">
+                        <input id="hlogin" placeholder="Identifiant (auto si vide)" class="in">
+                        <input id="hpin" placeholder="Code PIN 4 chiffres (auto)" maxlength="6" class="in">
                         <input id="hperm" placeholder="N° de permis" class="in">
                         <input id="hnais" placeholder="Date et lieu de naissance" class="in">
                         <input id="hadr" placeholder="Adresse" class="in">
@@ -1547,7 +1523,7 @@
                         <div class="font-extrabold text-sm text-green-950">📋 Listing des chasseurs (${s.hunters.length})</div>
                         <span class="px-2.5 py-1 rounded-full text-xs font-extrabold ${presentCount ? 'bg-emerald-100 text-emerald-900' : 'bg-slate-200 text-slate-700'}">${presentCount} présent(s) aujourd'hui</span>
                     </div>
-                    <input id="eq-search" type="search" value="${E(eqFilter)}" oninput="eqFilter=this.value;R.equipe();setTimeout(()=>{const el=$('eq-search');if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length);}},0)" placeholder="🔍 Rechercher par nom, prénom, n° de permis..." class="in">
+                    <input id="eq-search" type="search" value="${E(eqFilter)}" oninput="eqFilter=this.value;R.equipe();setTimeout(()=>{const el=$('eq-search');if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length);}},0)" placeholder="🔍 Rechercher par nom, identifiant, n° de permis..." class="in">
                     <div class="flex gap-2">
                         <button class="btn bg-slate-600 flex-1 text-xs" onclick="allP(0)">Tout mettre absent</button>
                         <button class="btn bg-green-800 flex-1 text-xs" onclick="allP(1)">Tout mettre présent</button>
@@ -1564,6 +1540,7 @@
                                         <b>${E((h.nom || '').toUpperCase())} ${E(h.prenom || '')}</b>
                                         <span class="text-xs text-slate-500">(${E(h.role)})</span>
                                     </div>
+                                    <div class="text-xs font-extrabold text-sky-900 bg-sky-50 border border-sky-200 rounded-lg px-2 py-0.5 inline-block mt-1">🔑 ID : ${E(h.identifiant)} · PIN : ${E(h.pin)}</div>
                                     <div class="text-xs font-bold text-emerald-900 mt-0.5">🪪 Permis : ${h.permis ? E(h.permis) : '<span class="text-slate-400 font-normal">non renseigné</span>'}</div>
                                     ${h.naissance ? `<div class="text-[11px] text-slate-600">🎂 ${E(h.naissance)}</div>` : ''}
                                     ${h.adresse ? `<div class="text-[11px] text-slate-600">🏠 ${E(h.adresse)}</div>` : ''}
@@ -1643,7 +1620,7 @@
                                 const p = s.postes.find(x => x.id == pid);
                                 return `<div>${E(p ? p.numero + ' ' + p.nom : 'Poste supprimé')} → <b>${E(hn(H(hid)) || '—')}</b></div>`;
                             }).join('')
-                            + `<button class="btn bg-green-900 mt-1 text-xs py-1.5 px-3" onclick="D='${d}';SESS='${sn}';$('dt').value=D;updateHeaderDateHighlight();go('battue')">Ouvrir (${lbl})</button></div>`;
+                            + `<button class="btn bg-green-900 mt-1 text-xs py-1.5 px-3" onclick="D='${d}';SESS='${sn}';manualSessionLock=true;$('dt').value=D;updateHeaderDateHighlight();go('battue')">Ouvrir (${lbl})</button></div>`;
                     };
                     return `<details class="card"><summary class="font-bold">${fd(d)} – ${E(s1.secteur || s2.secteur || 'Battue')} <span class="font-normal text-xs text-slate-500">${totalAs} posté(s), ${ks.length} prélèvement(s)</span></summary><div class="mt-2 text-xs space-y-1">`
                         + renderSess('Matin', '1', s1)
@@ -1661,10 +1638,17 @@
         /* ---------- ÉQUIPE ---------- */
         function addH(e) {
             e.preventDefault();
+            const nom = $('hn').value.trim();
+            const prenom = $('hp').value.trim();
+            const customLogin = $('hlogin').value.trim().toLowerCase();
+            const customPin = $('hpin').value.replace(/\D/g, '');
+            const id = 'u' + Date.now();
             s.hunters.push({
-                id: 'u' + Date.now(),
-                nom: $('hn').value.trim(),
-                prenom: $('hp').value.trim(),
+                id,
+                nom,
+                prenom,
+                identifiant: customLogin || slugifyLogin(prenom, nom, id),
+                pin: customPin.length >= 4 ? customPin.slice(0, 6) : randomPin4(),
                 permis: $('hperm').value.trim(),
                 naissance: $('hnais').value.trim(),
                 adresse: $('hadr').value.trim(),
@@ -1682,7 +1666,7 @@
             if (!h) return;
             PH = h.permisPhoto || '';
             M(`<div class="flex items-center justify-between gap-2">
-                <h3 class="font-extrabold text-base">Fiche chasseur &amp; permis</h3>
+                <h3 class="font-extrabold text-base">Fiche chasseur &amp; accès</h3>
                 <input id="eh-scan-inp" type="file" accept="image/*" capture="environment" class="hidden" onchange="scanPermisFile(this,'eh-','eh-scan-img','eh-scan-st','eh-scan-raw')">
                 <button type="button" class="btn bg-amber-600 text-xs py-1.5 px-3 !text-white" onclick="$('eh-scan-inp').click()">📷 Scanner permis</button>
             </div>
@@ -1691,6 +1675,10 @@
             <div class="grid grid-cols-2 gap-2">
                 <div><label>Nom</label><input id="eh-n" class="in" value="${E(h.nom)}"></div>
                 <div><label>Prénom</label><input id="eh-p" class="in" value="${E(h.prenom)}"></div>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+                <div><label>Identifiant de connexion</label><input id="eh-login" class="in" value="${E(h.identifiant || '')}"></div>
+                <div><label>Code PIN (4-6 chiffres)</label><div class="flex gap-1"><input id="eh-pin" maxlength="6" class="in" value="${E(h.pin || '')}"><button type="button" class="px-2 rounded-xl bg-slate-200 text-xs font-extrabold" onclick="$('eh-pin').value=randomPin4()">🎲</button></div></div>
             </div>
             <div class="grid grid-cols-2 gap-2">
                 <div><label>N° de permis</label><input id="eh-perm" class="in" value="${E(h.permis || '')}"></div>
@@ -1716,6 +1704,9 @@
             if (!h) return;
             h.nom = $('eh-n').value.trim() || h.nom;
             h.prenom = $('eh-p').value.trim() || h.prenom;
+            h.identifiant = ($('eh-login').value.trim().toLowerCase()) || slugifyLogin(h.prenom, h.nom, h.id);
+            const pinVal = $('eh-pin').value.replace(/\D/g, '');
+            if (pinVal.length >= 4) h.pin = pinVal.slice(0, 6);
             h.permis = $('eh-perm').value.trim();
             h.naissance = $('eh-nais').value.trim();
             h.adresse = $('eh-adr').value.trim();
@@ -1786,23 +1777,11 @@
             const q = t ? t[sr == 'O' ? 'o' : 'q'] : 0;
             if (t && q && q - s.kills.filter(x => x.code == c && x.src == sr && x.date >= s.season).length <= 0 && !confirm('Plus de bracelet ' + c + ' ' + (sr == 'O' ? 'ONF' : 'ACCA') + ' disponible. Enregistrer quand même ?')) return;
             s.kills.push({
-                id: 'k' + Date.now(),
-                date: D,
-                session: SESS,
-                src: sr,
-                sp: n,
-                code: c,
-                posteId: pid || '',
-                hunterId: hid || '',
-                poste: p ? p.numero + ' ' + p.nom : '',
-                tireur: hn(h),
-                w: $('k-w').value,
-                br: n == 'Sanglier' ? '' : $('k-b').value,
-                photo: PH
+                id: 'k' + Date.now(), date: D, session: SESS, src: sr, sp: n, code: c,
+                posteId: pid || '', hunterId: hid || '', poste: p ? p.numero + ' ' + p.nom : '',
+                tireur: hn(h), w: $('k-w').value, br: n == 'Sanglier' ? '' : $('k-b').value, photo: PH
             });
-            if (n == 'Sanglier' && D >= s.season) {
-                s.boarSeasonTotal = (Number(s.boarSeasonTotal) || 0) + 1;
-            }
+            if (n == 'Sanglier' && D >= s.season) s.boarSeasonTotal = (Number(s.boarSeasonTotal) || 0) + 1;
             save();
             closeM();
             render();
@@ -1812,9 +1791,7 @@
             if (confirm('Supprimer ce prélèvement ? Le bracelet redevient disponible.')) {
                 const target = s.kills.find(k => k.id == id);
                 s.kills = s.kills.filter(k => k.id != id);
-                if (target && target.sp == 'Sanglier' && target.date >= s.season) {
-                    s.boarSeasonTotal = Math.max(0, (Number(s.boarSeasonTotal) || 0) - 1);
-                }
+                if (target && target.sp == 'Sanglier' && target.date >= s.season) s.boarSeasonTotal = Math.max(0, (Number(s.boarSeasonTotal) || 0) - 1);
                 save();
                 render();
             }
@@ -1848,9 +1825,7 @@
 
         $('dt').value = D;
         updateHeaderDateHighlight();
-        $('dt').onchange = e => {
-            if (e.target.value) applyDateChange(e.target.value);
-        };
+        $('dt').onchange = e => { if (e.target.value) applyDateChange(e.target.value); };
         initMap();
         go('carte');
     </script>
