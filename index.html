@@ -128,20 +128,20 @@
     </style>
 </head>
 <body class="flex flex-col text-sm" style="height:100dvh">
-    <header class="relative w-full px-3.5 sm:px-6 py-3 sm:py-4 text-white flex items-center justify-between gap-2.5 sm:gap-4 shrink-0" style="background:linear-gradient(135deg,#0f2e24,#2d6a4f);border-radius:0 0 26px 26px;box-shadow:0 8px 24px #0f2e2455;z-index:5">
-        <div class="flex items-center gap-3 sm:gap-3.5 min-w-0">
-            <div class="catalan-badge w-11 h-11 sm:w-12 sm:h-12 rounded-2xl flex items-center justify-center text-2xl shrink-0">
+    <header class="relative w-full px-4 sm:px-7 py-3.5 sm:py-4 text-white flex items-center justify-between gap-3 sm:gap-5 shrink-0" style="background:linear-gradient(135deg,#0f2e24,#2d6a4f);border-radius:0 0 26px 26px;box-shadow:0 8px 24px #0f2e2455;z-index:5">
+        <div class="flex items-center gap-3 sm:gap-4 flex-1 min-w-0">
+            <div class="catalan-badge w-12 h-12 sm:w-14 sm:h-14 rounded-2xl flex items-center justify-center text-2xl sm:text-3xl shrink-0">
                 <span class="drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]">🐗</span>
             </div>
-            <div class="min-w-0">
-                <h1 id="ttl" class="font-extrabold text-base sm:text-xl leading-tight truncate">ACCA MOSSET</h1>
-                <p class="text-[11px] sm:text-xs text-emerald-200 font-bold truncate">66500 · Battues et prélèvements</p>
+            <div class="flex-1 min-w-0 pr-1">
+                <h1 id="ttl" class="font-extrabold text-lg sm:text-2xl leading-snug tracking-tight">ACCA MOSSET</h1>
+                <p class="text-[11px] sm:text-xs text-emerald-200 font-bold">66500 Mosset · Battues et prélèvements</p>
             </div>
         </div>
         <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <span id="fb-badge" class="hidden sm:inline-block text-[10px] font-extrabold px-2.5 py-1 rounded-full bg-white/15 text-emerald-100 whitespace-nowrap">● Direct</span>
-            <input type="date" id="dt" class="rounded-xl px-2.5 py-1.5 text-xs sm:text-sm font-bold bg-white/15 border border-white/25 w-[114px] sm:w-auto" style="color:#fff;color-scheme:dark">
-            <select id="ses-sel" title="Moment de la journée" class="rounded-xl px-2.5 py-1.5 text-xs sm:text-sm font-extrabold bg-amber-500/30 border border-amber-300/40" style="color:#fef08a;width:auto" onchange="setSession(this.value)">
+            <span id="fb-badge" class="hidden md:inline-block text-[10px] font-extrabold px-2.5 py-1 rounded-full bg-white/15 text-emerald-100 whitespace-nowrap">● Direct</span>
+            <input type="date" id="dt" class="rounded-xl px-2 py-1.5 text-xs sm:text-sm font-bold bg-white/15 border border-white/25 w-[108px] sm:w-auto" style="color:#fff;color-scheme:dark">
+            <select id="ses-sel" title="Moment de la journée" class="rounded-xl px-2 py-1.5 text-xs sm:text-sm font-extrabold bg-amber-500/30 border border-amber-300/40" style="color:#fef08a;width:auto" onchange="setSession(this.value)">
                 <option value="1" class="text-slate-900">Matin</option>
                 <option value="2" class="text-slate-900">Après-midi</option>
             </select>
@@ -157,7 +157,7 @@
                     <option value="sat">Satellite</option>
                     <option value="topo">Topo</option>
                 </select>
-                <select id="map-zone-sel" onchange="selectDayZone(this.value)" class="in" style="width:auto;max-width:165px;font-weight:800"></select>
+                <select id="map-zone-sel" onchange="selectDayZone(this.value)" class="in" style="width:auto;max-width:170px;font-weight:800"></select>
                 <button id="btn-mosset" class="btn bg-red-600 shadow" onclick="toggleMosset()">🔴 Mosset</button>
                 <button class="btn bg-orange-600 shadow" onclick="setMode('post')">+ Poste</button>
                 <button class="btn bg-blue-600 shadow" onclick="startPlaceTracker()">🐕 + Traqueur</button>
@@ -205,12 +205,13 @@
         const db = firebase.database();
         const fbRef = db.ref('acca_mosset_v3_live');
         let fbApplying = false;
+        let initialRemoteDone = false;
 
         const setFbBadge = (txt, err) => {
             const b = $('fb-badge');
             if (!b) return;
             b.textContent = txt;
-            b.className = 'hidden sm:inline-block text-[10px] font-extrabold px-2.5 py-1 rounded-full whitespace-nowrap ' + (err ? 'bg-red-500/80 text-white' : 'bg-white/15 text-emerald-100');
+            b.className = 'hidden md:inline-block text-[10px] font-extrabold px-2.5 py-1 rounded-full whitespace-nowrap ' + (err ? 'bg-red-500/80 text-white' : 'bg-white/15 text-emerald-100');
         };
 
         const K = 'acca_mosset_v3';
@@ -409,6 +410,19 @@
         let eqFilter = '';
         let postFilter = 'all';
 
+        const clearInitialZoneSelection = () => {
+            if (s.battues && s.battues[D]) {
+                s.battues[D].activeSession = '1';
+                if (s.battues[D].sessions) {
+                    ['1', '2'].forEach(sn => {
+                        if (s.battues[D].sessions[sn]) s.battues[D].sessions[sn].zoneId = '';
+                    });
+                }
+            }
+            SESS = '1';
+        };
+        clearInitialZoneSelection();
+
         const save = (pushCloud = true) => {
             try {
                 localStorage.setItem(K, JSON.stringify(s));
@@ -428,6 +442,10 @@
             if (remote && typeof remote === 'object') {
                 fbApplying = true;
                 s = normalizeState(remote);
+                if (!initialRemoteDone) {
+                    initialRemoteDone = true;
+                    clearInitialZoneSelection();
+                }
                 try { localStorage.setItem(K, JSON.stringify(s)); } catch (e) {}
                 setFbBadge('● En direct', false);
                 syncMossetLayer();
@@ -629,7 +647,7 @@
         /* ---------- CARTE, TRAQUEURS & ZONES ---------- */
         function initMap() {
             if (typeof L === 'undefined') return;
-            map = L.map('map', { zoomControl: false }).setView([42.668, 2.348], 13);
+            map = L.map('map', { zoomControl: false }).setView([42.675, 2.314], 12);
             L.control.zoom({ position: 'bottomright' }).addTo(map);
             const g = l => L.tileLayer('https://mt1.google.com/vt/lyrs=' + l + '&x={x}&y={y}&z={z}', { maxZoom: 20, attribution: '© Google' });
             BL = {
