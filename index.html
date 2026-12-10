@@ -68,12 +68,12 @@
             background: repeating-linear-gradient(
                 to bottom,
                 #facc15 0px,
-                #facc15 4px,
-                #dc2626 4px,
-                #dc2626 8px
+                #facc15 4.5px,
+                #dc2626 4.5px,
+                #dc2626 9px
             );
-            border: 2px solid rgba(255, 255, 255, 0.85);
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+            border: 2px solid rgba(255, 255, 255, 0.9);
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.38);
         }
         .pm {
             transform: translate(-50%, -100%);
@@ -128,20 +128,20 @@
     </style>
 </head>
 <body class="flex flex-col text-sm" style="height:100dvh">
-    <header class="relative px-3 sm:px-4 pt-2.5 pb-3 sm:pt-3 sm:pb-3.5 text-white flex items-center justify-between gap-2 shrink-0" style="background:linear-gradient(135deg,#0f2e24,#2d6a4f);border-radius:0 0 24px 24px;box-shadow:0 7px 22px #0f2e2455;z-index:5">
-        <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
-            <div class="catalan-badge w-10 h-10 sm:w-11 sm:h-11 rounded-2xl flex items-center justify-center text-xl sm:text-2xl shrink-0">
+    <header class="relative w-full px-3.5 sm:px-6 py-3 sm:py-4 text-white flex items-center justify-between gap-2.5 sm:gap-4 shrink-0" style="background:linear-gradient(135deg,#0f2e24,#2d6a4f);border-radius:0 0 26px 26px;box-shadow:0 8px 24px #0f2e2455;z-index:5">
+        <div class="flex items-center gap-3 sm:gap-3.5 min-w-0">
+            <div class="catalan-badge w-11 h-11 sm:w-12 sm:h-12 rounded-2xl flex items-center justify-center text-2xl shrink-0">
                 <span class="drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]">🐗</span>
             </div>
             <div class="min-w-0">
-                <h1 id="ttl" class="font-extrabold text-base sm:text-lg leading-tight truncate">ACCA MOSSET</h1>
-                <p class="text-[11px] text-emerald-200 font-bold truncate">66500 · Battues et prélèvements</p>
+                <h1 id="ttl" class="font-extrabold text-base sm:text-xl leading-tight truncate">ACCA MOSSET</h1>
+                <p class="text-[11px] sm:text-xs text-emerald-200 font-bold truncate">66500 · Battues et prélèvements</p>
             </div>
         </div>
-        <div class="flex items-center gap-1.5 shrink-0">
-            <span id="fb-badge" class="hidden sm:inline-block text-[10px] font-extrabold px-2 py-1 rounded-full bg-white/15 text-emerald-100 whitespace-nowrap">● Direct</span>
-            <input type="date" id="dt" class="rounded-xl px-2 py-1.5 text-xs font-bold bg-white/15 border border-white/25 w-[108px] sm:w-auto" style="color:#fff;color-scheme:dark">
-            <select id="ses-sel" title="Moment de la journée" class="rounded-xl px-2 py-1.5 text-xs font-extrabold bg-amber-500/30 border border-amber-300/40" style="color:#fef08a;width:auto" onchange="setSession(this.value)">
+        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <span id="fb-badge" class="hidden sm:inline-block text-[10px] font-extrabold px-2.5 py-1 rounded-full bg-white/15 text-emerald-100 whitespace-nowrap">● Direct</span>
+            <input type="date" id="dt" class="rounded-xl px-2.5 py-1.5 text-xs sm:text-sm font-bold bg-white/15 border border-white/25 w-[114px] sm:w-auto" style="color:#fff;color-scheme:dark">
+            <select id="ses-sel" title="Moment de la journée" class="rounded-xl px-2.5 py-1.5 text-xs sm:text-sm font-extrabold bg-amber-500/30 border border-amber-300/40" style="color:#fef08a;width:auto" onchange="setSession(this.value)">
                 <option value="1" class="text-slate-900">Matin</option>
                 <option value="2" class="text-slate-900">Après-midi</option>
             </select>
@@ -160,8 +160,9 @@
                 <select id="map-zone-sel" onchange="selectDayZone(this.value)" class="in" style="width:auto;max-width:165px;font-weight:800"></select>
                 <button id="btn-mosset" class="btn bg-red-600 shadow" onclick="toggleMosset()">🔴 Mosset</button>
                 <button class="btn bg-orange-600 shadow" onclick="setMode('post')">+ Poste</button>
+                <button class="btn bg-blue-600 shadow" onclick="startPlaceTracker()">🐕 + Traqueur</button>
                 <button class="btn bg-slate-800 shadow" onclick="setMode('zone')">+ Zone</button>
-                <button class="btn bg-blue-700 shadow" onclick="loc()">📍 GPS</button>
+                <button class="btn bg-blue-800 shadow" onclick="loc()">📍 GPS</button>
             </div>
             <div id="bn" class="hidden absolute left-2 right-2 bg-slate-900/95 text-white p-2.5 rounded-xl text-xs shadow-lg" style="top:52px;z-index:1000"></div>
         </section>
@@ -209,7 +210,7 @@
             const b = $('fb-badge');
             if (!b) return;
             b.textContent = txt;
-            b.className = 'hidden sm:inline-block text-[10px] font-extrabold px-2 py-1 rounded-full whitespace-nowrap ' + (err ? 'bg-red-500/80 text-white' : 'bg-white/15 text-emerald-100');
+            b.className = 'hidden sm:inline-block text-[10px] font-extrabold px-2.5 py-1 rounded-full whitespace-nowrap ' + (err ? 'bg-red-500/80 text-white' : 'bg-white/15 text-emerald-100');
         };
 
         const K = 'acca_mosset_v3';
@@ -371,9 +372,12 @@
             Object.values(base.battues).forEach(b => {
                 if (!b || typeof b !== 'object') return;
                 if (!b.as || typeof b.as !== 'object') b.as = {};
+                if (!Array.isArray(b.trackers)) b.trackers = [];
                 if (b.sessions && typeof b.sessions === 'object') {
                     Object.values(b.sessions).forEach(sess => {
-                        if (sess && (!sess.as || typeof sess.as !== 'object')) sess.as = {};
+                        if (!sess || typeof sess !== 'object') return;
+                        if (!sess.as || typeof sess.as !== 'object') sess.as = {};
+                        if (!Array.isArray(sess.trackers)) sess.trackers = [];
                     });
                 }
             });
@@ -400,7 +404,7 @@
 
         let D = new Date(Date.now() - now.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
         let SESS = '1';
-        let map, cur, BL, ML, ZL, DL, mosPoly, tab = 'carte', mode = null, draft = [], PH = '';
+        let map, cur, BL, ML, TL, ZL, DL, mosPoly, tab = 'carte', mode = null, draft = [], PH = '';
         let gs = 'A';
         let eqFilter = '';
         let postFilter = 'all';
@@ -442,8 +446,8 @@
                 s.battues[d] = {
                     activeSession: '1',
                     sessions: {
-                        '1': { zoneId: '', secteur: '', consignes: 'Tir fichant 30° - gilet fluo - arme déchargée hors poste', as: {} },
-                        '2': { zoneId: '', secteur: '', consignes: 'Tir fichant 30° - gilet fluo - arme déchargée hors poste', as: {} }
+                        '1': { zoneId: '', secteur: '', consignes: 'Tir fichant 30° - gilet fluo - arme déchargée hors poste', as: {}, trackers: [] },
+                        '2': { zoneId: '', secteur: '', consignes: 'Tir fichant 30° - gilet fluo - arme déchargée hors poste', as: {}, trackers: [] }
                     }
                 };
             }
@@ -454,18 +458,22 @@
                         zoneId: rec.zoneId || '',
                         secteur: rec.secteur || '',
                         consignes: rec.consignes || 'Tir fichant 30° - gilet fluo - arme déchargée hors poste',
-                        as: rec.as && typeof rec.as === 'object' ? rec.as : {}
+                        as: rec.as && typeof rec.as === 'object' ? rec.as : {},
+                        trackers: Array.isArray(rec.trackers) ? rec.trackers : []
                     },
                     '2': {
                         zoneId: '',
                         secteur: '',
                         consignes: 'Tir fichant 30° - gilet fluo - arme déchargée hors poste',
-                        as: {}
+                        as: {},
+                        trackers: []
                     }
                 };
             }
-            if (!rec.sessions['1']) rec.sessions['1'] = { zoneId: '', secteur: '', consignes: 'Tir fichant 30° - gilet fluo - arme déchargée hors poste', as: {} };
-            if (!rec.sessions['2']) rec.sessions['2'] = { zoneId: '', secteur: '', consignes: 'Tir fichant 30° - gilet fluo - arme déchargée hors poste', as: {} };
+            if (!rec.sessions['1']) rec.sessions['1'] = { zoneId: '', secteur: '', consignes: 'Tir fichant 30° - gilet fluo - arme déchargée hors poste', as: {}, trackers: [] };
+            if (!rec.sessions['2']) rec.sessions['2'] = { zoneId: '', secteur: '', consignes: 'Tir fichant 30° - gilet fluo - arme déchargée hors poste', as: {}, trackers: [] };
+            if (!Array.isArray(rec.sessions['1'].trackers)) rec.sessions['1'].trackers = [];
+            if (!Array.isArray(rec.sessions['2'].trackers)) rec.sessions['2'].trackers = [];
             if (!rec.activeSession) rec.activeSession = '1';
             return rec;
         }
@@ -510,6 +518,14 @@
             if (!zid) return s.hideUntilZoneSelected ? [] : s.postes;
             if (!s.filterBySelectedZone) return s.postes;
             return s.postes.filter(p => posteZones(p).includes(zid));
+        }
+
+        function visibleTrackers() {
+            const zid = day().zoneId;
+            const list = day().trackers || [];
+            if (!zid) return s.hideUntilZoneSelected ? [] : list;
+            if (!s.filterBySelectedZone) return list;
+            return list.filter(t => !t.zoneId || t.zoneId == zid);
         }
 
         const H = id => s.hunters.find(h => h.id == id);
@@ -610,7 +626,7 @@
             markers();
         }
 
-        /* ---------- CARTE & ZONES ---------- */
+        /* ---------- CARTE, TRAQUEURS & ZONES ---------- */
         function initMap() {
             if (typeof L === 'undefined') return;
             map = L.map('map', { zoomControl: false }).setView([42.668, 2.348], 13);
@@ -633,6 +649,7 @@
             syncMossetLayer();
             ZL = L.layerGroup().addTo(map);
             DL = L.layerGroup().addTo(map);
+            TL = L.layerGroup().addTo(map);
             ML = L.layerGroup().addTo(map);
             zones();
             map.on('click', e => {
@@ -641,6 +658,11 @@
                 if (mode == 'post') {
                     setMode(null);
                     pform(null, la, ln);
+                } else if (mode == 'tracker') {
+                    const hid = $('tr-pick-h') ? $('tr-pick-h').value : '';
+                    const rad = Math.max(20, Math.min(2000, +($('tr-pick-r') ? $('tr-pick-r').value : 150) || 150));
+                    addTrackerOnMap(hid, la, ln, rad);
+                    setMode(null);
                 } else if (mode == 'zone') {
                     draft.push([la, ln]);
                     drawDraft();
@@ -650,6 +672,75 @@
                 }
             });
             setTimeout(() => map.invalidateSize(), 200);
+        }
+
+        function startPlaceTracker() {
+            const trackersPool = s.hunters.filter(h => h.role == 'Traqueur' || h.role == 'Chef de battue');
+            const pool = trackersPool.length ? trackersPool : s.hunters;
+            if (!pool.length) return alert('Ajoutez d’abord un traqueur dans l’onglet Équipe.');
+            go('carte');
+            mode = 'tracker';
+            draft = [];
+            if (DL) DL.clearLayers();
+            syncMossetLayer();
+            const b = $('bn');
+            b.classList.remove('hidden');
+            b.innerHTML = `<div class="font-bold text-sky-300 mb-1.5">🐕 Touchez la carte pour placer le traqueur (rayon à l’échelle)</div>
+            <div class="flex flex-wrap gap-1.5 items-center">
+                <select id="tr-pick-h" class="text-black rounded px-2 py-1 text-xs font-bold">${pool.map(h => `<option value="${E(h.id)}">${E(hn(h))}</option>`).join('')}</select>
+                <label class="!m-0 !text-sky-200 text-xs">Rayon (m):</label>
+                <input id="tr-pick-r" type="number" min="20" max="2000" step="10" value="150" class="text-black rounded px-2 py-1 text-xs font-bold w-20">
+                <button onclick="setMode(null)" class="bg-white/15 px-2.5 py-1 rounded text-xs font-bold ml-auto">Annuler</button>
+            </div>`;
+        }
+
+        function addTrackerOnMap(hid, lat, lng, radius = 150) {
+            const b = day();
+            b.trackers = (b.trackers || []).filter(t => t.hunterId != hid);
+            b.trackers.push({
+                id: 'tr' + Date.now(),
+                hunterId: hid,
+                zoneId: b.zoneId || '',
+                lat,
+                lng,
+                radius: Math.max(20, Math.min(2000, +radius || 150))
+            });
+            save();
+            render();
+        }
+
+        function editTrackerModal(tid) {
+            const b = day();
+            const tr = (b.trackers || []).find(x => x.id == tid);
+            if (!tr) return;
+            const h = H(tr.hunterId);
+            M(`<h3 class="font-extrabold text-base">🐕 Traqueur : ${E(hn(h) || 'Traqueur')}</h3>
+            <p class="text-xs text-slate-500">Session : <b>${sessLabel(SESS)}</b> · Rayon à l’échelle autour de sa position</p>
+            <label>Rayon autour du traqueur (mètres)</label>
+            <input id="et-r" type="number" min="20" max="2000" step="10" class="in" value="${E(tr.radius || 150)}">
+            <div class="flex gap-2 pt-3">
+                <button class="btn bg-red-600 text-xs" onclick="removeTracker('${tid}')">Retirer de la carte</button>
+                <button class="btn bg-slate-300 !text-slate-800 ml-auto" onclick="closeM()">Annuler</button>
+                <button class="btn bg-blue-700" onclick="saveTrackerRadius('${tid}')">Enregistrer</button>
+            </div>`);
+        }
+
+        function saveTrackerRadius(tid) {
+            const b = day();
+            const tr = (b.trackers || []).find(x => x.id == tid);
+            if (!tr) return;
+            tr.radius = Math.max(20, Math.min(2000, +($('et-r').value) || 150));
+            closeM();
+            save();
+            render();
+        }
+
+        function removeTracker(tid) {
+            const b = day();
+            b.trackers = (b.trackers || []).filter(x => x.id != tid);
+            closeM();
+            save();
+            render();
         }
 
         function syncMossetLayer() {
@@ -743,8 +834,31 @@
         }
 
         function markers() {
-            if (!ML) return;
+            if (!ML || !TL) return;
             ML.clearLayers();
+            TL.clearLayers();
+
+            visibleTrackers().forEach(tr => {
+                const h = H(tr.hunterId);
+                const rad = Math.max(20, Math.min(2000, +tr.radius || 150));
+                L.circle([tr.lat, tr.lng], {
+                    radius: rad,
+                    color: '#1d4ed8',
+                    weight: 2.5,
+                    dashArray: '5 4',
+                    fillColor: '#2563eb',
+                    fillOpacity: 0.18,
+                    interactive: false
+                }).addTo(TL);
+                L.marker([tr.lat, tr.lng], {
+                    icon: L.divIcon({
+                        className: 'lf',
+                        iconSize: [0, 0],
+                        html: `<div class="pm"><b style="background:#1d4ed8">🐕 ${E(hn(h) || 'Traqueur')}</b><i>Rayon ${rad} m</i></div>`
+                    })
+                }).on('click', () => editTrackerModal(tr.id)).addTo(TL);
+            });
+
             visiblePostes().forEach(p => {
                 const hid = day().as[p.id];
                 const h = H(hid);
@@ -1004,13 +1118,11 @@
             const flat = lines.join(' ');
             const res = {};
 
-            // 1. N° Permis de chasser
             const mPerm = flat.match(/(?:permis\s*(?:de\s*chasser\s*)?(?:n[°o\.\*]*)?\s*[:\-]?\s*)([0-9A-Z\-]{5,20})/i)
                 || flat.match(/\b(\d{2,3}[\-\s]?\d{2,4}[\-\s]?\d{4,8})\b/)
                 || flat.match(/\b(\d{9,14})\b/);
             if (mPerm) res.permis = mPerm[1].replace(/\s+/g, '');
 
-            // 2. Date et lieu de naissance (uniquement si date JJ/MM/AAAA ou mention naissance trouvée)
             const mNaissLine = txt.match(/(?:n[ée]\(?e?\)?\s*(?:le|à)?|naissance)\s*[:\-]?\s*([^\n]{4,50})/i);
             const mDate = flat.match(/\b(\d{2}[\/\.\-]\d{2}[\/\.\-]\d{4})\b/);
             if (mNaissLine && !looksLikeNoise(mNaissLine[1])) {
@@ -1024,7 +1136,6 @@
                 res.naissance = (after && !looksLikeNoise(after)) ? `${mDate[1]} à ${after}` : mDate[1];
             }
 
-            // 3. Adresse (stricte : ligne commençant par adresse/domicile OU ligne avec code postal 5 chiffres + ville)
             const mAdrLabeled = txt.match(/(?:^|\n)\s*(?:adresse|domicile|demeurant(?:\s+à)?)\s*[:\-]?\s*([^\n]{5,65})/i);
             const postalLine = lines.find(l => /\b\d{5}\s+[A-Za-zÀ-ÿ\-\s]{2,30}$/.test(l) && !looksLikeNoise(l));
             if (mAdrLabeled && !looksLikeNoise(mAdrLabeled[1])) {
@@ -1037,7 +1148,6 @@
                 res.adresse = cleanFieldLine([prevLine, postalLine].filter(Boolean).join(', '));
             }
 
-            // 4. Nom & Prénom
             const mNom = txt.match(/(?:^|\n)\s*NOM\s*[:\-]?\s*([A-ZÀ-Ÿ\-\s]{2,30})/i);
             const mPre = txt.match(/(?:^|\n)\s*PR[ÉE]NOMS?\s*[:\-]?\s*([A-Za-zÀ-ÿ\-\s]{2,30})/i);
             if (mNom && !looksLikeNoise(mNom[1])) res.nom = cleanFieldLine(mNom[1].split('\n')[0]).toUpperCase();
@@ -1204,6 +1314,7 @@
                 const ps = visiblePostes();
                 const n = ps.filter(p => b.as[p.id]).length;
                 const tr = s.hunters.filter(h => h.present && h.role != 'Posté');
+                const trList = visibleTrackers();
                 const zOpts = `<option value="">— Choisir une zone —</option>` + s.zones.map(z => `<option value="${E(z.id)}" ${z.id == b.zoneId ? 'selected' : ''}>${E(z.nom)}</option>`).join('');
                 const emptyMsg = (!b.zoneId && s.hideUntilZoneSelected)
                     ? '<div class="card text-center text-slate-500 py-5">Choisissez une zone ci-dessus pour faire apparaître les postes de cette battue.</div>'
@@ -1211,7 +1322,7 @@
                 $('v-battue').innerHTML = `<div class="flex items-center justify-between gap-2"><h2 class="font-extrabold text-sm sm:text-base">${E(s.name)} – ${fd(D)}</h2><div class="flex gap-1 np"><button onclick="setSession('1')" class="px-2.5 py-1.5 rounded-xl text-xs font-extrabold ${SESS == '1' ? 'bg-orange-600 text-white' : 'bg-white text-slate-700'}">Matin</button><button onclick="setSession('2')" class="px-2.5 py-1.5 rounded-xl text-xs font-extrabold ${SESS == '2' ? 'bg-orange-600 text-white' : 'bg-white text-slate-700'}">Après-midi</button></div></div>
                 <p class="hidden print:block">Moment : <b>${sessLabel(SESS)}</b> · Secteur : <b>${E(b.secteur)}</b><br>Consignes : <b>${E(b.consignes)}</b></p>
                 <div class="np space-y-2"><select class="in font-bold" onchange="selectDayZone(this.value)">${zOpts}</select><input class="in" placeholder="Secteur / traque du jour" value="${E(b.secteur)}" oninput="day().secteur=this.value;save()"><input class="in" placeholder="Consignes et gibier autorisé" value="${E(b.consignes)}" oninput="day().consignes=this.value;save()">
-                <div class="flex gap-2"><button class="btn bg-orange-600 flex-1" onclick="draw()">🎲 Tirage au sort</button><button class="btn bg-slate-500" onclick="day().as={};save();render()">Vider</button><button class="btn bg-slate-800" onclick="window.print()">🖨️</button></div></div>
+                <div class="flex gap-2"><button class="btn bg-orange-600 flex-1" onclick="draw()">🎲 Tirage au sort</button><button class="btn bg-blue-600" onclick="startPlaceTracker()">🐕 + Traqueur</button><button class="btn bg-slate-500" onclick="day().as={};save();render()">Vider</button><button class="btn bg-slate-800" onclick="window.print()">🖨️</button></div></div>
                 <div class="text-xs font-bold text-green-900">${n} / ${ps.length} postes occupés${b.zoneId ? ' (zone sélectionnée)' : ''}</div>`
                     + (ps.length ? ps.map(p => {
                         const hid = b.as[p.id];
@@ -1225,7 +1336,23 @@
                             ${renderPostKillBox(p.id, hid)}
                         </div>`;
                     }).join('') : emptyMsg)
-                    + `<div class="card bg-amber-50"><b>Traqueurs et chefs de battue présents</b><div class="text-xs mt-1">${tr.map(h => E(hn(h)) + ' (' + E(h.role) + (h.permis ? ' · Permis ' + E(h.permis) : '') + ')').join(' • ') || 'Aucun'}</div></div>
+                    + `<div class="card border-blue-200 bg-blue-50/70 space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <b class="text-blue-950">🐕 Traqueurs sur la carte (${trList.length})</b>
+                            <button class="btn bg-blue-600 text-xs py-1.5 px-2.5 np" onclick="startPlaceTracker()">+ Placer en bleu</button>
+                        </div>
+                        <div class="text-xs text-slate-600">Présents : ${tr.map(h => E(hn(h)) + ' (' + E(h.role) + ')').join(' • ') || 'Aucun'}</div>
+                        ${trList.length ? trList.map(item => {
+                            const hObj = H(item.hunterId);
+                            return `<div class="flex items-center justify-between gap-2 bg-white rounded-xl px-2.5 py-1.5 border border-blue-200 text-xs">
+                                <div><b class="text-blue-800">● ${E(hn(hObj) || 'Traqueur')}</b> · Rayon <b>${E(item.radius || 150)} m</b></div>
+                                <div class="flex gap-1 np">
+                                    <button class="px-2 py-1 rounded-lg bg-blue-100 text-blue-900 font-extrabold" onclick="editTrackerModal('${item.id}')">Rayon</button>
+                                    <button class="px-2 py-1 rounded-lg bg-red-100 text-red-700 font-extrabold" onclick="removeTracker('${item.id}')">✕</button>
+                                </div>
+                            </div>`;
+                        }).join('') : '<div class="text-[11px] text-slate-500">Aucun traqueur placé sur la carte pour cette session.</div>'}
+                    </div>
                 <button class="btn bg-orange-600 w-full np" onclick="kform()">🦌 Déclarer un prélèvement</button>`;
             },
             equipe() {
@@ -1476,8 +1603,11 @@
             Object.values(s.battues).forEach(rec => {
                 if (!rec) return;
                 if (rec.as) { for (const k in rec.as) if (rec.as[k] == id) delete rec.as[k]; }
+                if (Array.isArray(rec.trackers)) rec.trackers = rec.trackers.filter(t => t.hunterId != id);
                 if (rec.sessions) Object.values(rec.sessions).forEach(sess => {
-                    if (sess && sess.as) { for (const k in sess.as) if (sess.as[k] == id) delete sess.as[k]; }
+                    if (!sess) return;
+                    if (sess.as) { for (const k in sess.as) if (sess.as[k] == id) delete sess.as[k]; }
+                    if (Array.isArray(sess.trackers)) sess.trackers = sess.trackers.filter(t => t.hunterId != id);
                 });
             });
             save();
