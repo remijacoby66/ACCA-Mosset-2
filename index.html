@@ -64,6 +64,17 @@
         summary {
             cursor: pointer;
         }
+        .catalan-badge {
+            background: repeating-linear-gradient(
+                to bottom,
+                #facc15 0px,
+                #facc15 4px,
+                #dc2626 4px,
+                #dc2626 8px
+            );
+            border: 2px solid rgba(255, 255, 255, 0.85);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+        }
         .pm {
             transform: translate(-50%, -100%);
             width: max-content;
@@ -117,20 +128,22 @@
     </style>
 </head>
 <body class="flex flex-col text-sm" style="height:100dvh">
-    <header class="relative px-3 sm:px-4 pt-2 pb-2.5 sm:pt-3 sm:pb-4 text-white flex items-center justify-between gap-1.5 sm:gap-2 shrink-0" style="background:linear-gradient(135deg,#0f2e24,#2d6a4f);border-radius:0 0 22px 22px;box-shadow:0 6px 20px #0f2e2455;z-index:5">
-        <div class="flex items-center gap-2 sm:gap-3 min-w-0">
-            <div class="w-8 h-8 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl flex items-center justify-center text-lg sm:text-2xl shrink-0" style="background:linear-gradient(135deg,#f59e0b,#ea580c);box-shadow:0 3px 10px #0005">🦌</div>
+    <header class="relative px-3 sm:px-4 pt-2.5 pb-3 sm:pt-3 sm:pb-3.5 text-white flex items-center justify-between gap-2 shrink-0" style="background:linear-gradient(135deg,#0f2e24,#2d6a4f);border-radius:0 0 24px 24px;box-shadow:0 7px 22px #0f2e2455;z-index:5">
+        <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <div class="catalan-badge w-10 h-10 sm:w-11 sm:h-11 rounded-2xl flex items-center justify-center text-xl sm:text-2xl shrink-0">
+                <span class="drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]">🐗</span>
+            </div>
             <div class="min-w-0">
-                <h1 id="ttl" class="font-extrabold text-sm sm:text-lg leading-tight truncate">ACCA MOSSET</h1>
-                <p class="text-[10px] sm:text-[11px] text-emerald-200 font-bold truncate">66500 · Battues et prélèvements</p>
+                <h1 id="ttl" class="font-extrabold text-base sm:text-lg leading-tight truncate">ACCA MOSSET</h1>
+                <p class="text-[11px] text-emerald-200 font-bold truncate">66500 · Battues et prélèvements</p>
             </div>
         </div>
-        <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
-            <span id="fb-badge" class="text-[9px] sm:text-[10px] font-extrabold px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-full bg-white/15 text-emerald-100 whitespace-nowrap">● Direct</span>
-            <input type="date" id="dt" class="rounded-lg sm:rounded-xl px-1.5 sm:px-2 py-1 sm:py-1.5 text-[11px] sm:text-xs font-bold bg-white/15 border border-white/25 w-[104px] sm:w-auto" style="color:#fff;color-scheme:dark">
-            <select id="ses-sel" title="Traque" class="rounded-lg sm:rounded-xl px-1.5 sm:px-2 py-1 sm:py-1.5 text-[11px] sm:text-xs font-extrabold bg-amber-500/30 border border-amber-300/40" style="color:#fef08a;width:auto" onchange="setSession(this.value)">
-                <option value="1" class="text-slate-900">1re traque</option>
-                <option value="2" class="text-slate-900">2e traque</option>
+        <div class="flex items-center gap-1.5 shrink-0">
+            <span id="fb-badge" class="hidden sm:inline-block text-[10px] font-extrabold px-2 py-1 rounded-full bg-white/15 text-emerald-100 whitespace-nowrap">● Direct</span>
+            <input type="date" id="dt" class="rounded-xl px-2 py-1.5 text-xs font-bold bg-white/15 border border-white/25 w-[108px] sm:w-auto" style="color:#fff;color-scheme:dark">
+            <select id="ses-sel" title="Moment de la journée" class="rounded-xl px-2 py-1.5 text-xs font-extrabold bg-amber-500/30 border border-amber-300/40" style="color:#fef08a;width:auto" onchange="setSession(this.value)">
+                <option value="1" class="text-slate-900">Matin</option>
+                <option value="2" class="text-slate-900">Après-midi</option>
             </select>
         </div>
     </header>
@@ -196,7 +209,7 @@
             const b = $('fb-badge');
             if (!b) return;
             b.textContent = txt;
-            b.className = 'text-[9px] sm:text-[10px] font-extrabold px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-full whitespace-nowrap ' + (err ? 'bg-red-500/80 text-white' : 'bg-white/15 text-emerald-100');
+            b.className = 'hidden sm:inline-block text-[10px] font-extrabold px-2 py-1 rounded-full whitespace-nowrap ' + (err ? 'bg-red-500/80 text-white' : 'bg-white/15 text-emerald-100');
         };
 
         const K = 'acca_mosset_v3';
@@ -343,7 +356,6 @@
                 base.hunters.forEach(h => {
                     if (h.permis == null) h.permis = '';
                     if (h.naissance == null) h.naissance = '';
-                    if (h.nationalite == null) h.nationalite = '';
                     if (h.adresse == null) h.adresse = '';
                     if (h.permisPhoto == null) h.permisPhoto = '';
                     if (h.present == null) h.present = false;
@@ -459,7 +471,7 @@
         }
 
         const day = (d = D, sess = SESS) => ensureDayRecord(d).sessions[sess];
-        const sessLabel = (sn = SESS, short = false) => sn == '2' ? (short ? '2e traque' : '2e traque') : (short ? '1re traque' : '1re traque');
+        const sessLabel = (sn = SESS) => sn == '2' ? 'Après-midi' : 'Matin';
 
         function setSession(v) {
             SESS = v == '2' ? '2' : '1';
@@ -973,9 +985,22 @@
         }
 
         /* ---------- SCAN PERMIS DE CHASSER (QR + OCR) ---------- */
+        const cleanFieldLine = v => String(v || '')
+            .replace(/[\[\]|{}<>~`^_=+*\\]+/g, ' ')
+            .replace(/\s{2,}/g, ' ')
+            .trim();
+
+        const looksLikeNoise = v => {
+            const t = cleanFieldLine(v);
+            if (!t || t.length < 4) return true;
+            const alpha = (t.match(/[A-Za-zÀ-ÿ]/g) || []).length;
+            if (alpha < 3) return true;
+            return /\b(?:rf|république française|ministère|transition écologique|permis de chasser|validation|timbre|assurance|police)\b/i.test(t);
+        };
+
         function parsePermisText(rawText, prefix = '', rawIdPrefix = '') {
             const txt = String(rawText || '').replace(/\r/g, '\n');
-            const lines = txt.split('\n').map(l => l.trim()).filter(Boolean);
+            const lines = txt.split('\n').map(l => cleanFieldLine(l)).filter(Boolean);
             const flat = lines.join(' ');
             const res = {};
 
@@ -985,40 +1010,39 @@
                 || flat.match(/\b(\d{9,14})\b/);
             if (mPerm) res.permis = mPerm[1].replace(/\s+/g, '');
 
-            // 2. Date et lieu de naissance
-            const mNaissLine = txt.match(/(?:n[ée]\(?e?\)?\s*(?:le|à)?|naissance|born)\s*[:\-]?\s*([^\n]{4,55})/i);
+            // 2. Date et lieu de naissance (uniquement si date JJ/MM/AAAA ou mention naissance trouvée)
+            const mNaissLine = txt.match(/(?:n[ée]\(?e?\)?\s*(?:le|à)?|naissance)\s*[:\-]?\s*([^\n]{4,50})/i);
             const mDate = flat.match(/\b(\d{2}[\/\.\-]\d{2}[\/\.\-]\d{4})\b/);
-            if (mNaissLine) {
-                res.naissance = mNaissLine[1].replace(/\s{2,}/g, ' ').trim();
+            if (mNaissLine && !looksLikeNoise(mNaissLine[1])) {
+                res.naissance = cleanFieldLine(mNaissLine[1].split(/\b(?:adresse|domicile|permis|délivr[ée])\b/i)[0]);
             } else if (mDate) {
                 const idx = flat.indexOf(mDate[1]);
-                const after = flat.slice(idx + mDate[1].length, idx + mDate[1].length + 35).replace(/^(?:\s*(?:à|a|en|au)\s*)/i, '').trim();
-                res.naissance = after ? `${mDate[1]} à ${after.split(/\s{2,}|\b(?:nationalit[ée]|adresse|domicile|permis|n[°o])\b/i)[0].trim()}` : mDate[1];
+                const after = cleanFieldLine(flat.slice(idx + mDate[1].length, idx + mDate[1].length + 32))
+                    .replace(/^(?:à|a|en|au)\s+/i, '')
+                    .split(/\b(?:adresse|domicile|permis|délivr[ée])\b/i)[0]
+                    .trim();
+                res.naissance = (after && !looksLikeNoise(after)) ? `${mDate[1]} à ${after}` : mDate[1];
             }
 
-            // 3. Nationalité
-            const mNatLine = txt.match(/nationalit[ée]\s*[:\-]?\s*([A-Za-zÀ-ÿ\-\s]{3,25})/i);
-            if (mNatLine) {
-                res.nationalite = mNatLine[1].split('\n')[0].trim();
-            } else if (/\bfran[çc]aise?\b/i.test(flat)) {
-                res.nationalite = 'Française';
+            // 3. Adresse (stricte : ligne commençant par adresse/domicile OU ligne avec code postal 5 chiffres + ville)
+            const mAdrLabeled = txt.match(/(?:^|\n)\s*(?:adresse|domicile|demeurant(?:\s+à)?)\s*[:\-]?\s*([^\n]{5,65})/i);
+            const postalLine = lines.find(l => /\b\d{5}\s+[A-Za-zÀ-ÿ\-\s]{2,30}$/.test(l) && !looksLikeNoise(l));
+            if (mAdrLabeled && !looksLikeNoise(mAdrLabeled[1])) {
+                const lineIdx = lines.findIndex(l => l.toLowerCase().includes(cleanFieldLine(mAdrLabeled[1]).slice(0, 12).toLowerCase()));
+                const nextLine = (lineIdx >= 0 && lines[lineIdx + 1] && /\b\d{5}\s+[A-Za-zÀ-ÿ\-\s]{2,30}$/.test(lines[lineIdx + 1])) ? lines[lineIdx + 1] : '';
+                res.adresse = cleanFieldLine([mAdrLabeled[1], nextLine].filter(Boolean).join(', '));
+            } else if (postalLine) {
+                const pIdx = lines.indexOf(postalLine);
+                const prevLine = (pIdx > 0 && lines[pIdx - 1] && !looksLikeNoise(lines[pIdx - 1]) && !/\d{2}[\/\.\-]\d{2}[\/\.\-]\d{4}/.test(lines[pIdx - 1])) ? lines[pIdx - 1] : '';
+                res.adresse = cleanFieldLine([prevLine, postalLine].filter(Boolean).join(', '));
             }
 
-            // 4. Adresse
-            const mAdrLine = txt.match(/(?:adresse|domicile|r[ée]sidence)\s*[:\-]?\s*([^\n]{5,70}(?:\n[^\n]{3,45})?)/i);
-            if (mAdrLine) {
-                res.adresse = mAdrLine[1].replace(/\s*\n\s*/g, ', ').replace(/\s{2,}/g, ' ').trim();
-            } else {
-                const mCp = txt.match(/([^\n]{4,55}\n?\s*\b\d{5}\s+[A-ZÀ-Ÿ\-\s]{2,30})/i);
-                if (mCp) res.adresse = mCp[1].replace(/\s*\n\s*/g, ', ').trim();
-            }
-
-            // 5. Nom & Prénom
+            // 4. Nom & Prénom
             const mNom = txt.match(/(?:^|\n)\s*NOM\s*[:\-]?\s*([A-ZÀ-Ÿ\-\s]{2,30})/i);
             const mPre = txt.match(/(?:^|\n)\s*PR[ÉE]NOMS?\s*[:\-]?\s*([A-Za-zÀ-ÿ\-\s]{2,30})/i);
-            if (mNom) res.nom = mNom[1].split('\n')[0].trim().toUpperCase();
-            if (mPre) {
-                const rawP = mPre[1].split('\n')[0].trim();
+            if (mNom && !looksLikeNoise(mNom[1])) res.nom = cleanFieldLine(mNom[1].split('\n')[0]).toUpperCase();
+            if (mPre && !looksLikeNoise(mPre[1])) {
+                const rawP = cleanFieldLine(mPre[1].split('\n')[0]);
                 res.prenom = rawP.charAt(0).toUpperCase() + rawP.slice(1).toLowerCase();
             }
 
@@ -1030,7 +1054,6 @@
             setIf(prefix + 'p', res.prenom);
             setIf(prefix + 'perm', res.permis);
             setIf(prefix + 'nais', res.naissance);
-            setIf(prefix + 'nat', res.nationalite);
             setIf(prefix + 'adr', res.adresse);
 
             if (rawIdPrefix && $(rawIdPrefix)) {
@@ -1060,14 +1083,12 @@
                 i.src = dataUrl;
             });
 
-            // Haute résolution pour faciliter la lecture des petits caractères
             const c = document.createElement('canvas');
             const k = Math.min(1, 1400 / Math.max(img.width, img.height));
             c.width = Math.max(1, Math.round(img.width * k));
             c.height = Math.max(1, Math.round(img.height * k));
             c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
 
-            // Version compressée pour la fiche chasseur
             const thumb = document.createElement('canvas');
             const tk = Math.min(1, 750 / Math.max(img.width, img.height));
             thumb.width = Math.max(1, Math.round(img.width * tk));
@@ -1105,7 +1126,7 @@
                     st.textContent = '⚠ Module OCR non chargé : vérifiez la connexion internet ou saisissez les champs.';
                 }
             } catch (e) {
-                if (st) st.textContent = '⚠ Lecture impossible sur cette image : saisissez ou copiez les infos ci-dessous.';
+                if (st) st.textContent = '⚠ Lecture impossible sur cette image : saisissez les infos ci-dessous.';
             }
 
             const combined = (qrText ? qrText + '\n' : '') + ocrText;
@@ -1114,7 +1135,7 @@
             if (st) {
                 st.textContent = count
                     ? `✅ ${count} champ(s) rempli(s) automatiquement. Vérifiez avant d'enregistrer.`
-                    : `📷 Photo ajoutée. Aucun champ reconnu automatiquement : vérifiez le texte lu ci-dessous ou saisissez les infos.`;
+                    : `📷 Photo ajoutée. Vérifiez le texte lu ci-dessous ou complétez les champs.`;
             }
             inp.value = '';
         }
@@ -1127,8 +1148,8 @@
                     <div class="flex items-center justify-between gap-2">
                         <b>🎯 Zone du jour (${sessLabel(SESS)})</b>
                         <div class="flex gap-1">
-                            <button onclick="setSession('1')" class="px-2.5 py-1 rounded-lg text-xs font-extrabold ${SESS == '1' ? 'bg-green-900 text-white' : 'bg-slate-200 text-slate-700'}">1re traque</button>
-                            <button onclick="setSession('2')" class="px-2.5 py-1 rounded-lg text-xs font-extrabold ${SESS == '2' ? 'bg-green-900 text-white' : 'bg-slate-200 text-slate-700'}">2e traque</button>
+                            <button onclick="setSession('1')" class="px-2.5 py-1 rounded-lg text-xs font-extrabold ${SESS == '1' ? 'bg-green-900 text-white' : 'bg-slate-200 text-slate-700'}">Matin</button>
+                            <button onclick="setSession('2')" class="px-2.5 py-1 rounded-lg text-xs font-extrabold ${SESS == '2' ? 'bg-green-900 text-white' : 'bg-slate-200 text-slate-700'}">Après-midi</button>
                         </div>
                     </div>
                     <select class="in font-bold" onchange="selectDayZone(this.value)">${zOpts}</select>
@@ -1185,10 +1206,10 @@
                 const tr = s.hunters.filter(h => h.present && h.role != 'Posté');
                 const zOpts = `<option value="">— Choisir une zone —</option>` + s.zones.map(z => `<option value="${E(z.id)}" ${z.id == b.zoneId ? 'selected' : ''}>${E(z.nom)}</option>`).join('');
                 const emptyMsg = (!b.zoneId && s.hideUntilZoneSelected)
-                    ? '<div class="card text-center text-slate-500 py-5">Choisissez une zone ci-dessus pour faire apparaître les postes de cette traque.</div>'
+                    ? '<div class="card text-center text-slate-500 py-5">Choisissez une zone ci-dessus pour faire apparaître les postes de cette battue.</div>'
                     : '<div class="card text-center text-slate-500 py-5">Aucun poste rattaché à cette zone.</div>';
-                $('v-battue').innerHTML = `<div class="flex items-center justify-between gap-2"><h2 class="font-extrabold text-sm sm:text-base">${E(s.name)} – ${fd(D)}</h2><div class="flex gap-1 np"><button onclick="setSession('1')" class="px-2.5 py-1.5 rounded-xl text-xs font-extrabold ${SESS == '1' ? 'bg-orange-600 text-white' : 'bg-white text-slate-700'}">1re traque</button><button onclick="setSession('2')" class="px-2.5 py-1.5 rounded-xl text-xs font-extrabold ${SESS == '2' ? 'bg-orange-600 text-white' : 'bg-white text-slate-700'}">2e traque</button></div></div>
-                <p class="hidden print:block">Traque : <b>${sessLabel(SESS)}</b> · Secteur : <b>${E(b.secteur)}</b><br>Consignes : <b>${E(b.consignes)}</b></p>
+                $('v-battue').innerHTML = `<div class="flex items-center justify-between gap-2"><h2 class="font-extrabold text-sm sm:text-base">${E(s.name)} – ${fd(D)}</h2><div class="flex gap-1 np"><button onclick="setSession('1')" class="px-2.5 py-1.5 rounded-xl text-xs font-extrabold ${SESS == '1' ? 'bg-orange-600 text-white' : 'bg-white text-slate-700'}">Matin</button><button onclick="setSession('2')" class="px-2.5 py-1.5 rounded-xl text-xs font-extrabold ${SESS == '2' ? 'bg-orange-600 text-white' : 'bg-white text-slate-700'}">Après-midi</button></div></div>
+                <p class="hidden print:block">Moment : <b>${sessLabel(SESS)}</b> · Secteur : <b>${E(b.secteur)}</b><br>Consignes : <b>${E(b.consignes)}</b></p>
                 <div class="np space-y-2"><select class="in font-bold" onchange="selectDayZone(this.value)">${zOpts}</select><input class="in" placeholder="Secteur / traque du jour" value="${E(b.secteur)}" oninput="day().secteur=this.value;save()"><input class="in" placeholder="Consignes et gibier autorisé" value="${E(b.consignes)}" oninput="day().consignes=this.value;save()">
                 <div class="flex gap-2"><button class="btn bg-orange-600 flex-1" onclick="draw()">🎲 Tirage au sort</button><button class="btn bg-slate-500" onclick="day().as={};save();render()">Vider</button><button class="btn bg-slate-800" onclick="window.print()">🖨️</button></div></div>
                 <div class="text-xs font-bold text-green-900">${n} / ${ps.length} postes occupés${b.zoneId ? ' (zone sélectionnée)' : ''}</div>`
@@ -1218,7 +1239,7 @@
                     return (x.prenom || '').localeCompare(y.prenom || '', 'fr', { sensitivity: 'base' });
                 });
                 const filteredHunters = q
-                    ? sortedHunters.filter(h => (`${h.nom || ''} ${h.prenom || ''} ${h.permis || ''} ${h.naissance || ''} ${h.nationalite || ''} ${h.adresse || ''} ${h.role || ''}`).toLowerCase().includes(q))
+                    ? sortedHunters.filter(h => (`${h.nom || ''} ${h.prenom || ''} ${h.permis || ''} ${h.naissance || ''} ${h.adresse || ''} ${h.role || ''}`).toLowerCase().includes(q))
                     : sortedHunters;
                 $('v-equipe').innerHTML = `<form onsubmit="addH(event)" class="card space-y-2">
                     <div class="flex items-center justify-between gap-2">
@@ -1233,9 +1254,8 @@
                         <input id="hp" required placeholder="Prénom" class="in">
                         <input id="hperm" placeholder="N° de permis" class="in">
                         <input id="hnais" placeholder="Date et lieu de naissance" class="in">
-                        <input id="hnat" placeholder="Nationalité" class="in">
+                        <input id="hadr" placeholder="Adresse" class="in">
                         <select id="hr" class="in"><option>Posté</option><option>Traqueur</option><option>Chef de battue</option></select>
-                        <input id="hadr" placeholder="Adresse" class="in col-span-2">
                     </div>
                     <textarea id="h-scan-raw" rows="2" placeholder="Texte lu sur le permis (modifiable)..." class="hidden in text-xs"></textarea>
                     <button class="btn bg-green-900 w-full">+ Ajouter au listing (absent par défaut)</button>
@@ -1264,7 +1284,6 @@
                                     </div>
                                     <div class="text-xs font-bold text-emerald-900 mt-0.5">🪪 Permis : ${h.permis ? E(h.permis) : '<span class="text-slate-400 font-normal">non renseigné</span>'}</div>
                                     ${h.naissance ? `<div class="text-[11px] text-slate-600">🎂 ${E(h.naissance)}</div>` : ''}
-                                    ${h.nationalite ? `<div class="text-[11px] text-slate-600">🌍 ${E(h.nationalite)}</div>` : ''}
                                     ${h.adresse ? `<div class="text-[11px] text-slate-600">🏠 ${E(h.adresse)}</div>` : ''}
                                     ${pObj ? `<div class="text-xs font-extrabold text-orange-700 mt-0.5">📍 ${E(pObj.numero)} ${E(pObj.nom)}</div>` : ''}
                                 </div>
@@ -1345,8 +1364,8 @@
                             + `<button class="btn bg-green-900 mt-1 text-xs py-1.5 px-3" onclick="D='${d}';SESS='${sn}';$('dt').value=D;go('battue')">Ouvrir (${lbl})</button></div>`;
                     };
                     return `<details class="card"><summary class="font-bold">${fd(d)} – ${E(s1.secteur || s2.secteur || 'Battue')} <span class="font-normal text-xs text-slate-500">${totalAs} posté(s), ${ks.length} prélèvement(s)</span></summary><div class="mt-2 text-xs space-y-1">`
-                        + renderSess('1re traque', '1', s1)
-                        + renderSess('2e traque', '2', s2)
+                        + renderSess('Matin', '1', s1)
+                        + renderSess('Après-midi', '2', s2)
                         + ks.map(kcard).join('') + `</div></details>`;
                 }).join('') || '<p class="text-slate-500 text-center p-4">Aucune battue enregistrée pour l’instant.</p>');
             },
@@ -1378,7 +1397,6 @@
                 prenom: $('hp').value.trim(),
                 permis: $('hperm').value.trim(),
                 naissance: $('hnais').value.trim(),
-                nationalite: $('hnat').value.trim(),
                 adresse: $('hadr').value.trim(),
                 role: $('hr').value,
                 permisPhoto: PH || '',
@@ -1406,15 +1424,16 @@
             </div>
             <div class="grid grid-cols-2 gap-2">
                 <div><label>N° de permis</label><input id="eh-perm" class="in" value="${E(h.permis || '')}"></div>
-                <div><label>Nationalité</label><input id="eh-nat" class="in" value="${E(h.nationalite || '')}"></div>
+                <div><label>Date et lieu de naissance</label><input id="eh-nais" class="in" value="${E(h.naissance || '')}"></div>
             </div>
-            <label>Date et lieu de naissance</label><input id="eh-nais" class="in" value="${E(h.naissance || '')}">
-            <label>Adresse</label><input id="eh-adr" class="in" value="${E(h.adresse || '')}">
-            <label>Rôle</label><select id="eh-r" class="in">
-                <option ${h.role == 'Posté' ? 'selected' : ''}>Posté</option>
-                <option ${h.role == 'Traqueur' ? 'selected' : ''}>Traqueur</option>
-                <option ${h.role == 'Chef de battue' ? 'selected' : ''}>Chef de battue</option>
-            </select>
+            <div class="grid grid-cols-2 gap-2">
+                <div><label>Adresse</label><input id="eh-adr" class="in" value="${E(h.adresse || '')}"></div>
+                <div><label>Rôle</label><select id="eh-r" class="in">
+                    <option ${h.role == 'Posté' ? 'selected' : ''}>Posté</option>
+                    <option ${h.role == 'Traqueur' ? 'selected' : ''}>Traqueur</option>
+                    <option ${h.role == 'Chef de battue' ? 'selected' : ''}>Chef de battue</option>
+                </select></div>
+            </div>
             <textarea id="eh-scan-raw" rows="2" class="hidden in text-xs mt-1"></textarea>
             <div class="flex gap-2 pt-2">
                 <button class="btn bg-slate-300 !text-slate-800 ml-auto" onclick="PH='';closeM()">Annuler</button>
@@ -1429,7 +1448,6 @@
             h.prenom = $('eh-p').value.trim() || h.prenom;
             h.permis = $('eh-perm').value.trim();
             h.naissance = $('eh-nais').value.trim();
-            h.nationalite = $('eh-nat').value.trim();
             h.adresse = $('eh-adr').value.trim();
             h.role = $('eh-r').value;
             h.permisPhoto = PH;
