@@ -116,18 +116,18 @@
     </style>
 </head>
 <body class="flex flex-col text-sm" style="height:100dvh">
-    <header class="relative px-4 pt-3 pb-4 text-white flex items-center justify-between gap-2 shrink-0" style="background:linear-gradient(135deg,#0f2e24,#2d6a4f);border-radius:0 0 26px 26px;box-shadow:0 8px 24px #0f2e2455;z-index:5">
-        <div class="flex items-center gap-3">
-            <div class="w-11 h-11 rounded-2xl flex items-center justify-center text-2xl shrink-0" style="background:linear-gradient(135deg,#f59e0b,#ea580c);box-shadow:0 4px 12px #0005">🦌</div>
-            <div>
-                <h1 id="ttl" class="font-extrabold text-lg leading-tight">ACCA MOSSET</h1>
-                <p class="text-[11px] text-emerald-200 font-bold">66500 · Battues et prélèvements</p>
+    <header class="relative px-3 sm:px-4 pt-2 pb-2.5 sm:pt-3 sm:pb-4 text-white flex items-center justify-between gap-1.5 sm:gap-2 shrink-0" style="background:linear-gradient(135deg,#0f2e24,#2d6a4f);border-radius:0 0 22px 22px;box-shadow:0 6px 20px #0f2e2455;z-index:5">
+        <div class="flex items-center gap-2 sm:gap-3 min-w-0">
+            <div class="w-8 h-8 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl flex items-center justify-center text-lg sm:text-2xl shrink-0" style="background:linear-gradient(135deg,#f59e0b,#ea580c);box-shadow:0 3px 10px #0005">🦌</div>
+            <div class="min-w-0">
+                <h1 id="ttl" class="font-extrabold text-sm sm:text-lg leading-tight truncate">ACCA MOSSET</h1>
+                <p class="text-[10px] sm:text-[11px] text-emerald-200 font-bold truncate">66500 · Battues et prélèvements</p>
             </div>
         </div>
-        <div class="flex items-center gap-1.5 shrink-0">
-            <span id="fb-badge" class="text-[10px] font-extrabold px-2 py-1 rounded-full bg-white/15 text-emerald-100 whitespace-nowrap">● Direct</span>
-            <input type="date" id="dt" class="rounded-xl px-2 py-1.5 text-xs font-bold bg-white/15 border border-white/25" style="color:#fff;color-scheme:dark">
-            <select id="ses-sel" class="rounded-xl px-2 py-1.5 text-xs font-extrabold bg-amber-500/30 border border-amber-300/40" style="color:#fef08a;width:auto" onchange="setSession(this.value)">
+        <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
+            <span id="fb-badge" class="text-[9px] sm:text-[10px] font-extrabold px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-full bg-white/15 text-emerald-100 whitespace-nowrap">● Direct</span>
+            <input type="date" id="dt" class="rounded-lg sm:rounded-xl px-1.5 sm:px-2 py-1 sm:py-1.5 text-[11px] sm:text-xs font-bold bg-white/15 border border-white/25 w-[104px] sm:w-auto" style="color:#fff;color-scheme:dark">
+            <select id="ses-sel" title="Traque" class="rounded-lg sm:rounded-xl px-1.5 sm:px-2 py-1 sm:py-1.5 text-[11px] sm:text-xs font-extrabold bg-amber-500/30 border border-amber-300/40" style="color:#fef08a;width:auto" onchange="setSession(this.value)">
                 <option value="1" class="text-slate-900">1re</option>
                 <option value="2" class="text-slate-900">2e</option>
             </select>
@@ -195,7 +195,7 @@
             const b = $('fb-badge');
             if (!b) return;
             b.textContent = txt;
-            b.className = 'text-[10px] font-extrabold px-2 py-1 rounded-full whitespace-nowrap ' + (err ? 'bg-red-500/80 text-white' : 'bg-white/15 text-emerald-100');
+            b.className = 'text-[9px] sm:text-[10px] font-extrabold px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-full whitespace-nowrap ' + (err ? 'bg-red-500/80 text-white' : 'bg-white/15 text-emerald-100');
         };
 
         const K = 'acca_mosset_v3';
@@ -256,11 +256,13 @@
             [42.6935, 2.3495]
         ];
 
-        const P = (i, n, la, ln, zoneId = '') => ({
+        const P = (i, n, la, ln, zoneId = '', zone2Id = '') => ({
             id: 'm' + i,
             numero: 'Poste N°' + i,
             nom: n,
             zoneId,
+            zone2Id,
+            zoneIds: [zoneId, zone2Id].filter(Boolean),
             lat: la,
             lng: ln,
             notes: '',
@@ -273,6 +275,7 @@
             showMosset: true,
             showAllZones: false,
             filterBySelectedZone: true,
+            hideUntilZoneSelected: true,
             mossetPts: MOS.map(pt => [...pt]),
             postes: [
                 P(1, 'Col de Jau', 42.6882, 2.3174),
@@ -290,6 +293,25 @@
             kills: []
         });
 
+        const posteZones = p => {
+            if (!p) return [];
+            const list = [];
+            if (Array.isArray(p.zoneIds)) {
+                p.zoneIds.forEach(id => { if (id && !list.includes(id)) list.push(id); });
+            }
+            if (p.zoneId && !list.includes(p.zoneId)) list.unshift(p.zoneId);
+            if (p.zone2Id && !list.includes(p.zone2Id)) list.push(p.zone2Id);
+            return list.slice(0, 2);
+        };
+
+        const setPosteZones = (p, z1, z2) => {
+            const a = z1 || '';
+            const b = (z2 && z2 != a) ? z2 : '';
+            p.zoneId = a;
+            p.zone2Id = b;
+            p.zoneIds = [a, b].filter(Boolean);
+        };
+
         let s;
         function normalizeState(raw) {
             const def = DEF();
@@ -297,7 +319,15 @@
             if (!Array.isArray(base.postes)) {
                 base.postes = def.postes;
             } else {
-                base.postes = base.postes.filter(Boolean);
+                base.postes = base.postes.filter(Boolean).map(p => {
+                    const zList = posteZones(p);
+                    return {
+                        ...p,
+                        zoneId: zList[0] || '',
+                        zone2Id: zList[1] || '',
+                        zoneIds: zList
+                    };
+                });
             }
             if (!Array.isArray(base.zones)) base.zones = [];
             else {
@@ -333,6 +363,7 @@
             if (base.showMosset === undefined) base.showMosset = true;
             if (base.showAllZones === undefined) base.showAllZones = false;
             if (base.filterBySelectedZone === undefined) base.filterBySelectedZone = true;
+            if (base.hideUntilZoneSelected === undefined) base.hideUntilZoneSelected = true;
             if (!Array.isArray(base.mossetPts) || base.mossetPts.length < 3) base.mossetPts = MOS.map(pt => [...pt]);
             else if (!Array.isArray(base.mossetPts[0])) base.mossetPts = Object.values(base.mossetPts);
             BR.forEach(([c, l]) => {
@@ -422,6 +453,7 @@
         }
 
         const day = (d = D, sess = SESS) => ensureDayRecord(d).sessions[sess];
+        const sessLabel = (sn = SESS, short = false) => sn == '2' ? (short ? '2e' : '2e traque') : (short ? '1re' : '1re traque');
 
         function setSession(v) {
             SESS = v == '2' ? '2' : '1';
@@ -457,16 +489,21 @@
 
         function visiblePostes() {
             const zid = day().zoneId;
-            if (!s.filterBySelectedZone || !zid) return s.postes;
-            return s.postes.filter(p => p.zoneId == zid);
+            if (!zid) return s.hideUntilZoneSelected ? [] : s.postes;
+            if (!s.filterBySelectedZone) return s.postes;
+            return s.postes.filter(p => posteZones(p).includes(zid));
         }
 
         const H = id => s.hunters.find(h => h.id == id);
         const hn = h => h ? h.prenom + ' ' + h.nom : '';
         const fd = d => d.split('-').reverse().join('/');
-        const zname = id => {
-            const z = s.zones.find(x => x.id == id);
-            return z ? `<span style="color:${z.col}">● ${E(z.nom)}</span>` : '';
+        const zname = pOrIds => {
+            const ids = Array.isArray(pOrIds) ? pOrIds : posteZones(pOrIds);
+            const parts = ids.map(id => {
+                const z = s.zones.find(x => x.id == id);
+                return z ? `<span style="color:${z.col}">● ${E(z.nom)}</span>` : '';
+            }).filter(Boolean);
+            return parts.join(' <span class="text-slate-400">·</span> ');
         };
 
         /* Helpers prélèvements liés à un poste / chasseur pour la journée */
@@ -544,7 +581,7 @@
             const sel = $('map-zone-sel');
             if (!sel) return;
             const curZ = day().zoneId || '';
-            sel.innerHTML = `<option value="">Toutes zones</option>` + s.zones.map(z => `<option value="${E(z.id)}" ${z.id == curZ ? 'selected' : ''}>${E(z.nom)}</option>`).join('');
+            sel.innerHTML = `<option value="">— Choisir une zone —</option>` + s.zones.map(z => `<option value="${E(z.id)}" ${z.id == curZ ? 'selected' : ''}>${E(z.nom)}</option>`).join('');
         }
 
         function render() {
@@ -719,7 +756,10 @@
                     L.DomEvent.stop(e);
                     if (confirm('Supprimer la zone « ' + z.nom + ' » ?')) {
                         s.zones = s.zones.filter(x => x != z);
-                        s.postes.forEach(p => { if (p.zoneId == z.id) p.zoneId = ''; });
+                        s.postes.forEach(p => {
+                            const kept = posteZones(p).filter(id => id != z.id);
+                            setPosteZones(p, kept[0] || '', kept[1] || '');
+                        });
                         Object.values(s.battues).forEach(rec => {
                             if (rec && rec.sessions) {
                                 Object.values(rec.sessions).forEach(sess => { if (sess && sess.zoneId == z.id) sess.zoneId = ''; });
@@ -791,7 +831,8 @@
         }
 
         function pform(id, la, ln) {
-            const p = id ? s.postes.find(x => x.id == id) : { numero: 'Poste N°' + (s.postes.length + 1), nom: '', zoneId: day().zoneId || '', lat: la, lng: ln, notes: '', photo: '' };
+            const p = id ? s.postes.find(x => x.id == id) : { numero: 'Poste N°' + (s.postes.length + 1), nom: '', zoneId: day().zoneId || '', zone2Id: '', zoneIds: day().zoneId ? [day().zoneId] : [], lat: la, lng: ln, notes: '', photo: '' };
+            const zList = posteZones(p);
             PH = p.photo;
             const curHid = id ? (day().as[id] || '') : '';
             const pk = id ? postKillsToday(id, curHid) : [];
@@ -803,10 +844,13 @@
                 ${pk.length ? pk.map(k => `<div class="flex items-center justify-between text-xs bg-white rounded-lg px-2 py-1 border"><span><b>${E(k.sp)}</b> ${k.code ? '(' + E(k.code) + ')' : ''}${k.br ? ' n°' + E(k.br) : ''}${k.tireur ? ' · ' + E(k.tireur) : ''}${k.w ? ' · ' + E(k.w) + ' kg' : ''}</span><button type="button" onclick="delK('${k.id}');pform('${id}')">🗑️</button></div>`).join('') : '<div class="text-[11px] text-slate-500">Aucun prélèvement enregistré sur ce poste aujourd’hui.</div>'}
             </div>` : '';
             M(`<h3 class="font-extrabold text-base">${id ? E(p.numero) : 'Nouveau poste'}</h3>
-            <label>Chasseur du ${fd(D)} (${SESS == '2' ? '2e battue' : '1re battue'})</label><select id="pf-h" class="in"><option value="">— Libre —</option>${s.hunters.map(h => `<option value="${h.id}" ${curHid == h.id ? 'selected' : ''}>${E(hn(h))}${h.present ? '' : ' (absent)'}</option>`).join('')}</select>
+            <label>Chasseur du ${fd(D)} (${sessLabel(SESS)})</label><select id="pf-h" class="in"><option value="">— Libre —</option>${s.hunters.map(h => `<option value="${h.id}" ${curHid == h.id ? 'selected' : ''}>${E(hn(h))}${h.present ? '' : ' (absent)'}</option>`).join('')}</select>
             ${killBox}
             <div class="grid grid-cols-2 gap-2"><div><label>Numéro</label><input id="pf-n" class="in" value="${E(p.numero)}"></div><div><label>Nom / lieu-dit</label><input id="pf-m" class="in" value="${E(p.nom)}"></div></div>
-            <label>Zone</label><select id="pf-z" class="in"><option value="">—</option>${s.zones.map(z => `<option value="${z.id}" ${p.zoneId == z.id ? 'selected' : ''}>${E(z.nom)}</option>`).join('')}</select>
+            <div class="grid grid-cols-2 gap-2">
+                <div><label>Zone 1 (principale)</label><select id="pf-z" class="in"><option value="">— Aucune —</option>${s.zones.map(z => `<option value="${z.id}" ${zList[0] == z.id ? 'selected' : ''}>${E(z.nom)}</option>`).join('')}</select></div>
+                <div><label>Zone 2 (optionnelle)</label><select id="pf-z2" class="in"><option value="">— Aucune —</option>${s.zones.map(z => `<option value="${z.id}" ${zList[1] == z.id ? 'selected' : ''}>${E(z.nom)}</option>`).join('')}</select></div>
+            </div>
             <div class="grid grid-cols-2 gap-2"><div><label>Latitude</label><input id="pf-la" type="number" step="any" class="in" value="${p.lat}"></div><div><label>Longitude</label><input id="pf-ln" type="number" step="any" class="in" value="${p.lng}"></div></div>
             <button class="btn bg-blue-700 mt-1" onclick="gps()">📍 Ma position GPS</button>
             <label>Consignes de sécurité</label><textarea id="pf-t" rows="2" class="in">${E(p.notes)}</textarea>
@@ -826,10 +870,14 @@
         }
 
         function savePost(id) {
+            const z1 = $('pf-z').value;
+            const z2 = $('pf-z2').value;
             const p = {
                 numero: $('pf-n').value,
                 nom: $('pf-m').value,
-                zoneId: $('pf-z').value,
+                zoneId: z1,
+                zone2Id: (z2 && z2 != z1) ? z2 : '',
+                zoneIds: [z1, (z2 && z2 != z1) ? z2 : ''].filter(Boolean),
                 lat: +$('pf-la').value,
                 lng: +$('pf-ln').value,
                 notes: $('pf-t').value,
@@ -909,17 +957,18 @@
         const R = {
             zones() {
                 const curZ = day().zoneId || '';
-                const zOpts = `<option value="">— Toutes les zones (aucune sélectionnée) —</option>` + s.zones.map(z => `<option value="${E(z.id)}" ${z.id == curZ ? 'selected' : ''}>${E(z.nom)}</option>`).join('');
+                const zOpts = `<option value="">— Choisir une zone (postes masqués si vide) —</option>` + s.zones.map(z => `<option value="${E(z.id)}" ${z.id == curZ ? 'selected' : ''}>${E(z.nom)}</option>`).join('');
                 $('v-zones').innerHTML = `<div class="card border-emerald-200 space-y-2">
                     <div class="flex items-center justify-between gap-2">
-                        <b>🎯 Zone du jour (${SESS == '2' ? '2e battue' : '1re battue'})</b>
+                        <b>🎯 Zone du jour (${sessLabel(SESS)})</b>
                         <div class="flex gap-1">
-                            <button onclick="setSession('1')" class="px-2.5 py-1 rounded-lg text-xs font-extrabold ${SESS == '1' ? 'bg-green-900 text-white' : 'bg-slate-200 text-slate-700'}">1re</button>
-                            <button onclick="setSession('2')" class="px-2.5 py-1 rounded-lg text-xs font-extrabold ${SESS == '2' ? 'bg-green-900 text-white' : 'bg-slate-200 text-slate-700'}">2e</button>
+                            <button onclick="setSession('1')" class="px-2.5 py-1 rounded-lg text-xs font-extrabold ${SESS == '1' ? 'bg-green-900 text-white' : 'bg-slate-200 text-slate-700'}">1re traque</button>
+                            <button onclick="setSession('2')" class="px-2.5 py-1 rounded-lg text-xs font-extrabold ${SESS == '2' ? 'bg-green-900 text-white' : 'bg-slate-200 text-slate-700'}">2e traque</button>
                         </div>
                     </div>
                     <select class="in font-bold" onchange="selectDayZone(this.value)">${zOpts}</select>
-                    <label class="flex items-center gap-2 cursor-pointer mt-2"><input type="checkbox" ${s.filterBySelectedZone ? 'checked' : ''} onchange="s.filterBySelectedZone=this.checked;save();render()"><span>Masquer les postes hors de la zone sélectionnée</span></label>
+                    <label class="flex items-center gap-2 cursor-pointer mt-2"><input type="checkbox" ${s.hideUntilZoneSelected ? 'checked' : ''} onchange="s.hideUntilZoneSelected=this.checked;save();render()"><span>Masquer tous les postes tant qu’aucune zone n’est choisie</span></label>
+                    <label class="flex items-center gap-2 cursor-pointer mt-1"><input type="checkbox" ${s.filterBySelectedZone ? 'checked' : ''} onchange="s.filterBySelectedZone=this.checked;save();render()"><span>Afficher uniquement les postes rattachés à la zone choisie</span></label>
                     <label class="flex items-center gap-2 cursor-pointer mt-1"><input type="checkbox" ${s.showAllZones ? 'checked' : ''} onchange="s.showAllZones=this.checked;save();zones();render()"><span>Afficher toutes les zones sur la carte (sinon uniquement la zone sélectionnée)</span></label>
                 </div>
                 <div class="card border-red-200 space-y-2"><div class="flex items-center justify-between"><b>🔴 Zone rouge Mosset</b><button class="btn bg-red-600 text-xs" onclick="startEditMosset()">Modifier le tracé</button></div><div class="flex gap-2"><button class="btn bg-slate-800 flex-1 text-xs" onclick="go('carte');setTimeout(()=>{if(map&&mosPoly){map.invalidateSize();map.fitBounds(mosPoly.getBounds(),{padding:[20,20]})}},100)">Voir sur la carte</button><button class="btn bg-slate-500 flex-1 text-xs" onclick="s.showMosset=!s.showMosset;syncMossetLayer();save();render()">${s.showMosset ? 'Masquer' : 'Afficher'}</button></div></div>`
@@ -927,27 +976,34 @@
                     + (s.zones.length ? s.zones.map(z => `<div class="card space-y-2"><div class="flex items-center gap-2"><input class="in font-bold flex-1" value="${E(z.nom)}" oninput="s.zones.find(x=>x.id=='${z.id}').nom=this.value;save();zones();syncMapZoneSelect()"><select class="in" style="width:auto" onchange="s.zones.find(x=>x.id=='${z.id}').col=this.value;save();zones();render()">${COL.map(([c, n]) => `<option value="${c}" ${z.col == c ? 'selected' : ''}>${n}</option>`).join('')}</select><button class="btn ${day().zoneId == '${z.id}' ? 'bg-orange-600' : 'bg-green-900'} text-xs" onclick="selectDayZone('${z.id}')">${day().zoneId == '${z.id}' ? 'Sélectionnée' : 'Choisir'}</button><button class="btn bg-slate-800 text-xs" onclick="go('carte');setTimeout(()=>{if(map){map.invalidateSize();map.fitBounds(L.latLngBounds(s.zones.find(x=>x.id=='${z.id}').pts),{padding:[20,20]})}},100)">Carte</button><button onclick="s.zones=s.zones.filter(x=>x.id!='${z.id}');save();zones();render()">🗑️</button></div></div>`).join('') : '<p class="text-center text-slate-500 p-4">Aucune zone de chasse pour le moment.</p>');
             },
             postes() {
+                const b = day();
+                const zObj = s.zones.find(z => z.id == b.zoneId);
                 const list = visiblePostes();
-                const zObj = s.zones.find(z => z.id == day().zoneId);
+                const emptyMsg = (!b.zoneId && s.hideUntilZoneSelected)
+                    ? 'Sélectionnez d’abord une zone pour afficher les postes de cette zone.'
+                    : 'Aucun poste associé à cette zone.';
                 $('v-postes').innerHTML = `<div class="flex gap-2"><button class="btn bg-orange-600 flex-1" onclick="setMode('post')">📍 Placer sur la carte</button><button class="btn bg-green-900 flex-1" onclick="pform(null,42.668,2.348)">+ Nouveau</button></div>`
-                    + (s.filterBySelectedZone && zObj ? `<div class="flex items-center justify-between bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2 text-xs font-bold text-emerald-900"><span>Zone active : ${E(zObj.nom)} (${list.length} poste(s))</span><button class="underline" onclick="s.filterBySelectedZone=false;save();render()">Voir tous</button></div>` : '')
+                    + (zObj ? `<div class="flex items-center justify-between bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2 text-xs font-bold text-emerald-900"><span>Zone active : ${E(zObj.nom)} (${list.length} poste(s))</span><button class="underline" onclick="selectDayZone('')">Changer / vider</button></div>` : '')
                     + (list.length ? list.map(p => {
                         const hid = day().as[p.id];
-                        return `<div class="card ${hid ? 'border-orange-400' : ''}"><div class="flex gap-2"><div class="flex-1" onclick="focusP('${p.id}')"><b>${E(p.numero)}</b> ${E(p.nom)}<div class="text-xs">${zname(p.zoneId)}</div></div>${p.photo ? `<img src="${p.photo}" onclick="big(this.src)" class="w-16 h-12 object-cover rounded">` : ''}</div><div class="flex gap-1 mt-2">${hsel(p.id)}<button class="btn bg-green-900" onclick="pform('${p.id}')">Fiche</button></div>${renderPostKillBox(p.id, hid)}</div>`;
-                    }).join('') : '<p class="text-center text-slate-500 p-4">Aucun poste associé à cette zone.</p>');
+                        return `<div class="card ${hid ? 'border-orange-400' : ''}"><div class="flex gap-2"><div class="flex-1" onclick="focusP('${p.id}')"><b>${E(p.numero)}</b> ${E(p.nom)}<div class="text-xs mt-0.5">${zname(p) || '<span class="text-slate-400">Aucune zone</span>'}</div></div>${p.photo ? `<img src="${p.photo}" onclick="big(this.src)" class="w-16 h-12 object-cover rounded">` : ''}</div><div class="flex gap-1 mt-2">${hsel(p.id)}<button class="btn bg-green-900" onclick="pform('${p.id}')">Fiche</button></div>${renderPostKillBox(p.id, hid)}</div>`;
+                    }).join('') : `<p class="text-center text-slate-500 p-4">${emptyMsg}</p>`);
             },
             battue() {
                 const b = day();
                 const ps = visiblePostes();
                 const n = ps.filter(p => b.as[p.id]).length;
                 const tr = s.hunters.filter(h => h.present && h.role != 'Posté');
-                const zOpts = `<option value="">— Toutes zones —</option>` + s.zones.map(z => `<option value="${E(z.id)}" ${z.id == b.zoneId ? 'selected' : ''}>${E(z.nom)}</option>`).join('');
-                $('v-battue').innerHTML = `<div class="flex items-center justify-between gap-2"><h2 class="font-extrabold text-base">${E(s.name)} – ${fd(D)}</h2><div class="flex gap-1 np"><button onclick="setSession('1')" class="px-3 py-1.5 rounded-xl text-xs font-extrabold ${SESS == '1' ? 'bg-orange-600 text-white' : 'bg-white text-slate-700'}">1re battue</button><button onclick="setSession('2')" class="px-3 py-1.5 rounded-xl text-xs font-extrabold ${SESS == '2' ? 'bg-orange-600 text-white' : 'bg-white text-slate-700'}">2e battue</button></div></div>
-                <p class="hidden print:block">Battue : <b>${SESS == '2' ? '2e' : '1re'}</b> · Secteur : <b>${E(b.secteur)}</b><br>Consignes : <b>${E(b.consignes)}</b></p>
+                const zOpts = `<option value="">— Choisir une zone —</option>` + s.zones.map(z => `<option value="${E(z.id)}" ${z.id == b.zoneId ? 'selected' : ''}>${E(z.nom)}</option>`).join('');
+                const emptyMsg = (!b.zoneId && s.hideUntilZoneSelected)
+                    ? '<div class="card text-center text-slate-500 py-5">Choisissez une zone ci-dessus pour faire apparaître les postes de cette traque.</div>'
+                    : '<div class="card text-center text-slate-500 py-5">Aucun poste rattaché à cette zone.</div>';
+                $('v-battue').innerHTML = `<div class="flex items-center justify-between gap-2"><h2 class="font-extrabold text-sm sm:text-base">${E(s.name)} – ${fd(D)}</h2><div class="flex gap-1 np"><button onclick="setSession('1')" class="px-2.5 py-1.5 rounded-xl text-xs font-extrabold ${SESS == '1' ? 'bg-orange-600 text-white' : 'bg-white text-slate-700'}">1re traque</button><button onclick="setSession('2')" class="px-2.5 py-1.5 rounded-xl text-xs font-extrabold ${SESS == '2' ? 'bg-orange-600 text-white' : 'bg-white text-slate-700'}">2e traque</button></div></div>
+                <p class="hidden print:block">Traque : <b>${sessLabel(SESS)}</b> · Secteur : <b>${E(b.secteur)}</b><br>Consignes : <b>${E(b.consignes)}</b></p>
                 <div class="np space-y-2"><select class="in font-bold" onchange="selectDayZone(this.value)">${zOpts}</select><input class="in" placeholder="Secteur / traque du jour" value="${E(b.secteur)}" oninput="day().secteur=this.value;save()"><input class="in" placeholder="Consignes et gibier autorisé" value="${E(b.consignes)}" oninput="day().consignes=this.value;save()">
                 <div class="flex gap-2"><button class="btn bg-orange-600 flex-1" onclick="draw()">🎲 Tirage au sort</button><button class="btn bg-slate-500" onclick="day().as={};save();render()">Vider</button><button class="btn bg-slate-800" onclick="window.print()">🖨️</button></div></div>
                 <div class="text-xs font-bold text-green-900">${n} / ${ps.length} postes occupés${b.zoneId ? ' (zone sélectionnée)' : ''}</div>`
-                    + ps.map(p => {
+                    + (ps.length ? ps.map(p => {
                         const hid = b.as[p.id];
                         const pk = hid ? postKillsToday(p.id, hid) : [];
                         return `<div class="card ${hid ? 'border-orange-300' : ''}">
@@ -957,7 +1013,7 @@
                             </div>
                             ${renderPostKillBox(p.id, hid)}
                         </div>`;
-                    }).join('')
+                    }).join('') : emptyMsg)
                     + `<div class="card bg-amber-50"><b>Traqueurs et chefs de battue présents</b><div class="text-xs mt-1">${tr.map(h => E(hn(h)) + ' (' + E(h.role) + ')').join(' • ') || 'Aucun'}</div></div>
                 <button class="btn bg-orange-600 w-full np" onclick="kform()">🦌 Déclarer un prélèvement</button>`;
             },
@@ -1079,13 +1135,13 @@
                             + `<button class="btn bg-green-900 mt-1 text-xs py-1.5 px-3" onclick="D='${d}';SESS='${sn}';$('dt').value=D;go('battue')">Ouvrir (${lbl})</button></div>`;
                     };
                     return `<details class="card"><summary class="font-bold">${fd(d)} – ${E(s1.secteur || s2.secteur || 'Battue')} <span class="font-normal text-xs text-slate-500">${totalAs} posté(s), ${ks.length} prélèvement(s)</span></summary><div class="mt-2 text-xs space-y-1">`
-                        + renderSess('1re battue', '1', s1)
-                        + renderSess('2e battue', '2', s2)
+                        + renderSess('1re traque', '1', s1)
+                        + renderSess('2e traque', '2', s2)
                         + ks.map(kcard).join('') + `</div></details>`;
                 }).join('') || '<p class="text-slate-500 text-center p-4">Aucune battue enregistrée pour l’instant.</p>');
             },
             regl() {
-                $('v-regl').innerHTML = `<div class="card"><label>Nom de l’ACCA</label><input class="in" value="${E(s.name)}" oninput="s.name=this.value;save();$('ttl').textContent=s.name"><label>Début de la saison (pour compter les bracelets)</label><input type="date" class="in" value="${s.season}" onchange="s.season=this.value;save()"><label class="flex items-center gap-2 mt-3 cursor-pointer"><input type="checkbox" ${s.showMosset ? 'checked' : ''} onchange="s.showMosset=this.checked;syncMossetLayer();save()"><span>Afficher le contour de Mosset sur la carte</span></label><label class="flex items-center gap-2 mt-2 cursor-pointer"><input type="checkbox" ${s.filterBySelectedZone ? 'checked' : ''} onchange="s.filterBySelectedZone=this.checked;save();render()"><span>Masquer les postes hors de la zone sélectionnée</span></label><label class="flex items-center gap-2 mt-2 cursor-pointer"><input type="checkbox" ${s.showAllZones ? 'checked' : ''} onchange="s.showAllZones=this.checked;save();zones();render()"><span>Afficher toutes les zones sur la carte</span></label></div>
+                $('v-regl').innerHTML = `<div class="card"><label>Nom de l’ACCA</label><input class="in" value="${E(s.name)}" oninput="s.name=this.value;save();$('ttl').textContent=s.name"><label>Début de la saison (pour compter les bracelets)</label><input type="date" class="in" value="${s.season}" onchange="s.season=this.value;save()"><label class="flex items-center gap-2 mt-3 cursor-pointer"><input type="checkbox" ${s.showMosset ? 'checked' : ''} onchange="s.showMosset=this.checked;syncMossetLayer();save()"><span>Afficher le contour de Mosset sur la carte</span></label><label class="flex items-center gap-2 mt-2 cursor-pointer"><input type="checkbox" ${s.hideUntilZoneSelected ? 'checked' : ''} onchange="s.hideUntilZoneSelected=this.checked;save();render()"><span>Masquer tous les postes tant qu’aucune zone n’est choisie</span></label><label class="flex items-center gap-2 mt-2 cursor-pointer"><input type="checkbox" ${s.filterBySelectedZone ? 'checked' : ''} onchange="s.filterBySelectedZone=this.checked;save();render()"><span>Afficher uniquement les postes rattachés à la zone choisie</span></label><label class="flex items-center gap-2 mt-2 cursor-pointer"><input type="checkbox" ${s.showAllZones ? 'checked' : ''} onchange="s.showAllZones=this.checked;save();zones();render()"><span>Afficher toutes les zones sur la carte</span></label></div>
                 <div class="card space-y-2"><b>Sauvegarde &amp; Direct</b><p class="text-xs">Synchronisé en direct avec Firebase (<strong>acca-mosset</strong>) et enregistré dans ce téléphone.</p><button class="btn bg-green-800 w-full" onclick="save(true);alert('Données envoyées en direct !')">☁️ Envoyer vers Firebase maintenant</button><button class="btn bg-green-900 w-full" onclick="backup()">⬇️ Sauvegarder (.json)</button><label class="btn bg-slate-200 block text-center" style="color:#1e293b">⬆️ Restaurer (.json)<input type="file" accept=".json" class="hidden" onchange="restore(this)"></label></div>
                 <button class="btn bg-red-600 w-full" onclick="if(confirm('Tout effacer sur cet appareil ?')){localStorage.removeItem(K);location.reload()}">Tout réinitialiser</button>`;
             }
@@ -1186,9 +1242,8 @@
         function kform(prePid = '', preHid = '') {
             PH = '';
             const resolvedHid = preHid || (prePid ? (day().as[prePid] || '') : '');
-            const postList = s.postes.some(p => p.id == prePid) && !visiblePostes().some(p => p.id == prePid)
-                ? s.postes
-                : visiblePostes();
+            const pool = visiblePostes().length ? visiblePostes() : s.postes;
+            const postList = prePid && !pool.some(p => p.id == prePid) ? s.postes : pool;
             M(`<h3 class="font-extrabold text-base">Prélèvement du ${fd(D)}</h3>
             <label>Animal</label><select id="k-a" class="in">${ANI.map(([n, c], i) => `<option value="${i}">${n}${c ? ' (' + c + ')' : ' (sans bracelet)'}</option>`).join('')}</select>
             <label>Bracelet de</label><select id="k-s" class="in"><option value="A" ${gs == 'A' ? 'selected' : ''}>ACCA</option><option value="O" ${gs == 'O' ? 'selected' : ''}>ONF</option></select>
