@@ -292,33 +292,38 @@
         async function pickContactForForm(prefix = '') {
             const isSecure = window.isSecureContext || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
             if (!isSecure) {
-                return alert('L’accès aux contacts du téléphone nécessite une page en HTTPS.');
+                openContactSuggestionsModal();
+                return;
             }
             if (!('contacts' in navigator) || typeof navigator.contacts.select !== 'function') {
                 openContactSuggestionsModal();
                 return;
             }
             try {
-                const props = ['name', 'tel'];
+                const props = ['name', 'tel', 'email'];
+                let requested = props;
                 if (typeof navigator.contacts.getProperties === 'function') {
                     const supported = await navigator.contacts.getProperties();
-                    const filtered = props.filter(p => supported.includes(p));
-                    if (!filtered.length) {
+                    requested = props.filter(p => supported.includes(p));
+                    if (!requested.includes('tel') && !requested.includes('name')) {
                         openContactSuggestionsModal();
                         return;
                     }
                 }
-                const selected = await navigator.contacts.select(['name', 'tel'], { multiple: false });
+                const selected = await navigator.contacts.select(requested, { multiple: false });
                 if (!selected || !selected.length) return;
                 const c = selected[0];
                 const rawName = Array.isArray(c.name) && c.name.length ? c.name[0] : '';
                 const rawTel = Array.isArray(c.tel) && c.tel.length ? c.tel[0] : '';
+                const rawMail = Array.isArray(c.email) && c.email.length ? c.email[0] : '';
                 const cleanTel = normalizePhone(rawTel) || String(rawTel || '').trim();
+                const cleanMail = String(rawMail || '').trim();
 
                 const matched = matchHunterByName(rawName);
                 if (matched && !prefix) {
                     if (cleanTel && confirm(`Suggestion : associer le numéro ${cleanTel} à ${hn(matched)} ?`)) {
                         matched.telephone = cleanTel;
+                        if (cleanMail && !matched.email) matched.email = cleanMail;
                         save();
                         render();
                         return;
@@ -327,6 +332,9 @@
 
                 const telEl = $(prefix + 'tel');
                 if (telEl && cleanTel) telEl.value = cleanTel;
+
+                const mailEl = $(prefix + 'mail');
+                if (mailEl && cleanMail && !mailEl.value.trim()) mailEl.value = cleanMail;
 
                 const parts = String(rawName || '').trim().split(/\s+/).filter(Boolean);
                 const nomEl = $(prefix + 'n');
@@ -351,7 +359,7 @@
                 if (!line) continue;
 
                 if (/^BEGIN:VCARD$/i.test(line)) {
-                    curCard = { name: '', tel: '' };
+                    curCard = { name: '', tel: '', email: '' };
                     continue;
                 }
                 if (/^END:VCARD$/i.test(line)) {
@@ -365,6 +373,9 @@
                     } else if (/^TEL[:;]/i.test(line)) {
                         const ph = line.split(':').slice(1).join(':').trim();
                         if (!curCard.tel) curCard.tel = ph;
+                    } else if (/^EMAIL[:;]/i.test(line)) {
+                        const em = line.split(':').slice(1).join(':').trim();
+                        if (!curCard.email) curCard.email = em;
                     }
                     continue;
                 }
@@ -372,12 +383,14 @@
                 const phoneMatch = line.match(/(?:\+33|0)\s*[1-9](?:[\s.\-]*\d{2}){4}/);
                 if (phoneMatch) {
                     const tel = normalizePhone(phoneMatch[0]) || phoneMatch[0].trim();
+                    const mailMatch = line.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
                     const namePart = line
                         .replace(phoneMatch[0], ' ')
+                        .replace(mailMatch ? mailMatch[0] : '', ' ')
                         .replace(/[,;|]+/g, ' ')
                         .replace(/\s{2,}/g, ' ')
                         .trim();
-                    if (namePart && tel) entries.push({ name: namePart, tel });
+                    if (namePart && tel) entries.push({ name: namePart, tel, email: mailMatch ? mailMatch[0] : '' });
                 }
             }
             return entries;
@@ -390,8 +403,8 @@
                 .map(item => ({ ...item, hunter: matchHunterByName(item.name) }))
                 .filter(x => x.hunter);
 
-            M(`<h3 class="font-extrabold text-base">📇 Suggestions de numéros depuis vos contacts</h3>
-            <p class="text-xs text-slate-500">Collez une liste (ex. <code>Martin Paul 06 11 22 33 44</code>) ou importez un fichier <b>.vcf</b> / <b>.csv</b>. L’application propose automatiquement les correspondances.</p>
+            M(`<h3 class="font-extrabold text-base">📇 Suggestions de numéros</h3>
+            <p class="text-xs text-slate-500">Sur iPhone / Safari, la lecture directe automatique de tous les contacts n'est pas autorisée par le navigateur : importez un fichier <b>.vcf</b> / <b>.csv</b> ou collez une liste (ex. <code>Martin Paul 06 11 22 33 44</code>) pour obtenir les suggestions.</p>
             <div class="flex gap-2 mt-1">
                 <label class="btn bg-slate-800 text-xs py-1.5 px-3 cursor-pointer !m-0">
                     📁 Importer .vcf / .csv
@@ -407,7 +420,7 @@
                     return `<div class="flex items-center justify-between gap-2 p-2 rounded-xl bg-emerald-50 border border-emerald-200 text-xs">
                         <div class="min-w-0">
                             <div class="font-extrabold text-emerald-950">${E(hn(sg.hunter))}</div>
-                            <div class="text-slate-600">Contact : <b>${E(sg.name)}</b> → <span class="font-extrabold text-sky-900">${E(sg.tel)}</span>${alreadyHas ? ` <span class="text-slate-400">(actuel : ${E(sg.hunter.telephone)})</span>` : ''}</div>
+                            <div class="text-slate-600">Contact : <b>${E(sg.name)}</b> → <span class="font-extrabold text-sky-900">${E(sg.tel)}</span>${sg.email ? ` · <span class="text-slate-700">${E(sg.email)}</span>` : ''}${alreadyHas ? ` <span class="text-slate-400">(actuel : ${E(sg.hunter.telephone)})</span>` : ''}</div>
                         </div>
                         <button type="button" class="btn bg-green-900 text-xs py-1 px-2.5 shrink-0" onclick="applyContactSuggestion(${idx})">Appliquer</button>
                     </div>`;
@@ -433,6 +446,7 @@
             const item = list[idx];
             if (!item || !item.hunter) return;
             item.hunter.telephone = item.tel;
+            if (item.email && !item.hunter.email) item.hunter.email = item.email;
             save();
             render();
             openContactSuggestionsModal($('cs-raw') ? $('cs-raw').value : '');
@@ -703,7 +717,7 @@
                 const seenLogins = new Set();
                 base.hunters.forEach(h => {
                     if (h.permis == null) h.permis = '';
-                    if (h.naissance == null) h.naissance = '';
+                    if (h.email == null) h.email = '';
                     if (h.adresse == null) h.adresse = '';
                     if (h.telephone == null) h.telephone = '';
                     if (h.inviteSentAt == null) h.inviteSentAt = '';
@@ -1484,16 +1498,6 @@
                 || flat.match(/\b(\d{2,3}[\-\s]?\d{2,4}[\-\s]?\d{4,8})\b/)
                 || flat.match(/\b(\d{9,14})\b/);
             if (mPerm) res.permis = mPerm[1].replace(/\s+/g, '');
-            const mNaissLine = txt.match(/(?:n[ée]\(?e?\)?\s*(?:le|à)?|naissance)\s*[:\-]?\s*([^\n]{4,50})/i);
-            const mDate = flat.match(/\b(\d{2}[\/\.\-]\d{2}[\/\.\-]\d{4})\b/);
-            if (mNaissLine && !looksLikeNoise(mNaissLine[1])) {
-                res.naissance = cleanFieldLine(mNaissLine[1].split(/\b(?:adresse|domicile|permis|délivr[ée])\b/i)[0]);
-            } else if (mDate) {
-                const idx = flat.indexOf(mDate[1]);
-                const after = cleanFieldLine(flat.slice(idx + mDate[1].length, idx + mDate[1].length + 32))
-                    .replace(/^(?:à|a|en|au)\s+/i, '').split(/\b(?:adresse|domicile|permis|délivr[ée])\b/i)[0].trim();
-                res.naissance = (after && !looksLikeNoise(after)) ? `${mDate[1]} à ${after}` : mDate[1];
-            }
             const mAdrLabeled = txt.match(/(?:^|\n)\s*(?:adresse|domicile|demeurant(?:\s+à)?)\s*[:\-]?\s*([^\n]{5,65})/i);
             const postalLine = lines.find(l => /\b\d{5}\s+[A-Za-zÀ-ÿ\-\s]{2,30}$/.test(l) && !looksLikeNoise(l));
             if (mAdrLabeled && !looksLikeNoise(mAdrLabeled[1])) {
@@ -1516,7 +1520,6 @@
             setIf(prefix + 'n', res.nom);
             setIf(prefix + 'p', res.prenom);
             setIf(prefix + 'perm', res.permis);
-            setIf(prefix + 'nais', res.naissance);
             setIf(prefix + 'adr', res.adresse);
             if (rawIdPrefix && $(rawIdPrefix)) {
                 $(rawIdPrefix).value = txt.trim();
@@ -1727,7 +1730,7 @@
                     return (x.prenom || '').localeCompare(y.prenom || '', 'fr', { sensitivity: 'base' });
                 });
                 const filteredHunters = q
-                    ? sortedHunters.filter(h => (`${h.nom || ''} ${h.prenom || ''} ${h.identifiant || ''} ${h.telephone || ''} ${h.permis || ''} ${h.naissance || ''} ${h.adresse || ''} ${h.role || ''}`).toLowerCase().includes(q))
+                    ? sortedHunters.filter(h => (`${h.nom || ''} ${h.prenom || ''} ${h.identifiant || ''} ${h.telephone || ''} ${h.permis || ''} ${h.email || ''} ${h.adresse || ''} ${h.role || ''}`).toLowerCase().includes(q))
                     : sortedHunters;
                 $('v-equipe').innerHTML = `<form onsubmit="addH(event)" class="card space-y-2">
                     <div class="flex items-center justify-between gap-2">
@@ -1747,7 +1750,7 @@
                         <input id="hlogin" placeholder="Identifiant (minuscules, auto)" autocapitalize="none" autocorrect="off" class="in" oninput="this.value=toCleanLogin(this.value)">
                         <input id="hpin" placeholder="Code PIN 4 chiffres (auto)" maxlength="6" class="in">
                         <input id="hperm" placeholder="N° de permis" class="in">
-                        <input id="hnais" placeholder="Date et lieu de naissance" class="in">
+                        <input id="hmail" type="email" placeholder="Adresse mail (facultatif)" class="in">
                         <input id="hadr" placeholder="Adresse" class="in">
                     </div>
                     <select id="hr" class="in"><option>Posté</option><option>Traqueur</option><option>Chef de battue</option></select>
@@ -1763,7 +1766,7 @@
                         <span class="px-2.5 py-1 rounded-full text-xs font-extrabold ${presentCount ? 'bg-emerald-100 text-emerald-900' : 'bg-slate-200 text-slate-700'}">${presentCount} présent(s) aujourd'hui</span>
                     </div>
                     <input id="eq-search" type="search" value="${E(eqFilter)}" oninput="eqFilter=this.value;R.equipe();setTimeout(()=>{const el=$('eq-search');if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length);}},0)" placeholder="🔍 Rechercher par nom, identifiant, téléphone, permis..." class="in">
-                    <button type="button" class="btn bg-sky-800 w-full text-xs" onclick="openContactSuggestionsModal()">📇 Suggestions numéros depuis contacts / liste</button>
+                    <button type="button" class="btn bg-sky-800 w-full text-xs" onclick="openContactSuggestionsModal()">📇 Suggestions numéros (.vcf / liste)</button>
                     <div class="flex gap-2">
                         <button class="btn bg-slate-600 flex-1 text-xs" onclick="allP(0)">Tout mettre absent</button>
                         <button class="btn bg-green-800 flex-1 text-xs" onclick="allP(1)">Tout mettre présent</button>
@@ -1791,7 +1794,7 @@
                                     <div class="text-xs font-extrabold text-sky-900 bg-sky-50 border border-sky-200 rounded-lg px-2 py-0.5 inline-block mt-1">🔑 ID : ${E(h.identifiant)} · PIN : ${E(h.pin)}</div>
                                     <div class="text-xs mt-1 ${hasPhone ? 'font-bold text-slate-700' : 'font-extrabold text-red-700 bg-red-100 border border-red-300 rounded-lg px-2 py-0.5 inline-block'}">📞 Tél : ${hasPhone ? E(h.telephone) : 'MANQUANT'}</div>
                                     <div class="text-xs mt-1 ${hasPermis ? 'font-bold text-emerald-900' : 'font-extrabold text-red-700 bg-red-100 border border-red-300 rounded-lg px-2 py-0.5 inline-block'}">🪪 Permis : ${hasPermis ? E(h.permis) : 'MANQUANT'}</div>
-                                    ${h.naissance ? `<div class="text-[11px] text-slate-600">🎂 ${E(h.naissance)}</div>` : ''}
+                                    ${h.email ? `<div class="text-[11px] text-slate-600">✉️ ${E(h.email)}</div>` : ''}
                                     ${h.adresse ? `<div class="text-[11px] text-slate-600">🏠 ${E(h.adresse)}</div>` : ''}
                                     ${pObj ? `<div class="text-xs font-extrabold text-orange-700 mt-0.5">📍 ${E(pObj.numero)} ${E(pObj.nom)}</div>` : ''}
                                 </div>
@@ -1913,7 +1916,7 @@
                 identifiant: customLogin || slugifyLogin(prenom, nom, id),
                 pin: customPin.length >= 4 ? customPin.slice(0, 6) : randomPin4(),
                 permis: $('hperm').value.trim(),
-                naissance: $('hnais').value.trim(),
+                email: $('hmail').value.trim(),
                 adresse: $('hadr').value.trim(),
                 role: $('hr').value,
                 permisPhoto: PH || '',
@@ -1948,7 +1951,7 @@
                 <div><label>N° de permis</label><input id="eh-perm" class="in" value="${E(h.permis || '')}"></div>
             </div>
             <div class="grid grid-cols-2 gap-2">
-                <div><label>Date et lieu de naissance</label><input id="eh-nais" class="in" value="${E(h.naissance || '')}"></div>
+                <div><label>Adresse mail (facultatif)</label><input id="eh-mail" type="email" class="in" value="${E(h.email || '')}"></div>
                 <div><label>Adresse</label><input id="eh-adr" class="in" value="${E(h.adresse || '')}"></div>
             </div>
             <div><label>Rôle</label><select id="eh-r" class="in">
@@ -1973,7 +1976,7 @@
             const pinVal = $('eh-pin').value.replace(/\D/g, '');
             if (pinVal.length >= 4) h.pin = pinVal.slice(0, 6);
             h.permis = $('eh-perm').value.trim();
-            h.naissance = $('eh-nais').value.trim();
+            h.email = $('eh-mail').value.trim();
             h.adresse = $('eh-adr').value.trim();
             h.role = $('eh-r').value;
             h.permisPhoto = PH;
