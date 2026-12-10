@@ -269,6 +269,13 @@
             return raw.startsWith('+') ? '+' + digits : digits;
         }
 
+        function getMissingDocs(h) {
+            const missing = [];
+            if (!String(h.permis || '').trim()) missing.push('Permis');
+            if (!normalizePhone(h.telephone)) missing.push('Téléphone');
+            return missing;
+        }
+
         function buildHunterInviteMessage(h) {
             const login = toCleanLogin(h.identifiant) || slugifyLogin(h.prenom, h.nom, h.id);
             const pin = String(h.pin || '').trim();
@@ -1550,6 +1557,7 @@
                 PH = '';
                 const a = day().as || {};
                 const presentCount = s.hunters.filter(h => h.present).length;
+                const missingDocsCount = s.hunters.filter(h => getMissingDocs(h).length > 0).length;
                 const q = eqFilter.trim().toLowerCase();
                 const sortedHunters = [...s.hunters].sort((x, y) => {
                     const cmpNom = (x.nom || '').localeCompare(y.nom || '', 'fr', { sensitivity: 'base' });
@@ -1581,6 +1589,9 @@
                     <textarea id="h-scan-raw" rows="2" placeholder="Texte lu sur le permis (modifiable)..." class="hidden in text-xs"></textarea>
                     <button class="btn bg-green-900 w-full">+ Ajouter au listing (absent par défaut)</button>
                 </form>
+                ${missingDocsCount ? `<div class="card !border-red-500 !bg-red-50 text-red-900 flex items-center justify-between gap-2">
+                    <div class="text-xs font-extrabold">🚨 ${missingDocsCount} personne(s) avec permis ou téléphone manquant — surlignées en rouge ci-dessous</div>
+                </div>` : ''}
                 <div class="card space-y-2">
                     <div class="flex items-center justify-between gap-2">
                         <div class="font-extrabold text-sm text-green-950">📋 Listing des chasseurs (${s.hunters.length})</div>
@@ -1597,17 +1608,23 @@
                         const pObj = pid ? s.postes.find(x => x.id == pid) : null;
                         const hk = hunterKillsToday(h.id);
                         const hasPhone = !!normalizePhone(h.telephone);
+                        const hasPermis = !!String(h.permis || '').trim();
+                        const missingDocs = getMissingDocs(h);
+                        const isMissing = missingDocs.length > 0;
                         const alreadySent = !!h.inviteSentAt;
-                        return `<div class="card ${h.present ? 'border-emerald-400' : 'opacity-75'} ${pid ? '!border-orange-400' : ''}">
+                        return `<div class="card ${isMissing ? '!border-red-500 !bg-red-50/85' : (h.present ? 'border-emerald-400' : 'opacity-75')} ${pid ? '!border-orange-400' : ''}">
+                            ${isMissing ? `<div class="mb-2 flex flex-wrap items-center gap-1.5">
+                                <span class="px-2.5 py-1 rounded-lg bg-red-600 text-white text-xs font-extrabold shadow-sm">🚨 MANQUANT : ${E(missingDocs.join(' + '))}</span>
+                            </div>` : ''}
                             <div class="flex items-center gap-2">
                                 <div class="flex-1 min-w-0">
                                     <div class="flex flex-wrap items-center gap-1.5">
-                                        <b>${E((h.nom || '').toUpperCase())} ${E(h.prenom || '')}</b>
+                                        <b class="${isMissing ? 'text-red-950' : ''}">${E((h.nom || '').toUpperCase())} ${E(h.prenom || '')}</b>
                                         <span class="text-xs text-slate-500">(${E(h.role)})</span>
                                     </div>
                                     <div class="text-xs font-extrabold text-sky-900 bg-sky-50 border border-sky-200 rounded-lg px-2 py-0.5 inline-block mt-1">🔑 ID : ${E(h.identifiant)} · PIN : ${E(h.pin)}</div>
-                                    <div class="text-xs font-bold text-slate-700 mt-0.5">📞 Tél : ${h.telephone ? E(h.telephone) : '<span class="text-slate-400 font-normal">non renseigné</span>'}</div>
-                                    <div class="text-xs font-bold text-emerald-900 mt-0.5">🪪 Permis : ${h.permis ? E(h.permis) : '<span class="text-slate-400 font-normal">non renseigné</span>'}</div>
+                                    <div class="text-xs mt-1 ${hasPhone ? 'font-bold text-slate-700' : 'font-extrabold text-red-700 bg-red-100 border border-red-300 rounded-lg px-2 py-0.5 inline-block'}">📞 Tél : ${hasPhone ? E(h.telephone) : 'MANQUANT'}</div>
+                                    <div class="text-xs mt-1 ${hasPermis ? 'font-bold text-emerald-900' : 'font-extrabold text-red-700 bg-red-100 border border-red-300 rounded-lg px-2 py-0.5 inline-block'}">🪪 Permis : ${hasPermis ? E(h.permis) : 'MANQUANT'}</div>
                                     ${h.naissance ? `<div class="text-[11px] text-slate-600">🎂 ${E(h.naissance)}</div>` : ''}
                                     ${h.adresse ? `<div class="text-[11px] text-slate-600">🏠 ${E(h.adresse)}</div>` : ''}
                                     ${pObj ? `<div class="text-xs font-extrabold text-orange-700 mt-0.5">📍 ${E(pObj.numero)} ${E(pObj.nom)}</div>` : ''}
@@ -1616,12 +1633,12 @@
                                     <button class="btn ${h.present ? 'bg-green-800' : 'bg-slate-400'} py-1.5 px-3 text-xs" onclick="tp('${h.id}')">${h.present ? 'Présent' : 'Absent'}</button>
                                     <div class="flex items-center gap-1">
                                         ${h.permisPhoto ? `<button class="px-2 py-1 rounded-lg bg-amber-100 text-xs font-bold" title="Voir photo permis" onclick="big('${h.permisPhoto}')">🪪</button>` : ''}
-                                        <button class="px-2 py-1 rounded-lg bg-slate-100 text-xs font-bold" title="Modifier / Scanner" onclick="editH('${h.id}')">✏️</button>
+                                        <button class="px-2 py-1 rounded-lg ${isMissing ? 'bg-red-600 text-white' : 'bg-slate-100'} text-xs font-extrabold" title="Modifier / Scanner" onclick="editH('${h.id}')">✏️ ${isMissing ? 'Compléter' : ''}</button>
                                         <button class="px-1.5 py-1 text-xs" title="Supprimer" onclick="delH('${h.id}')">🗑️</button>
                                     </div>
                                 </div>
                             </div>
-                            ${hasPhone ? `<div class="mt-2 pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
+                            ${hasPhone ? `<div class="mt-2 pt-2 border-t ${isMissing ? 'border-red-200' : 'border-slate-100'} flex flex-wrap items-center justify-between gap-2 text-xs">
                                 <div>
                                     ${alreadySent
                                         ? `<span class="inline-flex items-center gap-1 font-extrabold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-lg">✅ Identifiant envoyé (${E(h.inviteSentAt)})</span>`
@@ -1633,7 +1650,7 @@
                                     ${alreadySent ? `<button type="button" class="px-2 py-1 rounded-lg bg-slate-100 text-slate-500 font-bold text-[10px]" title="Réinitialiser l'état d'envoi" onclick="resetInviteFlag('${h.id}')">↺</button>` : ''}
                                 </div>
                             </div>` : ''}
-                            ${pid ? `<div class="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
+                            ${pid ? `<div class="mt-2 pt-2 border-t ${isMissing ? 'border-red-200' : 'border-slate-100'} flex items-center justify-between gap-2 text-xs">
                                 <div class="flex-1 min-w-0">
                                     ${hk.length
                                         ? `<span class="inline-flex flex-wrap items-center gap-1 font-extrabold text-amber-900 bg-amber-100 px-2 py-0.5 rounded-lg">🦌 Prélèvement : ${hk.map(k => E(k.sp) + (k.code ? ' (' + E(k.code) + ')' : '') + (k.br ? ' n°' + E(k.br) : '')).join(' · ')}</span>`
