@@ -7,6 +7,7 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&display=swap" rel="stylesheet">
     <style>
         html, body {
@@ -341,6 +342,12 @@
                 base.hunters = base.hunters.filter(Boolean);
                 base.hunters.forEach(h => {
                     if (h.permis == null) h.permis = '';
+                    if (h.validation == null) h.validation = '';
+                    if (h.valType == null) h.valType = 'Départementale 66';
+                    if (h.assurance == null) h.assurance = '';
+                    if (h.police == null) h.police = '';
+                    if (h.statut == null) h.statut = 'Sociétaire';
+                    if (h.permisPhoto == null) h.permisPhoto = '';
                     if (h.present == null) h.present = false;
                 });
             }
@@ -954,6 +961,127 @@
             R.gibier();
         }
 
+        /* ---------- SCAN PERMIS DE CHASSER (QR + OCR) ---------- */
+        function parsePermisText(rawText, prefix = '') {
+            const txt = String(rawText || '').replace(/\r/g, '\n');
+            const lines = txt.split('\n').map(l => l.trim()).filter(Boolean);
+            const flat = lines.join(' ');
+            const res = {};
+
+            // 1. N° Permis de chasser (format classique 12-14 chiffres ou département-année-numéro)
+            const mPerm = flat.match(/(?:permis\s*(?:n[°o\.]*)?\s*[:\-]?\s*)([0-9A-Z\-]{6,18})/i)
+                || flat.match(/\b(\d{2,3}[\-\s]?\d{2,4}[\-\s]?\d{4,8})\b/)
+                || flat.match(/\b(\d{10,14})\b/);
+            if (mPerm) res.permis = mPerm[1].replace(/\s+/g, '');
+
+            // 2. N° Validation annuelle
+            const mVal = flat.match(/(?:validation\s*(?:n[°o\.]*)?\s*[:\-]?\s*)([0-9A-Z\-]{5,20})/i)
+                || flat.match(/(?:titre\s*(?:n[°o\.]*)?\s*[:\-]?\s*)([0-9A-Z\-]{5,20})/i);
+            if (mVal) res.validation = mVal[1].replace(/\s+/g, '');
+
+            // 3. Type de validation (Nationale / Départementale)
+            if (/nationale/i.test(flat)) res.valType = 'Nationale';
+            else if (/d[ée]partementale/i.test(flat)) res.valType = 'Départementale 66';
+
+            // 4. Assurance & N° Police
+            const mPol = flat.match(/(?:police|contrat|attestation)\s*(?:n[°o\.]*)?\s*[:\-]?\s*([0-9A-Z\-\/]{4,20})/i);
+            if (mPol) res.police = mPol[1];
+            const mAss = flat.match(/\b(GROUPAMA|SMACL|ALLIANZ|AXA|MAIF|MACIF|MAAF|MMA|GENERALI|APAVA|GAN|PACIFICA)\b/i);
+            if (mAss) res.assurance = mAss[1].toUpperCase();
+
+            // 5. Nom & Prénom
+            const mNom = txt.match(/(?:^|\n)\s*NOM\s*[:\-]?\s*([A-ZÀ-Ÿ\-\s]{2,30})/i);
+            const mPre = txt.match(/(?:^|\n)\s*PR[ÉE]NOMS?\s*[:\-]?\s*([A-Za-zÀ-ÿ\-\s]{2,30})/i);
+            if (mNom) res.nom = mNom[1].split('\n')[0].trim().toUpperCase();
+            if (mPre) {
+                const rawP = mPre[1].split('\n')[0].trim();
+                res.prenom = rawP.charAt(0).toUpperCase() + rawP.slice(1).toLowerCase();
+            }
+            if (!res.nom) {
+                const mr = txt.match(/\b(?:M\.|MR|MME|MLLE)\s+([A-ZÀ-Ÿ\-]{2,25})\s+([A-Za-zÀ-ÿ\-]{2,25})/);
+                if (mr) {
+                    res.nom = mr[1].toUpperCase();
+                    res.prenom = mr[2].charAt(0).toUpperCase() + mr[2].slice(1).toLowerCase();
+                }
+            }
+
+            // Remplissage automatique du formulaire actif (ajout ou édition)
+            const setIf = (id, v) => { const el = $(id); if (el && v && !el.value) el.value = v; };
+            setIf(prefix + 'n', res.nom);
+            setIf(prefix + 'p', res.prenom);
+            setIf(prefix + 'perm', res.permis);
+            setIf(prefix + 'val', res.validation);
+            setIf(prefix + 'ass', res.assurance);
+            setIf(prefix + 'pol', res.police);
+            if (res.valType && $(prefix + 'vtype')) $(prefix + 'vtype').value = res.valType;
+            return res;
+        }
+
+        async function scanPermisFile(inp, prefix = 'h', imgId = 'h-scan-img', statusId = 'h-scan-st') {
+            const f = inp.files && inp.files[0];
+            if (!f) return;
+            const st = $(statusId);
+            if (st) st.textContent = '⏳ Lecture du permis en cours (QR + texte)...';
+
+            const dataUrl = await new Promise(resolve => {
+                const r = new FileReader();
+                r.onload = e => resolve(e.target.result);
+                r.readAsDataURL(f);
+            });
+
+            const img = await new Promise(resolve => {
+                const i = new Image();
+                i.onload = () => resolve(i);
+                i.src = dataUrl;
+            });
+
+            // Compression légère pour stocker la photo du permis si besoin
+            const c = document.createElement('canvas');
+            const k = Math.min(1, 900 / Math.max(img.width, img.height));
+            c.width = img.width * k;
+            c.height = img.height * k;
+            c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+            const compressed = c.toDataURL('image/jpeg', 0.72);
+            PH = compressed;
+            if ($(imgId)) {
+                $(imgId).src = compressed;
+                $(imgId).classList.remove('hidden');
+            }
+
+            let qrText = '';
+            try {
+                if ('BarcodeDetector' in window) {
+                    const detector = new BarcodeDetector({ formats: ['qr_code', 'data_matrix', 'code_128', 'pdf417'] });
+                    const codes = await detector.detect(img);
+                    if (codes && codes.length) {
+                        qrText = codes.map(x => x.rawValue).join('\n');
+                    }
+                }
+            } catch (e) {}
+
+            let ocrText = '';
+            try {
+                if (typeof Tesseract !== 'undefined') {
+                    const out = await Tesseract.recognize(c, 'fra', {
+                        logger: m => {
+                            if (st && m.status === 'recognizing text') {
+                                st.textContent = `⏳ Analyse du permis : ${Math.round((m.progress || 0) * 100)}%`;
+                            }
+                        }
+                    });
+                    ocrText = (out && out.data && out.data.text) ? out.data.text : '';
+                }
+            } catch (e) {}
+
+            const found = parsePermisText((qrText ? qrText + '\n' : '') + ocrText, prefix);
+            const count = Object.keys(found).length;
+            if (st) {
+                st.textContent = count
+                    ? `✅ ${count} information(s) détectée(s) et pré-remplie(s). Vérifiez les cases avant d'enregistrer.`
+                    : `📷 Photo enregistrée. Aucun texte net détecté automatiquement : complétez les cases manuellement.`;
+            }
+        }
+
         const R = {
             zones() {
                 const curZ = day().zoneId || '';
@@ -1005,19 +1133,21 @@
                 <div class="text-xs font-bold text-green-900">${n} / ${ps.length} postes occupés${b.zoneId ? ' (zone sélectionnée)' : ''}</div>`
                     + (ps.length ? ps.map(p => {
                         const hid = b.as[p.id];
+                        const hObj = H(hid);
                         const pk = hid ? postKillsToday(p.id, hid) : [];
                         return `<div class="card ${hid ? 'border-orange-300' : ''}">
                             <div class="flex items-center gap-2">
                                 <div class="flex-1"><b>${E(p.numero)}</b> ${E(p.nom)}</div>
-                                <div class="w-44">${hsel(p.id)}<span class="hidden print:block font-bold">${E(hn(H(hid)) || 'Libre')}${pk.length ? ' · 🦌 ' + pk.map(k => E(k.sp)).join(', ') : ''}</span></div>
+                                <div class="w-44">${hsel(p.id)}<span class="hidden print:block font-bold">${E(hn(hObj) || 'Libre')}${hObj && hObj.permis ? ' · Permis ' + E(hObj.permis) : ''}${hObj && hObj.validation ? ' · Val. ' + E(hObj.validation) : ''}${pk.length ? ' · 🦌 ' + pk.map(k => E(k.sp)).join(', ') : ''}</span></div>
                             </div>
                             ${renderPostKillBox(p.id, hid)}
                         </div>`;
                     }).join('') : emptyMsg)
-                    + `<div class="card bg-amber-50"><b>Traqueurs et chefs de battue présents</b><div class="text-xs mt-1">${tr.map(h => E(hn(h)) + ' (' + E(h.role) + ')').join(' • ') || 'Aucun'}</div></div>
+                    + `<div class="card bg-amber-50"><b>Traqueurs et chefs de battue présents</b><div class="text-xs mt-1">${tr.map(h => E(hn(h)) + ' (' + E(h.role) + (h.permis ? ' · Permis ' + E(h.permis) : '') + ')').join(' • ') || 'Aucun'}</div></div>
                 <button class="btn bg-orange-600 w-full np" onclick="kform()">🦌 Déclarer un prélèvement</button>`;
             },
             equipe() {
+                PH = '';
                 const a = day().as || {};
                 const presentCount = s.hunters.filter(h => h.present).length;
                 const q = eqFilter.trim().toLowerCase();
@@ -1027,22 +1157,35 @@
                     return (x.prenom || '').localeCompare(y.prenom || '', 'fr', { sensitivity: 'base' });
                 });
                 const filteredHunters = q
-                    ? sortedHunters.filter(h => (`${h.nom || ''} ${h.prenom || ''} ${h.permis || ''} ${h.tel || ''} ${h.role || ''}`).toLowerCase().includes(q))
+                    ? sortedHunters.filter(h => (`${h.nom || ''} ${h.prenom || ''} ${h.permis || ''} ${h.validation || ''} ${h.police || ''} ${h.tel || ''} ${h.role || ''}`).toLowerCase().includes(q))
                     : sortedHunters;
-                $('v-equipe').innerHTML = `<form onsubmit="addH(event)" class="card grid grid-cols-2 gap-2">
-                    <input id="hn" required placeholder="Nom" class="in">
-                    <input id="hp" required placeholder="Prénom" class="in">
-                    <input id="hperm" placeholder="N° permis de chasse" class="in">
-                    <input id="ht" type="tel" placeholder="Téléphone" class="in">
-                    <select id="hr" class="in col-span-2"><option>Posté</option><option>Traqueur</option><option>Chef de battue</option></select>
-                    <button class="btn bg-green-900 col-span-2">+ Ajouter au listing (absent par défaut)</button>
+                $('v-equipe').innerHTML = `<form onsubmit="addH(event)" class="card space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <b class="text-sm text-green-950">+ Nouveau chasseur (carnet de battue)</b>
+                        <label class="btn bg-amber-600 text-xs py-1.5 px-3 cursor-pointer !m-0 !text-white">📷 Scanner permis<input type="file" accept="image/*" capture="environment" class="hidden" onchange="scanPermisFile(this,'h','h-scan-img','h-scan-st')"></label>
+                    </div>
+                    <div id="h-scan-st" class="text-[11px] font-bold text-slate-600">Prenez en photo la carte / validation du permis pour pré-remplir automatiquement.</div>
+                    <img id="h-scan-img" onclick="big(this.src)" class="hidden w-full h-28 object-cover rounded-xl border">
+                    <div class="grid grid-cols-2 gap-2">
+                        <input id="hn" required placeholder="Nom" class="in">
+                        <input id="hp" required placeholder="Prénom" class="in">
+                        <input id="hperm" placeholder="N° permis permanent" class="in">
+                        <input id="hval" placeholder="N° validation saison" class="in">
+                        <select id="hvtype" class="in"><option>Départementale 66</option><option>Nationale</option><option>Temporaire / Invité</option></select>
+                        <select id="hstat" class="in"><option>Sociétaire</option><option>Invité / Carte jour</option></select>
+                        <input id="hass" placeholder="Assurance (ex: Groupama)" class="in">
+                        <input id="hpol" placeholder="N° police assurance" class="in">
+                        <input id="ht" type="tel" placeholder="Téléphone" class="in">
+                        <select id="hr" class="in"><option>Posté</option><option>Traqueur</option><option>Chef de battue</option></select>
+                    </div>
+                    <button class="btn bg-green-900 w-full">+ Ajouter au listing (absent par défaut)</button>
                 </form>
                 <div class="card space-y-2">
                     <div class="flex items-center justify-between gap-2">
                         <div class="font-extrabold text-sm text-green-950">📋 Listing des chasseurs (${s.hunters.length})</div>
                         <span class="px-2.5 py-1 rounded-full text-xs font-extrabold ${presentCount ? 'bg-emerald-100 text-emerald-900' : 'bg-slate-200 text-slate-700'}">${presentCount} présent(s) aujourd'hui</span>
                     </div>
-                    <input id="eq-search" type="search" value="${E(eqFilter)}" oninput="eqFilter=this.value;R.equipe();setTimeout(()=>{const el=$('eq-search');if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length);}},0)" placeholder="🔍 Rechercher par nom, prénom ou n° de permis..." class="in">
+                    <input id="eq-search" type="search" value="${E(eqFilter)}" oninput="eqFilter=this.value;R.equipe();setTimeout(()=>{const el=$('eq-search');if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length);}},0)" placeholder="🔍 Rechercher par nom, prénom, permis, validation..." class="in">
                     <div class="flex gap-2">
                         <button class="btn bg-slate-600 flex-1 text-xs" onclick="allP(0)">Tout mettre absent</button>
                         <button class="btn bg-green-800 flex-1 text-xs" onclick="allP(1)">Tout mettre présent</button>
@@ -1057,15 +1200,21 @@
                                 <div class="flex-1 min-w-0">
                                     <div class="flex flex-wrap items-center gap-1.5">
                                         <b>${E((h.nom || '').toUpperCase())} ${E(h.prenom || '')}</b>
-                                        <span class="text-xs text-slate-500">(${E(h.role)})</span>
+                                        <span class="text-xs text-slate-500">(${E(h.role)}${h.statut && h.statut != 'Sociétaire' ? ' · ' + E(h.statut) : ''})</span>
                                     </div>
-                                    <div class="text-xs font-bold text-emerald-900 mt-0.5">🪪 Permis : ${h.permis ? E(h.permis) : '<span class="text-slate-400 font-normal">non renseigné</span>'}</div>
+                                    <div class="text-xs font-bold text-emerald-900 mt-0.5">🪪 Permis : ${h.permis ? E(h.permis) : '<span class="text-slate-400 font-normal">non renseigné</span>'}${h.validation ? ` · Val. : ${E(h.validation)}` : ''}</div>
+                                    ${(h.assurance || h.police) ? `<div class="text-[11px] text-slate-600">🛡️ Assurance : ${E(h.assurance || '—')} ${h.police ? '(' + E(h.police) + ')' : ''}</div>` : ''}
                                     ${pObj ? `<div class="text-xs font-extrabold text-orange-700 mt-0.5">📍 ${E(pObj.numero)} ${E(pObj.nom)}</div>` : ''}
                                     ${h.tel ? `<div class="text-xs text-slate-500">📞 ${E(h.tel)}</div>` : ''}
                                 </div>
-                                <button class="btn ${h.present ? 'bg-green-800' : 'bg-slate-400'}" onclick="tp('${h.id}')">${h.present ? 'Présent' : 'Absent'}</button>
-                                <button class="px-2 py-1.5 rounded-lg bg-slate-100 text-xs font-bold" title="Modifier" onclick="editH('${h.id}')">✏️</button>
-                                <button class="px-1.5 py-1.5 text-xs" title="Supprimer" onclick="delH('${h.id}')">🗑️</button>
+                                <div class="flex flex-col items-end gap-1 shrink-0">
+                                    <button class="btn ${h.present ? 'bg-green-800' : 'bg-slate-400'} py-1.5 px-3 text-xs" onclick="tp('${h.id}')">${h.present ? 'Présent' : 'Absent'}</button>
+                                    <div class="flex items-center gap-1">
+                                        ${h.permisPhoto ? `<button class="px-2 py-1 rounded-lg bg-amber-100 text-xs font-bold" title="Voir photo permis" onclick="big('${h.permisPhoto}')">🪪</button>` : ''}
+                                        <button class="px-2 py-1 rounded-lg bg-slate-100 text-xs font-bold" title="Modifier / Scanner" onclick="editH('${h.id}')">✏️</button>
+                                        <button class="px-1.5 py-1 text-xs" title="Supprimer" onclick="delH('${h.id}')">🗑️</button>
+                                    </div>
+                                </div>
                             </div>
                             ${pid ? `<div class="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
                                 <div class="flex-1 min-w-0">
@@ -1167,10 +1316,17 @@
                 nom: $('hn').value.trim(),
                 prenom: $('hp').value.trim(),
                 permis: $('hperm').value.trim(),
+                validation: $('hval').value.trim(),
+                valType: $('hvtype').value,
+                statut: $('hstat').value,
+                assurance: $('hass').value.trim(),
+                police: $('hpol').value.trim(),
                 tel: $('ht').value.trim(),
                 role: $('hr').value,
+                permisPhoto: PH || '',
                 present: false
             });
+            PH = '';
             save();
             render();
         }
@@ -1178,20 +1334,46 @@
         function editH(id) {
             const h = H(id);
             if (!h) return;
-            M(`<h3 class="font-extrabold text-base">Modifier la fiche chasseur</h3>
+            PH = h.permisPhoto || '';
+            M(`<div class="flex items-center justify-between gap-2">
+                <h3 class="font-extrabold text-base">Fiche chasseur &amp; permis</h3>
+                <label class="btn bg-amber-600 text-xs py-1.5 px-3 cursor-pointer !m-0 !text-white">📷 Scanner permis<input type="file" accept="image/*" capture="environment" class="hidden" onchange="scanPermisFile(this,'eh-','eh-scan-img','eh-scan-st')"></label>
+            </div>
+            <div id="eh-scan-st" class="text-[11px] font-bold text-slate-500">Scannez la validation ou le permis pour compléter automatiquement les cases vides.</div>
+            <img id="eh-scan-img" src="${PH}" onclick="big(this.src)" class="${PH ? '' : 'hidden'} w-full h-32 object-cover rounded-xl border mt-1">
             <div class="grid grid-cols-2 gap-2">
                 <div><label>Nom</label><input id="eh-n" class="in" value="${E(h.nom)}"></div>
                 <div><label>Prénom</label><input id="eh-p" class="in" value="${E(h.prenom)}"></div>
             </div>
-            <label>N° permis de chasse</label><input id="eh-perm" class="in" value="${E(h.permis || '')}">
-            <label>Téléphone</label><input id="eh-t" type="tel" class="in" value="${E(h.tel || '')}">
-            <label>Rôle</label><select id="eh-r" class="in">
-                <option ${h.role == 'Posté' ? 'selected' : ''}>Posté</option>
-                <option ${h.role == 'Traqueur' ? 'selected' : ''}>Traqueur</option>
-                <option ${h.role == 'Chef de battue' ? 'selected' : ''}>Chef de battue</option>
-            </select>
+            <div class="grid grid-cols-2 gap-2">
+                <div><label>N° permis permanent</label><input id="eh-perm" class="in" value="${E(h.permis || '')}"></div>
+                <div><label>N° validation saison</label><input id="eh-val" class="in" value="${E(h.validation || '')}"></div>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+                <div><label>Type de validation</label><select id="eh-vtype" class="in">
+                    <option ${(h.valType || 'Départementale 66') == 'Départementale 66' ? 'selected' : ''}>Départementale 66</option>
+                    <option ${h.valType == 'Nationale' ? 'selected' : ''}>Nationale</option>
+                    <option ${h.valType == 'Temporaire / Invité' ? 'selected' : ''}>Temporaire / Invité</option>
+                </select></div>
+                <div><label>Statut</label><select id="eh-stat" class="in">
+                    <option ${(h.statut || 'Sociétaire') == 'Sociétaire' ? 'selected' : ''}>Sociétaire</option>
+                    <option ${h.statut == 'Invité / Carte jour' ? 'selected' : ''}>Invité / Carte jour</option>
+                </select></div>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+                <div><label>Assurance RC chasse</label><input id="eh-ass" class="in" value="${E(h.assurance || '')}"></div>
+                <div><label>N° police assurance</label><input id="eh-pol" class="in" value="${E(h.police || '')}"></div>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+                <div><label>Téléphone</label><input id="eh-t" type="tel" class="in" value="${E(h.tel || '')}"></div>
+                <div><label>Rôle</label><select id="eh-r" class="in">
+                    <option ${h.role == 'Posté' ? 'selected' : ''}>Posté</option>
+                    <option ${h.role == 'Traqueur' ? 'selected' : ''}>Traqueur</option>
+                    <option ${h.role == 'Chef de battue' ? 'selected' : ''}>Chef de battue</option>
+                </select></div>
+            </div>
             <div class="flex gap-2 pt-2">
-                <button class="btn bg-slate-300 !text-slate-800 ml-auto" onclick="closeM()">Annuler</button>
+                <button class="btn bg-slate-300 !text-slate-800 ml-auto" onclick="PH='';closeM()">Annuler</button>
                 <button class="btn bg-green-900" onclick="saveEditH('${id}')">Enregistrer</button>
             </div>`);
         }
@@ -1202,8 +1384,15 @@
             h.nom = $('eh-n').value.trim() || h.nom;
             h.prenom = $('eh-p').value.trim() || h.prenom;
             h.permis = $('eh-perm').value.trim();
+            h.validation = $('eh-val').value.trim();
+            h.valType = $('eh-vtype').value;
+            h.statut = $('eh-stat').value;
+            h.assurance = $('eh-ass').value.trim();
+            h.police = $('eh-pol').value.trim();
             h.tel = $('eh-t').value.trim();
             h.role = $('eh-r').value;
+            h.permisPhoto = PH;
+            PH = '';
             closeM();
             save();
             render();
