@@ -234,7 +234,6 @@
         const now = new Date();
         const yr = now.getFullYear();
 
-        /* ---------- PÉRIODE SELON L'HEURE (>= 12h = APRÈS-MIDI) ---------- */
         const getTimeBasedSession = (refDate = new Date()) => (refDate.getHours() >= 12 ? '2' : '1');
         let manualSessionLock = false;
 
@@ -261,7 +260,62 @@
             return String(Math.floor(1000 + Math.random() * 9000));
         }
 
-        /* ---------- CALENDRIER : JOURS DE CHASSE (MER, SAM, DIM + FÉRIÉS) ---------- */
+        function normalizePhone(v) {
+            const raw = String(v || '').trim();
+            const digits = raw.replace(/\D/g, '');
+            if (!digits) return '';
+            if (digits.startsWith('33') && digits.length === 11) return '+' + digits;
+            if (digits.startsWith('0') && digits.length === 10) return '+33' + digits.slice(1);
+            return raw.startsWith('+') ? '+' + digits : digits;
+        }
+
+        function buildHunterInviteMessage(h) {
+            const login = toCleanLogin(h.identifiant) || slugifyLogin(h.prenom, h.nom, h.id);
+            const pin = String(h.pin || '').trim();
+            const hunterAppUrl = window.location.origin + '/chasseurs.html';
+            return `Bonjour ${h.prenom || ''}, voici vos accès pour l'application Chasseurs ${s.name || 'ACCA Mosset'} :\n- Identifiant : ${login}\n- Code PIN : ${pin}\n- Lien : ${hunterAppUrl}`;
+        }
+
+        function sendHunterInviteSms(id, force = false) {
+            const h = H(id);
+            if (!h) return;
+            const phone = normalizePhone(h.telephone);
+            if (!phone) return alert('Ajoutez d’abord un numéro de téléphone pour ce chasseur.');
+            if (h.inviteSentAt && !force) {
+                return alert(`L’identifiant a déjà été envoyé à ${hn(h)} (${h.inviteSentAt}). Utilisez « Renvoyer » si nécessaire.`);
+            }
+            const msg = buildHunterInviteMessage(h);
+            const sep = navigator.userAgent.includes('iPhone') || navigator.userAgent.includes('iPad') ? '&' : '?';
+            h.inviteSentAt = new Date().toLocaleString('fr-FR');
+            save();
+            render();
+            window.location.href = `sms:${encodeURIComponent(phone)}${sep}body=${encodeURIComponent(msg)}`;
+        }
+
+        function sendHunterInviteWhatsapp(id, force = false) {
+            const h = H(id);
+            if (!h) return;
+            const phone = normalizePhone(h.telephone);
+            if (!phone) return alert('Ajoutez d’abord un numéro de téléphone pour ce chasseur.');
+            if (h.inviteSentAt && !force) {
+                return alert(`L’identifiant a déjà été envoyé à ${hn(h)} (${h.inviteSentAt}). Utilisez « Renvoyer » si nécessaire.`);
+            }
+            const waDigits = phone.replace(/\D/g, '');
+            const msg = buildHunterInviteMessage(h);
+            h.inviteSentAt = new Date().toLocaleString('fr-FR');
+            save();
+            render();
+            window.open(`https://wa.me/${waDigits}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
+        }
+
+        function resetInviteFlag(id) {
+            const h = H(id);
+            if (!h) return;
+            h.inviteSentAt = '';
+            save();
+            render();
+        }
+
         const pad2 = n => String(n).padStart(2, '0');
         const toIsoDate = d => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
         const parseIsoDate = iso => {
@@ -482,6 +536,8 @@
                     if (h.permis == null) h.permis = '';
                     if (h.naissance == null) h.naissance = '';
                     if (h.adresse == null) h.adresse = '';
+                    if (h.telephone == null) h.telephone = '';
+                    if (h.inviteSentAt == null) h.inviteSentAt = '';
                     if (h.permisPhoto == null) h.permisPhoto = '';
                     if (h.present == null) h.present = false;
                     let login = toCleanLogin(h.identifiant) || slugifyLogin(h.prenom, h.nom, h.id);
@@ -803,7 +859,6 @@
             markers();
         }
 
-        /* ---------- CARTE, TRAQUEURS & ZONES ---------- */
         function initMap() {
             if (typeof L === 'undefined') return;
             map = L.map('map', { zoomControl: false }).setView([42.675, 2.314], 12);
@@ -1093,7 +1148,6 @@
             render();
         }
 
-        /* ---------- POSTES ---------- */
         function photo(inp, img) {
             const f = inp.files[0];
             if (!f) return;
@@ -1243,7 +1297,6 @@
             R.gibier();
         }
 
-        /* ---------- SCAN PERMIS DE CHASSER (QR + OCR) ---------- */
         const cleanFieldLine = v => String(v || '').replace(/[\[\]|{}<>~`^_=+*\\]+/g, ' ').replace(/\s{2,}/g, ' ').trim();
         const looksLikeNoise = v => {
             const t = cleanFieldLine(v);
@@ -1504,7 +1557,7 @@
                     return (x.prenom || '').localeCompare(y.prenom || '', 'fr', { sensitivity: 'base' });
                 });
                 const filteredHunters = q
-                    ? sortedHunters.filter(h => (`${h.nom || ''} ${h.prenom || ''} ${h.identifiant || ''} ${h.permis || ''} ${h.naissance || ''} ${h.adresse || ''} ${h.role || ''}`).toLowerCase().includes(q))
+                    ? sortedHunters.filter(h => (`${h.nom || ''} ${h.prenom || ''} ${h.identifiant || ''} ${h.telephone || ''} ${h.permis || ''} ${h.naissance || ''} ${h.adresse || ''} ${h.role || ''}`).toLowerCase().includes(q))
                     : sortedHunters;
                 $('v-equipe').innerHTML = `<form onsubmit="addH(event)" class="card space-y-2">
                     <div class="flex items-center justify-between gap-2">
@@ -1517,13 +1570,14 @@
                     <div class="grid grid-cols-2 gap-2">
                         <input id="hn" required placeholder="Nom" class="in">
                         <input id="hp" required placeholder="Prénom" class="in">
+                        <input id="htel" type="tel" placeholder="Téléphone (ex. 0612345678)" class="in">
                         <input id="hlogin" placeholder="Identifiant (minuscules, auto)" autocapitalize="none" autocorrect="off" class="in" oninput="this.value=toCleanLogin(this.value)">
                         <input id="hpin" placeholder="Code PIN 4 chiffres (auto)" maxlength="6" class="in">
                         <input id="hperm" placeholder="N° de permis" class="in">
                         <input id="hnais" placeholder="Date et lieu de naissance" class="in">
                         <input id="hadr" placeholder="Adresse" class="in">
-                        <select id="hr" class="in"><option>Posté</option><option>Traqueur</option><option>Chef de battue</option></select>
                     </div>
+                    <select id="hr" class="in"><option>Posté</option><option>Traqueur</option><option>Chef de battue</option></select>
                     <textarea id="h-scan-raw" rows="2" placeholder="Texte lu sur le permis (modifiable)..." class="hidden in text-xs"></textarea>
                     <button class="btn bg-green-900 w-full">+ Ajouter au listing (absent par défaut)</button>
                 </form>
@@ -1532,7 +1586,7 @@
                         <div class="font-extrabold text-sm text-green-950">📋 Listing des chasseurs (${s.hunters.length})</div>
                         <span class="px-2.5 py-1 rounded-full text-xs font-extrabold ${presentCount ? 'bg-emerald-100 text-emerald-900' : 'bg-slate-200 text-slate-700'}">${presentCount} présent(s) aujourd'hui</span>
                     </div>
-                    <input id="eq-search" type="search" value="${E(eqFilter)}" oninput="eqFilter=this.value;R.equipe();setTimeout(()=>{const el=$('eq-search');if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length);}},0)" placeholder="🔍 Rechercher par nom, identifiant, n° de permis..." class="in">
+                    <input id="eq-search" type="search" value="${E(eqFilter)}" oninput="eqFilter=this.value;R.equipe();setTimeout(()=>{const el=$('eq-search');if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length);}},0)" placeholder="🔍 Rechercher par nom, identifiant, téléphone, permis..." class="in">
                     <div class="flex gap-2">
                         <button class="btn bg-slate-600 flex-1 text-xs" onclick="allP(0)">Tout mettre absent</button>
                         <button class="btn bg-green-800 flex-1 text-xs" onclick="allP(1)">Tout mettre présent</button>
@@ -1542,6 +1596,8 @@
                         const pid = Object.keys(a).find(k => a[k] == h.id) || '';
                         const pObj = pid ? s.postes.find(x => x.id == pid) : null;
                         const hk = hunterKillsToday(h.id);
+                        const hasPhone = !!normalizePhone(h.telephone);
+                        const alreadySent = !!h.inviteSentAt;
                         return `<div class="card ${h.present ? 'border-emerald-400' : 'opacity-75'} ${pid ? '!border-orange-400' : ''}">
                             <div class="flex items-center gap-2">
                                 <div class="flex-1 min-w-0">
@@ -1550,6 +1606,7 @@
                                         <span class="text-xs text-slate-500">(${E(h.role)})</span>
                                     </div>
                                     <div class="text-xs font-extrabold text-sky-900 bg-sky-50 border border-sky-200 rounded-lg px-2 py-0.5 inline-block mt-1">🔑 ID : ${E(h.identifiant)} · PIN : ${E(h.pin)}</div>
+                                    <div class="text-xs font-bold text-slate-700 mt-0.5">📞 Tél : ${h.telephone ? E(h.telephone) : '<span class="text-slate-400 font-normal">non renseigné</span>'}</div>
                                     <div class="text-xs font-bold text-emerald-900 mt-0.5">🪪 Permis : ${h.permis ? E(h.permis) : '<span class="text-slate-400 font-normal">non renseigné</span>'}</div>
                                     ${h.naissance ? `<div class="text-[11px] text-slate-600">🎂 ${E(h.naissance)}</div>` : ''}
                                     ${h.adresse ? `<div class="text-[11px] text-slate-600">🏠 ${E(h.adresse)}</div>` : ''}
@@ -1564,6 +1621,18 @@
                                     </div>
                                 </div>
                             </div>
+                            ${hasPhone ? `<div class="mt-2 pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
+                                <div>
+                                    ${alreadySent
+                                        ? `<span class="inline-flex items-center gap-1 font-extrabold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-lg">✅ Identifiant envoyé (${E(h.inviteSentAt)})</span>`
+                                        : `<span class="inline-flex items-center gap-1 font-extrabold text-amber-900 bg-amber-100 px-2 py-0.5 rounded-lg">📩 Envoi unique prêt</span>`}
+                                </div>
+                                <div class="flex items-center gap-1.5">
+                                    <button type="button" class="px-2.5 py-1 rounded-lg ${alreadySent ? 'bg-slate-200 text-slate-700' : 'bg-sky-700 text-white'} font-extrabold text-[11px]" onclick="sendHunterInviteSms('${h.id}', ${alreadySent})">${alreadySent ? '↻ SMS' : '📱 SMS'}</button>
+                                    <button type="button" class="px-2.5 py-1 rounded-lg ${alreadySent ? 'bg-slate-200 text-slate-700' : 'bg-emerald-600 text-white'} font-extrabold text-[11px]" onclick="sendHunterInviteWhatsapp('${h.id}', ${alreadySent})">${alreadySent ? '↻ WhatsApp' : '💬 WhatsApp'}</button>
+                                    ${alreadySent ? `<button type="button" class="px-2 py-1 rounded-lg bg-slate-100 text-slate-500 font-bold text-[10px]" title="Réinitialiser l'état d'envoi" onclick="resetInviteFlag('${h.id}')">↺</button>` : ''}
+                                </div>
+                            </div>` : ''}
                             ${pid ? `<div class="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
                                 <div class="flex-1 min-w-0">
                                     ${hk.length
@@ -1644,11 +1713,11 @@
             }
         };
 
-        /* ---------- ÉQUIPE ---------- */
         function addH(e) {
             e.preventDefault();
             const nom = $('hn').value.trim();
             const prenom = $('hp').value.trim();
+            const telephone = $('htel').value.trim();
             const customLogin = toCleanLogin($('hlogin').value);
             const customPin = $('hpin').value.replace(/\D/g, '');
             const id = 'u' + Date.now();
@@ -1656,6 +1725,8 @@
                 id,
                 nom,
                 prenom,
+                telephone,
+                inviteSentAt: '',
                 identifiant: customLogin || slugifyLogin(prenom, nom, id),
                 pin: customPin.length >= 4 ? customPin.slice(0, 6) : randomPin4(),
                 permis: $('hperm').value.trim(),
@@ -1686,21 +1757,22 @@
                 <div><label>Prénom</label><input id="eh-p" class="in" value="${E(h.prenom)}"></div>
             </div>
             <div class="grid grid-cols-2 gap-2">
+                <div><label>Téléphone</label><input id="eh-tel" type="tel" class="in" value="${E(h.telephone || '')}"></div>
                 <div><label>Identifiant (minuscules, sans accent)</label><input id="eh-login" autocapitalize="none" autocorrect="off" class="in" oninput="this.value=toCleanLogin(this.value)" value="${E(h.identifiant || '')}"></div>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
                 <div><label>Code PIN (4-6 chiffres)</label><div class="flex gap-1"><input id="eh-pin" maxlength="6" class="in" value="${E(h.pin || '')}"><button type="button" class="px-2 rounded-xl bg-slate-200 text-xs font-extrabold" onclick="$('eh-pin').value=randomPin4()">🎲</button></div></div>
-            </div>
-            <div class="grid grid-cols-2 gap-2">
                 <div><label>N° de permis</label><input id="eh-perm" class="in" value="${E(h.permis || '')}"></div>
-                <div><label>Date et lieu de naissance</label><input id="eh-nais" class="in" value="${E(h.naissance || '')}"></div>
             </div>
             <div class="grid grid-cols-2 gap-2">
+                <div><label>Date et lieu de naissance</label><input id="eh-nais" class="in" value="${E(h.naissance || '')}"></div>
                 <div><label>Adresse</label><input id="eh-adr" class="in" value="${E(h.adresse || '')}"></div>
-                <div><label>Rôle</label><select id="eh-r" class="in">
-                    <option ${h.role == 'Posté' ? 'selected' : ''}>Posté</option>
-                    <option ${h.role == 'Traqueur' ? 'selected' : ''}>Traqueur</option>
-                    <option ${h.role == 'Chef de battue' ? 'selected' : ''}>Chef de battue</option>
-                </select></div>
             </div>
+            <div><label>Rôle</label><select id="eh-r" class="in">
+                <option ${h.role == 'Posté' ? 'selected' : ''}>Posté</option>
+                <option ${h.role == 'Traqueur' ? 'selected' : ''}>Traqueur</option>
+                <option ${h.role == 'Chef de battue' ? 'selected' : ''}>Chef de battue</option>
+            </select></div>
             <textarea id="eh-scan-raw" rows="2" class="hidden in text-xs mt-1"></textarea>
             <div class="flex gap-2 pt-2">
                 <button class="btn bg-slate-300 !text-slate-800 ml-auto" onclick="PH='';closeM()">Annuler</button>
@@ -1713,6 +1785,7 @@
             if (!h) return;
             h.nom = $('eh-n').value.trim() || h.nom;
             h.prenom = $('eh-p').value.trim() || h.prenom;
+            h.telephone = $('eh-tel').value.trim();
             h.identifiant = toCleanLogin($('eh-login').value) || slugifyLogin(h.prenom, h.nom, h.id);
             const pinVal = $('eh-pin').value.replace(/\D/g, '');
             if (pinVal.length >= 4) h.pin = pinVal.slice(0, 6);
@@ -1757,7 +1830,6 @@
             render();
         }
 
-        /* ---------- PRÉLÈVEMENTS ---------- */
         const kcard = k => `<div class="flex gap-2 items-center bg-slate-50 border rounded-xl p-1.5">${k.photo ? `<img src="${k.photo}" onclick="big(this.src)" class="w-14 h-14 object-cover rounded">` : '<div class="w-14 h-14 bg-slate-200 rounded flex items-center justify-center">🦌</div>'}<div class="flex-1 text-xs"><b>${E(k.sp)}</b> <span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded-md ${k.src == 'O' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}">${k.src == 'O' ? 'ONF' : 'ACCA'}</span> ${k.code ? '(' + E(k.code) + ')' : ''}${k.br ? ' n°' + E(k.br) : ''}<br>${fd(k.date)} · ${E(k.poste)} · ${E(k.tireur)}${k.w ? ' · ' + E(k.w) + ' kg' : ''}</div><button onclick="delK('${k.id}')">🗑️</button></div>`;
 
         function kform(prePid = '', preHid = '') {
@@ -1806,7 +1878,6 @@
             }
         }
 
-        /* ---------- SAUVEGARDE ---------- */
         function backup() {
             const a = document.createElement('a');
             a.href = URL.createObjectURL(new Blob([JSON.stringify(s)], { type: 'application/json' }));
