@@ -238,14 +238,23 @@
         const getTimeBasedSession = (refDate = new Date()) => (refDate.getHours() >= 12 ? '2' : '1');
         let manualSessionLock = false;
 
+        const stripAccentsLower = v => String(v || '')
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .toLowerCase();
+
+        function toCleanLogin(v) {
+            return stripAccentsLower(v)
+                .replace(/[^a-z0-9.]+/g, '.')
+                .replace(/\.{2,}/g, '.')
+                .replace(/^\.+|\.+$/g, '');
+        }
+
         function slugifyLogin(prenom, nom, fallbackId = '') {
-            const base = `${prenom || ''}.${nom || ''}`
-                .normalize('NFD')
-                .replace(/[\u0300-\u036f]/g, '')
-                .toLowerCase()
+            const clean = `${stripAccentsLower(prenom)}.${stripAccentsLower(nom)}`
                 .replace(/[^a-z0-9]+/g, '.')
                 .replace(/^\.+|\.+$/g, '');
-            return base || fallbackId || ('chasseur.' + Math.floor(100 + Math.random() * 900));
+            return clean || toCleanLogin(fallbackId) || ('chasseur.' + Math.floor(100 + Math.random() * 900));
         }
 
         function randomPin4() {
@@ -475,7 +484,7 @@
                     if (h.adresse == null) h.adresse = '';
                     if (h.permisPhoto == null) h.permisPhoto = '';
                     if (h.present == null) h.present = false;
-                    let login = String(h.identifiant || '').trim().toLowerCase() || slugifyLogin(h.prenom, h.nom, h.id);
+                    let login = toCleanLogin(h.identifiant) || slugifyLogin(h.prenom, h.nom, h.id);
                     if (seenLogins.has(login)) {
                         const suffix = String(h.id || '').slice(-3) || String(Math.floor(10 + Math.random() * 89));
                         login = `${login}.${suffix}`;
@@ -1376,7 +1385,7 @@
                         <div class="flex gap-1">
                             <button onclick="setSession('1', true)" class="px-2.5 py-1 rounded-lg text-xs font-extrabold ${SESS == '1' ? 'bg-green-900 text-white' : 'bg-slate-200 text-slate-700'}">Matin</button>
                             <button onclick="setSession('2', true)" class="px-2.5 py-1 rounded-lg text-xs font-extrabold ${SESS == '2' ? 'bg-green-900 text-white' : 'bg-slate-200 text-slate-700'}">Après-midi</button>
-                            <button onclick="syncSessionWithClock()" class="px-2 py-1 rounded-lg text-xs font-extrabold ${!manualSessionLock ? 'bg-amber-500 text-slate-950' : 'bg-slate-100 text-slate-600'}">Auto 12h</button>
+                            <button onclick="syncSessionWithClock()" class="px-2.5 py-1 rounded-lg text-xs font-extrabold ${!manualSessionLock ? 'bg-amber-500 text-slate-950' : 'bg-slate-100 text-slate-600'}">Auto 12h</button>
                         </div>
                     </div>
                     <select class="in font-bold" onchange="selectDayZone(this.value)">${zOpts}</select>
@@ -1436,7 +1445,7 @@
                 const emptyMsg = (!b.zoneId && s.hideUntilZoneSelected)
                     ? '<div class="card text-center text-slate-500 py-5">Choisissez une zone ci-dessus pour faire apparaître les postes de cette battue.</div>'
                     : '<div class="card text-center text-slate-500 py-5">Aucun poste rattaché à cette zone.</div>';
-                $('v-battue').innerHTML = `<div class="flex items-center justify-between gap-2"><h2 class="font-extrabold text-sm sm:text-base">${E(s.name)} – ${fd(D)}</h2><div class="flex gap-1 np"><button onclick="setSession('1', true)" class="px-2.5 py-1.5 rounded-xl text-xs font-extrabold ${SESS == '1' ? 'bg-orange-600 text-white' : 'bg-white text-slate-700'}">Matin</button><button onclick="setSession('2', true)" class="px-2.5 py-1.5 rounded-xl text-xs font-extrabold ${SESS == '2' ? 'bg-orange-600 text-white' : 'bg-white text-slate-700'}">Après-midi</button><button onclick="syncSessionWithClock()" class="px-2 py-1.5 rounded-xl text-xs font-extrabold ${!manualSessionLock ? 'bg-amber-400 text-slate-950' : 'bg-white text-slate-600'}" title="Bascule automatique Après-midi à partir de 12h">Auto 12h</button></div></div>
+                $('v-battue').innerHTML = `<div class="flex items-center justify-between gap-2"><h2 class="font-extrabold text-sm sm:text-base">${E(s.name)} – ${fd(D)}</h2><div class="flex gap-1 np"><button onclick="setSession('1', true)" class="px-2.5 py-1.5 rounded-xl text-xs font-extrabold ${SESS == '1' ? 'bg-orange-600 text-white' : 'bg-white text-slate-700'}">Matin</button><button onclick="setSession('2', true)" class="px-2.5 py-1.5 rounded-xl text-xs font-extrabold ${SESS == '2' ? 'bg-orange-600 text-white' : 'bg-white text-slate-700'}">Après-midi</button><button onclick="syncSessionWithClock()" class="px-2.5 py-1.5 rounded-xl text-xs font-extrabold ${!manualSessionLock ? 'bg-amber-400 text-slate-950' : 'bg-white text-slate-600'}" title="Bascule automatique Après-midi à partir de 12h">Auto 12h</button></div></div>
                 <div class="card np py-2.5 px-3 space-y-2 ${huntInfo.isHuntDay ? 'border-amber-400 bg-amber-50/80' : 'border-slate-200'}">
                     <div class="flex items-center justify-between gap-2 text-xs">
                         <span class="font-extrabold ${huntInfo.isHuntDay ? 'text-amber-900' : 'text-slate-600'}">${E(huntInfo.label)}</span>
@@ -1508,7 +1517,7 @@
                     <div class="grid grid-cols-2 gap-2">
                         <input id="hn" required placeholder="Nom" class="in">
                         <input id="hp" required placeholder="Prénom" class="in">
-                        <input id="hlogin" placeholder="Identifiant (auto si vide)" class="in">
+                        <input id="hlogin" placeholder="Identifiant (minuscules, auto)" autocapitalize="none" autocorrect="off" class="in" oninput="this.value=toCleanLogin(this.value)">
                         <input id="hpin" placeholder="Code PIN 4 chiffres (auto)" maxlength="6" class="in">
                         <input id="hperm" placeholder="N° de permis" class="in">
                         <input id="hnais" placeholder="Date et lieu de naissance" class="in">
@@ -1640,7 +1649,7 @@
             e.preventDefault();
             const nom = $('hn').value.trim();
             const prenom = $('hp').value.trim();
-            const customLogin = $('hlogin').value.trim().toLowerCase();
+            const customLogin = toCleanLogin($('hlogin').value);
             const customPin = $('hpin').value.replace(/\D/g, '');
             const id = 'u' + Date.now();
             s.hunters.push({
@@ -1677,7 +1686,7 @@
                 <div><label>Prénom</label><input id="eh-p" class="in" value="${E(h.prenom)}"></div>
             </div>
             <div class="grid grid-cols-2 gap-2">
-                <div><label>Identifiant de connexion</label><input id="eh-login" class="in" value="${E(h.identifiant || '')}"></div>
+                <div><label>Identifiant (minuscules, sans accent)</label><input id="eh-login" autocapitalize="none" autocorrect="off" class="in" oninput="this.value=toCleanLogin(this.value)" value="${E(h.identifiant || '')}"></div>
                 <div><label>Code PIN (4-6 chiffres)</label><div class="flex gap-1"><input id="eh-pin" maxlength="6" class="in" value="${E(h.pin || '')}"><button type="button" class="px-2 rounded-xl bg-slate-200 text-xs font-extrabold" onclick="$('eh-pin').value=randomPin4()">🎲</button></div></div>
             </div>
             <div class="grid grid-cols-2 gap-2">
@@ -1704,7 +1713,7 @@
             if (!h) return;
             h.nom = $('eh-n').value.trim() || h.nom;
             h.prenom = $('eh-p').value.trim() || h.prenom;
-            h.identifiant = ($('eh-login').value.trim().toLowerCase()) || slugifyLogin(h.prenom, h.nom, h.id);
+            h.identifiant = toCleanLogin($('eh-login').value) || slugifyLogin(h.prenom, h.nom, h.id);
             const pinVal = $('eh-pin').value.replace(/\D/g, '');
             if (pinVal.length >= 4) h.pin = pinVal.slice(0, 6);
             h.permis = $('eh-perm').value.trim();
