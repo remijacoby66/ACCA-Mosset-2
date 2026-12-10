@@ -286,6 +286,7 @@
             hunters: [],
             battues: {},
             tags: BR.map(([c, l]) => ({ c, l, q: 0, o: 0 })),
+            boarSeasonTotal: 0,
             kills: []
         });
 
@@ -310,6 +311,9 @@
             if (!Array.isArray(base.tags)) base.tags = DEF().tags;
             if (!Array.isArray(base.kills)) base.kills = [];
             else base.kills = base.kills.filter(Boolean);
+            const declaredBoars = base.kills.filter(k => k.sp == 'Sanglier' && k.date >= base.season).length;
+            const rawBoarTotal = Number(base.boarSeasonTotal);
+            base.boarSeasonTotal = Math.max(0, Number.isFinite(rawBoarTotal) ? rawBoarTotal : declaredBoars);
             if (!base.battues || typeof base.battues !== 'object') base.battues = {};
             Object.values(base.battues).forEach(b => {
                 if (!b || typeof b !== 'object') return;
@@ -787,7 +791,7 @@
             const killBox = id ? `<div class="mt-2 p-2.5 rounded-xl bg-amber-50 border border-amber-200 space-y-1.5">
                 <div class="flex items-center justify-between">
                     <span class="text-xs font-extrabold text-amber-900">🦌 Prélèvement(s) du ${fd(D)}</span>
-                    <button type="button" class="px-2.5 py-1 rounded-lg bg-orange-600 text-white text-xs font-extrabold" onclick="kform('${id}', $('pf-h').value)">+ Prélèvement</button>
+                    <button type="button" class="px-2.5 py-1 rounded-lg bg-orange-600 text-white text-xs font-extrabold" onclick="kform('${id}',$('pf-h').value)">+ Prélèvement</button>
                 </div>
                 ${pk.length ? pk.map(k => `<div class="flex items-center justify-between text-xs bg-white rounded-lg px-2 py-1 border"><span><b>${E(k.sp)}</b> ${k.code ? '(' + E(k.code) + ')' : ''}${k.br ? ' n°' + E(k.br) : ''}${k.tireur ? ' · ' + E(k.tireur) : ''}${k.w ? ' · ' + E(k.w) + ' kg' : ''}</span><button type="button" onclick="delK('${k.id}');pform('${id}')">🗑️</button></div>`).join('') : '<div class="text-[11px] text-slate-500">Aucun prélèvement enregistré sur ce poste aujourd’hui.</div>'}
             </div>` : '';
@@ -881,6 +885,20 @@
             </div>`;
         };
 
+        function adjustBoarTotal(delta) {
+            const curVal = Number(s.boarSeasonTotal) || 0;
+            s.boarSeasonTotal = Math.max(0, curVal + delta);
+            save();
+            R.gibier();
+        }
+
+        function setBoarTotal(val) {
+            const n = parseInt(val, 10);
+            s.boarSeasonTotal = Number.isFinite(n) && n >= 0 ? n : 0;
+            save();
+            R.gibier();
+        }
+
         const R = {
             zones() {
                 const curZ = day().zoneId || '';
@@ -908,262 +926,4 @@
                     + (s.filterBySelectedZone && zObj ? `<div class="flex items-center justify-between bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2 text-xs font-bold text-emerald-900"><span>Zone active : ${E(zObj.nom)} (${list.length} poste(s))</span><button class="underline" onclick="s.filterBySelectedZone=false;save();render()">Voir tous</button></div>` : '')
                     + (list.length ? list.map(p => {
                         const hid = day().as[p.id];
-                        return `<div class="card ${hid ? 'border-orange-400' : ''}"><div class="flex gap-2"><div class="flex-1" onclick="focusP('${p.id}')"><b>${E(p.numero)}</b> ${E(p.nom)}<div class="text-xs">${zname(p.zoneId)}</div></div>${p.photo ? `<img src="${p.photo}" onclick="big(this.src)" class="w-16 h-12 object-cover rounded">` : ''}</div><div class="flex gap-1 mt-2">${hsel(p.id)}<button class="btn bg-green-900" onclick="pform('${p.id}')">Fiche</button></div>${renderPostKillBox(p.id, hid)}</div>`;
-                    }).join('') : '<p class="text-center text-slate-500 p-4">Aucun poste associé à cette zone.</p>');
-            },
-            battue() {
-                const b = day();
-                const ps = visiblePostes();
-                const n = ps.filter(p => b.as[p.id]).length;
-                const tr = s.hunters.filter(h => h.present && h.role != 'Posté');
-                const zOpts = `<option value="">— Toutes zones —</option>` + s.zones.map(z => `<option value="${E(z.id)}" ${z.id == b.zoneId ? 'selected' : ''}>${E(z.nom)}</option>`).join('');
-                $('v-battue').innerHTML = `<div class="flex items-center justify-between gap-2"><h2 class="font-extrabold text-base">${E(s.name)} – ${fd(D)}</h2><div class="flex gap-1 np"><button onclick="setSession('1')" class="px-3 py-1.5 rounded-xl text-xs font-extrabold ${SESS == '1' ? 'bg-orange-600 text-white' : 'bg-white text-slate-700'}">1re battue</button><button onclick="setSession('2')" class="px-3 py-1.5 rounded-xl text-xs font-extrabold ${SESS == '2' ? 'bg-orange-600 text-white' : 'bg-white text-slate-700'}">2e battue</button></div></div>
-                <p class="hidden print:block">Battue : <b>${SESS == '2' ? '2e' : '1re'}</b> · Secteur : <b>${E(b.secteur)}</b><br>Consignes : <b>${E(b.consignes)}</b></p>
-                <div class="np space-y-2"><select class="in font-bold" onchange="selectDayZone(this.value)">${zOpts}</select><input class="in" placeholder="Secteur / traque du jour" value="${E(b.secteur)}" oninput="day().secteur=this.value;save()"><input class="in" placeholder="Consignes et gibier autorisé" value="${E(b.consignes)}" oninput="day().consignes=this.value;save()">
-                <div class="flex gap-2"><button class="btn bg-orange-600 flex-1" onclick="draw()">🎲 Tirage au sort</button><button class="btn bg-slate-500" onclick="day().as={};save();render()">Vider</button><button class="btn bg-slate-800" onclick="window.print()">🖨️</button></div></div>
-                <div class="text-xs font-bold text-green-900">${n} / ${ps.length} postes occupés${b.zoneId ? ' (zone sélectionnée)' : ''}</div>`
-                    + ps.map(p => {
-                        const hid = b.as[p.id];
-                        const pk = hid ? postKillsToday(p.id, hid) : [];
-                        return `<div class="card ${hid ? 'border-orange-300' : ''}">
-                            <div class="flex items-center gap-2">
-                                <div class="flex-1"><b>${E(p.numero)}</b> ${E(p.nom)}</div>
-                                <div class="w-44">${hsel(p.id)}<span class="hidden print:block font-bold">${E(hn(H(hid)) || 'Libre')}${pk.length ? ' · 🦌 ' + pk.map(k => E(k.sp)).join(', ') : ''}</span></div>
-                            </div>
-                            ${renderPostKillBox(p.id, hid)}
-                        </div>`;
-                    }).join('')
-                    + `<div class="card bg-amber-50"><b>Traqueurs et chefs de battue présents</b><div class="text-xs mt-1">${tr.map(h => E(hn(h)) + ' (' + E(h.role) + ')').join(' • ') || 'Aucun'}</div></div>
-                <button class="btn bg-orange-600 w-full np" onclick="kform()">🦌 Déclarer un prélèvement</button>`;
-            },
-            equipe() {
-                const a = day().as || {};
-                $('v-equipe').innerHTML = `<form onsubmit="addH(event)" class="card grid grid-cols-2 gap-2"><input id="hn" required placeholder="Nom" class="in"><input id="hp" required placeholder="Prénom" class="in"><input id="ht" type="tel" placeholder="Téléphone" class="in"><select id="hr" class="in"><option>Posté</option><option>Traqueur</option><option>Chef de battue</option></select><button class="btn bg-green-900 col-span-2">+ Ajouter le chasseur</button></form>
-                <div class="flex gap-2"><button class="btn bg-green-800" onclick="allP(1)">Tous présents</button><button class="btn bg-slate-500" onclick="allP(0)">Tous absents</button></div>`
-                    + (s.hunters.length ? s.hunters.map(h => {
-                        const pid = Object.keys(a).find(k => a[k] == h.id) || '';
-                        const pObj = pid ? s.postes.find(x => x.id == pid) : null;
-                        const hk = hunterKillsToday(h.id);
-                        return `<div class="card ${h.present ? '' : 'opacity-60'} ${pid ? 'border-orange-300' : ''}">
-                            <div class="flex items-center gap-2">
-                                <div class="flex-1">
-                                    <b>${E(hn(h))}</b> <span class="text-xs">(${E(h.role)})</span>
-                                    ${pObj ? `<div class="text-xs font-extrabold text-orange-700 mt-0.5">📍 ${E(pObj.numero)} ${E(pObj.nom)}</div>` : ''}
-                                    <div class="text-xs text-slate-500">${E(h.tel)}</div>
-                                </div>
-                                <button class="btn ${h.present ? 'bg-green-800' : 'bg-slate-400'}" onclick="tp('${h.id}')">${h.present ? 'Présent' : 'Absent'}</button>
-                                <button onclick="delH('${h.id}')">🗑️</button>
-                            </div>
-                            ${pid ? `<div class="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
-                                <div class="flex-1 min-w-0">
-                                    ${hk.length
-                                        ? `<span class="inline-flex flex-wrap items-center gap-1 font-extrabold text-amber-900 bg-amber-100 px-2 py-0.5 rounded-lg">🦌 Prélèvement : ${hk.map(k => E(k.sp) + (k.code ? ' (' + E(k.code) + ')' : '') + (k.br ? ' n°' + E(k.br) : '')).join(' · ')}</span>`
-                                        : `<span class="text-slate-400 font-bold">Prélèvement du jour : aucun</span>`}
-                                </div>
-                                <button class="px-2.5 py-1 rounded-lg bg-orange-600 text-white font-extrabold text-[11px] shrink-0" onclick="kform('${pid}','${h.id}')">+ Prélèvement</button>
-                            </div>` : ''}
-                        </div>`;
-                    }).join('') : '<p class="text-center text-slate-500 p-4">Aucun chasseur pour le moment. Ajoutez-les avec le formulaire ci-dessus.</p>');
-            },
-            gibier() {
-                const o = gs == 'O';
-                const f = o ? 'o' : 'q';
-                const nm = o ? 'ONF' : 'ACCA';
-                const kl = s.kills.filter(k => k.date >= s.season && k.src == gs).sort((a, b) => b.date.localeCompare(a.date));
-                $('v-gibier').innerHTML = `<div class="flex p-1 rounded-2xl bg-white" style="box-shadow:0 2px 10px #0f2e2418">${[['A', 'ACCA'], ['O', 'ONF']].map(([k, l]) => `<button onclick="gs='${k}';R.gibier()" class="flex-1 py-2.5 rounded-xl font-extrabold ${gs == k ? 'text-white' : 'text-slate-500'}" style="${gs == k ? 'background:linear-gradient(135deg,#1b4332,#2d6a4f);box-shadow:0 3px 10px #1b433255' : ''}">${l}</button>`).join('')}</div><h2 class="font-extrabold text-base">Bracelets ${nm} restants</h2><p class="text-xs text-slate-500">Saison depuis le ${fd(s.season)}. Indiquez le nombre de bracelets attribués (${nm}) : le stock baisse à chaque prélèvement.</p><div class="grid grid-cols-2 gap-2">`
-                    + s.tags.map((t, i) => {
-                        const q = t[f];
-                        const k = s.kills.filter(x => x.code == t.c && x.src == gs && x.date >= s.season).length;
-                        const r = q - k;
-                        return `<div class="card ${q && r <= 0 ? 'bg-red-50 border-red-300' : ''}"><div class="text-xs font-bold text-slate-500">${E(t.c)}</div><div class="font-bold text-xs">${E(t.l)}</div><div class="text-4xl font-extrabold ${q && r <= 0 ? 'text-red-600' : 'text-green-800'}">${r}</div><div class="text-[11px] font-bold text-slate-500">restant(s) · ${k} tiré(s)</div><div class="h-2 rounded-full bg-slate-100 mt-1.5 overflow-hidden"><div class="h-full rounded-full" style="width:${q ? Math.max(0, Math.min(100, r / q * 100)) : 0}%;background:${q && r <= 0 ? '#dc2626' : 'linear-gradient(90deg,#2d6a4f,#52b788)'}"></div></div><label>Attribués</label><input type="number" min="0" class="in" value="${q}" onchange="s.tags[${i}].${f}=+this.value;save();R.gibier()"></div>`;
-                    }).join('')
-                    + `</div><button class="btn bg-orange-600 w-full" onclick="kform()">🦌 Déclarer un prélèvement ${nm}</button><h2 class="font-extrabold text-base pt-2">Prélèvements ${nm} de la saison (${kl.length})</h2>` + (kl.map(kcard).join('') || '<p class="text-slate-500 text-center p-3">Aucun prélèvement enregistré.</p>');
-            },
-            histo() {
-                const ds = Object.keys(s.battues).filter(d => {
-                    const rec = ensureDayRecord(d);
-                    return Object.values(rec.sessions).some(sess => Object.keys(sess.as || {}).length || sess.secteur) || s.kills.some(k => k.date == d);
-                }).concat(s.kills.map(k => k.date));
-                const uniq = [...new Set(ds)].sort().reverse();
-                $('v-histo').innerHTML = `<h2 class="font-extrabold text-base">Historique des jours de chasse</h2>` + (uniq.map(d => {
-                    const rec = ensureDayRecord(d);
-                    const s1 = rec.sessions['1'] || { as: {}, secteur: '', consignes: '' };
-                    const s2 = rec.sessions['2'] || { as: {}, secteur: '', consignes: '' };
-                    const totalAs = Object.keys(s1.as || {}).length + Object.keys(s2.as || {}).length;
-                    const ks = s.kills.filter(k => k.date == d);
-                    const renderSess = (lbl, sn, sess) => {
-                        const entries = Object.entries(sess.as || {});
-                        if (!sess.secteur && !entries.length) return '';
-                        return `<div class="mt-1.5 p-2 rounded-xl bg-slate-50"><div class="font-bold">${lbl}${sess.secteur ? ' – ' + E(sess.secteur) : ''}</div><div>${E(sess.consignes || '')}</div>`
-                            + entries.map(([pid, hid]) => {
-                                const p = s.postes.find(x => x.id == pid);
-                                return `<div>${E(p ? p.numero + ' ' + p.nom : 'Poste supprimé')} → <b>${E(hn(H(hid)) || '—')}</b></div>`;
-                            }).join('')
-                            + `<button class="btn bg-green-900 mt-1 text-xs py-1.5 px-3" onclick="D='${d}';SESS='${sn}';$('dt').value=D;go('battue')">Ouvrir (${lbl})</button></div>`;
-                    };
-                    return `<details class="card"><summary class="font-bold">${fd(d)} – ${E(s1.secteur || s2.secteur || 'Battue')} <span class="font-normal text-xs text-slate-500">${totalAs} posté(s), ${ks.length} prélèvement(s)</span></summary><div class="mt-2 text-xs space-y-1">`
-                        + renderSess('1re battue', '1', s1)
-                        + renderSess('2e battue', '2', s2)
-                        + ks.map(kcard).join('') + `</div></details>`;
-                }).join('') || '<p class="text-slate-500 text-center p-4">Aucune battue enregistrée pour l’instant.</p>');
-            },
-            regl() {
-                $('v-regl').innerHTML = `<div class="card"><label>Nom de l’ACCA</label><input class="in" value="${E(s.name)}" oninput="s.name=this.value;save();$('ttl').textContent=s.name"><label>Début de la saison (pour compter les bracelets)</label><input type="date" class="in" value="${s.season}" onchange="s.season=this.value;save()"><label class="flex items-center gap-2 mt-3 cursor-pointer"><input type="checkbox" ${s.showMosset ? 'checked' : ''} onchange="s.showMosset=this.checked;syncMossetLayer();save()"><span>Afficher le contour de Mosset sur la carte</span></label><label class="flex items-center gap-2 mt-2 cursor-pointer"><input type="checkbox" ${s.filterBySelectedZone ? 'checked' : ''} onchange="s.filterBySelectedZone=this.checked;save();render()"><span>Masquer les postes hors de la zone sélectionnée</span></label><label class="flex items-center gap-2 mt-2 cursor-pointer"><input type="checkbox" ${s.showAllZones ? 'checked' : ''} onchange="s.showAllZones=this.checked;save();zones();render()"><span>Afficher toutes les zones sur la carte</span></label></div>
-                <div class="card space-y-2"><b>Sauvegarde &amp; Direct</b><p class="text-xs">Synchronisé en direct avec Firebase (<strong>acca-mosset</strong>) et enregistré dans ce téléphone.</p><button class="btn bg-green-800 w-full" onclick="save(true);alert('Données envoyées en direct !')">☁️ Envoyer vers Firebase maintenant</button><button class="btn bg-green-900 w-full" onclick="backup()">⬇️ Sauvegarder (.json)</button><label class="btn bg-slate-200 block text-center" style="color:#1e293b">⬆️ Restaurer (.json)<input type="file" accept=".json" class="hidden" onchange="restore(this)"></label></div>
-                <button class="btn bg-red-600 w-full" onclick="if(confirm('Tout effacer sur cet appareil ?')){localStorage.removeItem(K);location.reload()}">Tout réinitialiser</button>`;
-            }
-        };
-
-        function draw() {
-            const hs = s.hunters.filter(h => h.present && h.role != 'Traqueur').sort(() => Math.random() - .5);
-            const ps = [...visiblePostes()].sort(() => Math.random() - .5);
-            if (!hs.length) return alert('Aucun chasseur posté présent.');
-            if (!ps.length) return alert('Aucun poste visible dans la zone sélectionnée.');
-            const b = day();
-            b.as = {};
-            hs.slice(0, ps.length).forEach((h, i) => b.as[ps[i].id] = h.id);
-            save();
-            render();
-        }
-
-        /* ---------- ÉQUIPE ---------- */
-        function addH(e) {
-            e.preventDefault();
-            s.hunters.push({
-                id: 'u' + Date.now(),
-                nom: $('hn').value.trim(),
-                prenom: $('hp').value.trim(),
-                tel: $('ht').value.trim(),
-                role: $('hr').value,
-                present: true
-            });
-            save();
-            render();
-        }
-
-        function tp(id) {
-            const h = H(id);
-            h.present = !h.present;
-            save();
-            render();
-        }
-
-        function allP(v) {
-            s.hunters.forEach(h => h.present = !!v);
-            save();
-            render();
-        }
-
-        function delH(id) {
-            if (!confirm('Supprimer ce chasseur ?')) return;
-            s.hunters = s.hunters.filter(h => h.id != id);
-            Object.values(s.battues).forEach(rec => {
-                if (!rec) return;
-                if (rec.as) { for (const k in rec.as) if (rec.as[k] == id) delete rec.as[k]; }
-                if (rec.sessions) Object.values(rec.sessions).forEach(sess => {
-                    if (sess && sess.as) { for (const k in sess.as) if (sess.as[k] == id) delete sess.as[k]; }
-                });
-            });
-            save();
-            render();
-        }
-
-        /* ---------- PRÉLÈVEMENTS ---------- */
-        const kcard = k => `<div class="flex gap-2 items-center bg-slate-50 border rounded-xl p-1.5">${k.photo ? `<img src="${k.photo}" onclick="big(this.src)" class="w-14 h-14 object-cover rounded">` : '<div class="w-14 h-14 bg-slate-200 rounded flex items-center justify-center">🦌</div>'}<div class="flex-1 text-xs"><b>${E(k.sp)}</b> <span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded-md ${k.src == 'O' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}">${k.src == 'O' ? 'ONF' : 'ACCA'}</span> ${k.code ? '(' + E(k.code) + ')' : ''}${k.br ? ' n°' + E(k.br) : ''}<br>${fd(k.date)} · ${E(k.poste)} · ${E(k.tireur)}${k.w ? ' · ' + E(k.w) + ' kg' : ''}</div><button onclick="delK('${k.id}')">🗑️</button></div>`;
-
-        function kform(prePid = '', preHid = '') {
-            PH = '';
-            const resolvedHid = preHid || (prePid ? (day().as[prePid] || '') : '');
-            const postList = s.postes.some(p => p.id == prePid) && !visiblePostes().some(p => p.id == prePid)
-                ? s.postes
-                : visiblePostes();
-            M(`<h3 class="font-extrabold text-base">Prélèvement du ${fd(D)}</h3>
-            <label>Animal</label><select id="k-a" class="in">${ANI.map(([n, c], i) => `<option value="${i}">${n}${c ? ' (' + c + ')' : ' (sans bracelet)'}</option>`).join('')}</select>
-            <label>Bracelet de</label><select id="k-s" class="in"><option value="A" ${gs == 'A' ? 'selected' : ''}>ACCA</option><option value="O" ${gs == 'O' ? 'selected' : ''}>ONF</option></select>
-            <label>Poste</label><select id="k-p" class="in" onchange="$('k-h').value=day().as[this.value]||''"><option value="">—</option>${postList.map(p => `<option value="${p.id}" ${p.id == prePid ? 'selected' : ''}>${E(p.numero)} ${E(p.nom)}</option>`).join('')}</select>
-            <label>Tireur</label><select id="k-h" class="in"><option value="">—</option>${s.hunters.map(h => `<option value="${h.id}" ${h.id == resolvedHid ? 'selected' : ''}>${E(hn(h))}</option>`).join('')}</select>
-            <div class="grid grid-cols-2 gap-2"><div><label>Poids (kg)</label><input id="k-w" type="number" class="in"></div><div><label>N° du bracelet</label><input id="k-b" class="in"></div></div>
-            <label>Photo de l’animal</label><input type="file" accept="image/*" onchange="photo(this,'k-i')"><img id="k-i" class="hidden w-full h-40 object-cover rounded mt-1">
-            <div class="flex gap-2 pt-2"><button class="btn bg-slate-300 ml-auto" style="color:#1e293b" onclick="closeM()">Annuler</button><button class="btn bg-green-900" onclick="saveKill()">Enregistrer</button></div>`);
-        }
-
-        function saveKill() {
-            const [n, c] = ANI[$('k-a').value];
-            const pid = $('k-p').value;
-            const hid = $('k-h').value;
-            const p = s.postes.find(x => x.id == pid);
-            const h = H(hid);
-            const t = s.tags.find(x => x.c == c);
-            const sr = $('k-s').value;
-            const q = t ? t[sr == 'O' ? 'o' : 'q'] : 0;
-            if (t && q && q - s.kills.filter(x => x.code == c && x.src == sr && x.date >= s.season).length <= 0 && !confirm('Plus de bracelet ' + c + ' ' + (sr == 'O' ? 'ONF' : 'ACCA') + ' disponible. Enregistrer quand même ?')) return;
-            s.kills.push({
-                id: 'k' + Date.now(),
-                date: D,
-                session: SESS,
-                src: sr,
-                sp: n,
-                code: c,
-                posteId: pid || '',
-                hunterId: hid || '',
-                poste: p ? p.numero + ' ' + p.nom : '',
-                tireur: hn(h),
-                w: $('k-w').value,
-                br: $('k-b').value,
-                photo: PH
-            });
-            save();
-            closeM();
-            render();
-        }
-
-        function delK(id) {
-            if (confirm('Supprimer ce prélèvement ? Le bracelet redevient disponible.')) {
-                s.kills = s.kills.filter(k => k.id != id);
-                save();
-                render();
-            }
-        }
-
-        /* ---------- SAUVEGARDE ---------- */
-        function backup() {
-            const a = document.createElement('a');
-            a.href = URL.createObjectURL(new Blob([JSON.stringify(s)], { type: 'application/json' }));
-            a.download = 'ACCA_Mosset_' + D + '.json';
-            a.click();
-        }
-
-        function restore(i) {
-            const f = i.files[0];
-            if (!f) return;
-            const r = new FileReader();
-            r.onload = e => {
-                try {
-                    const d = JSON.parse(e.target.result);
-                    if (!Array.isArray(d.postes) || !Array.isArray(d.hunters)) throw 0;
-                    s = normalizeState(d);
-                    save();
-                    location.reload();
-                } catch (x) {
-                    alert('Fichier invalide.');
-                }
-            };
-            r.readAsText(f);
-        }
-
-        $('dt').value = D;
-        $('dt').onchange = e => {
-            if (e.target.value) {
-                D = e.target.value;
-                const rec = ensureDayRecord(D);
-                SESS = rec.activeSession || '1';
-                if ($('ses-sel')) $('ses-sel').value = SESS;
-                zones();
-                render();
-            }
-        };
-        initMap();
-        go('carte');
-    </script>
-</body>
-</html>
+                        return `<div class="card ${hid ? 'border-orange-400' : ''}"><div class="flex gap-2"><div class="flex-1" onclick="focusP('${p.id}')
