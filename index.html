@@ -276,6 +276,168 @@
             return missing;
         }
 
+        function matchHunterByName(fullName) {
+            const norm = stripAccentsLower(fullName).replace(/[^a-z0-9\s]/g, ' ').trim();
+            if (!norm) return null;
+            const tokens = norm.split(/\s+/).filter(Boolean);
+            return s.hunters.find(h => {
+                const hFull = stripAccentsLower(`${h.prenom || ''} ${h.nom || ''}`).replace(/[^a-z0-9\s]/g, ' ').trim();
+                const hRev = stripAccentsLower(`${h.nom || ''} ${h.prenom || ''}`).replace(/[^a-z0-9\s]/g, ' ').trim();
+                if (!hFull) return false;
+                if (hFull === norm || hRev === norm) return true;
+                return tokens.length >= 2 && tokens.every(t => hFull.includes(t));
+            }) || null;
+        }
+
+        async function pickContactForForm(prefix = '') {
+            const isSecure = window.isSecureContext || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+            if (!isSecure) {
+                return alert('L’accès aux contacts du téléphone nécessite une page en HTTPS.');
+            }
+            if (!('contacts' in navigator) || typeof navigator.contacts.select !== 'function') {
+                openContactSuggestionsModal();
+                return;
+            }
+            try {
+                const props = ['name', 'tel'];
+                if (typeof navigator.contacts.getProperties === 'function') {
+                    const supported = await navigator.contacts.getProperties();
+                    const filtered = props.filter(p => supported.includes(p));
+                    if (!filtered.length) {
+                        openContactSuggestionsModal();
+                        return;
+                    }
+                }
+                const selected = await navigator.contacts.select(['name', 'tel'], { multiple: false });
+                if (!selected || !selected.length) return;
+                const c = selected[0];
+                const rawName = Array.isArray(c.name) && c.name.length ? c.name[0] : '';
+                const rawTel = Array.isArray(c.tel) && c.tel.length ? c.tel[0] : '';
+                const cleanTel = normalizePhone(rawTel) || String(rawTel || '').trim();
+
+                const matched = matchHunterByName(rawName);
+                if (matched && !prefix) {
+                    if (cleanTel && confirm(`Suggestion : associer le numéro ${cleanTel} à ${hn(matched)} ?`)) {
+                        matched.telephone = cleanTel;
+                        save();
+                        render();
+                        return;
+                    }
+                }
+
+                const telEl = $(prefix + 'tel');
+                if (telEl && cleanTel) telEl.value = cleanTel;
+
+                const parts = String(rawName || '').trim().split(/\s+/).filter(Boolean);
+                const nomEl = $(prefix + 'n');
+                const preEl = $(prefix + 'p');
+                if (parts.length >= 2) {
+                    if (preEl && !preEl.value.trim()) preEl.value = parts[0];
+                    if (nomEl && !nomEl.value.trim()) nomEl.value = parts.slice(1).join(' ').toUpperCase();
+                }
+            } catch (err) {
+                if (err && err.name === 'NotAllowedError') return;
+                openContactSuggestionsModal();
+            }
+        }
+
+        function parseContactsBlob(text) {
+            const entries = [];
+            const lines = String(text || '').replace(/\r/g, '\n').split('\n');
+            let curCard = null;
+
+            for (const rawLine of lines) {
+                const line = rawLine.trim();
+                if (!line) continue;
+
+                if (/^BEGIN:VCARD$/i.test(line)) {
+                    curCard = { name: '', tel: '' };
+                    continue;
+                }
+                if (/^END:VCARD$/i.test(line)) {
+                    if (curCard && (curCard.name || curCard.tel)) entries.push(curCard);
+                    curCard = null;
+                    continue;
+                }
+                if (curCard) {
+                    if (/^FN[:;]/i.test(line)) {
+                        curCard.name = line.split(':').slice(1).join(':').trim();
+                    } else if (/^TEL[:;]/i.test(line)) {
+                        const ph = line.split(':').slice(1).join(':').trim();
+                        if (!curCard.tel) curCard.tel = ph;
+                    }
+                    continue;
+                }
+
+                const phoneMatch = line.match(/(?:\+33|0)\s*[1-9](?:[\s.\-]*\d{2}){4}/);
+                if (phoneMatch) {
+                    const tel = normalizePhone(phoneMatch[0]) || phoneMatch[0].trim();
+                    const namePart = line
+                        .replace(phoneMatch[0], ' ')
+                        .replace(/[,;|]+/g, ' ')
+                        .replace(/\s{2,}/g, ' ')
+                        .trim();
+                    if (namePart && tel) entries.push({ name: namePart, tel });
+                }
+            }
+            return entries;
+        }
+
+        function openContactSuggestionsModal(prefillText = '') {
+            const missingHunters = s.hunters.filter(h => !normalizePhone(h.telephone));
+            const parsed = parseContactsBlob(prefillText);
+            const suggestions = parsed
+                .map(item => ({ ...item, hunter: matchHunterByName(item.name) }))
+                .filter(x => x.hunter);
+
+            M(`<h3 class="font-extrabold text-base">📇 Suggestions de numéros depuis vos contacts</h3>
+            <p class="text-xs text-slate-500">Collez une liste (ex. <code>Martin Paul 06 11 22 33 44</code>) ou importez un fichier <b>.vcf</b> / <b>.csv</b>. L’application propose automatiquement les correspondances.</p>
+            <div class="flex gap-2 mt-1">
+                <label class="btn bg-slate-800 text-xs py-1.5 px-3 cursor-pointer !m-0">
+                    📁 Importer .vcf / .csv
+                    <input type="file" accept=".vcf,.vcard,.csv,.txt" class="hidden" onchange="handleContactFileUpload(this)">
+                </label>
+                <span class="text-xs font-bold text-red-700 self-center">${missingHunters.length} chasseur(s) sans téléphone</span>
+            </div>
+            <textarea id="cs-raw" rows="4" class="in text-xs mt-2" placeholder="Collez ici vos contacts ou lignes nom + téléphone...">${E(prefillText)}</textarea>
+            <button type="button" class="btn bg-sky-700 w-full text-xs mt-1.5" onclick="openContactSuggestionsModal($('cs-raw').value)">🔍 Analyser et proposer les correspondances</button>
+            <div class="mt-2 space-y-1.5 max-h-48 overflow-y-auto">
+                ${suggestions.length ? suggestions.map((sg, idx) => {
+                    const alreadyHas = !!normalizePhone(sg.hunter.telephone);
+                    return `<div class="flex items-center justify-between gap-2 p-2 rounded-xl bg-emerald-50 border border-emerald-200 text-xs">
+                        <div class="min-w-0">
+                            <div class="font-extrabold text-emerald-950">${E(hn(sg.hunter))}</div>
+                            <div class="text-slate-600">Contact : <b>${E(sg.name)}</b> → <span class="font-extrabold text-sky-900">${E(sg.tel)}</span>${alreadyHas ? ` <span class="text-slate-400">(actuel : ${E(sg.hunter.telephone)})</span>` : ''}</div>
+                        </div>
+                        <button type="button" class="btn bg-green-900 text-xs py-1 px-2.5 shrink-0" onclick="applyContactSuggestion(${idx})">Appliquer</button>
+                    </div>`;
+                }).join('') : `<div class="text-xs text-slate-400 italic py-2">${prefillText ? 'Aucune correspondance trouvée avec les noms de votre listing.' : 'Aucune suggestion générée pour le moment.'}</div>`}
+            </div>
+            <div class="flex gap-2 pt-2">
+                <button type="button" class="btn bg-slate-300 !text-slate-800 ml-auto" onclick="closeM()">Fermer</button>
+            </div>`);
+
+            window._lastContactSuggestions = suggestions;
+        }
+
+        function handleContactFileUpload(inp) {
+            const f = inp.files && inp.files[0];
+            if (!f) return;
+            const r = new FileReader();
+            r.onload = e => openContactSuggestionsModal(String(e.target.result || ''));
+            r.readAsText(f);
+        }
+
+        function applyContactSuggestion(idx) {
+            const list = window._lastContactSuggestions || [];
+            const item = list[idx];
+            if (!item || !item.hunter) return;
+            item.hunter.telephone = item.tel;
+            save();
+            render();
+            openContactSuggestionsModal($('cs-raw') ? $('cs-raw').value : '');
+        }
+
         function buildHunterInviteMessage(h) {
             const login = toCleanLogin(h.identifiant) || slugifyLogin(h.prenom, h.nom, h.id);
             const pin = String(h.pin || '').trim();
@@ -1578,7 +1740,10 @@
                     <div class="grid grid-cols-2 gap-2">
                         <input id="hn" required placeholder="Nom" class="in">
                         <input id="hp" required placeholder="Prénom" class="in">
-                        <input id="htel" type="tel" placeholder="Téléphone (ex. 0612345678)" class="in">
+                        <div class="flex gap-1">
+                            <input id="htel" type="tel" placeholder="Téléphone (ex. 0612345678)" class="in flex-1">
+                            <button type="button" class="px-2.5 rounded-xl bg-sky-700 text-white text-xs font-extrabold shrink-0" title="Chercher dans les contacts" onclick="pickContactForForm('h')">📇</button>
+                        </div>
                         <input id="hlogin" placeholder="Identifiant (minuscules, auto)" autocapitalize="none" autocorrect="off" class="in" oninput="this.value=toCleanLogin(this.value)">
                         <input id="hpin" placeholder="Code PIN 4 chiffres (auto)" maxlength="6" class="in">
                         <input id="hperm" placeholder="N° de permis" class="in">
@@ -1598,6 +1763,7 @@
                         <span class="px-2.5 py-1 rounded-full text-xs font-extrabold ${presentCount ? 'bg-emerald-100 text-emerald-900' : 'bg-slate-200 text-slate-700'}">${presentCount} présent(s) aujourd'hui</span>
                     </div>
                     <input id="eq-search" type="search" value="${E(eqFilter)}" oninput="eqFilter=this.value;R.equipe();setTimeout(()=>{const el=$('eq-search');if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length);}},0)" placeholder="🔍 Rechercher par nom, identifiant, téléphone, permis..." class="in">
+                    <button type="button" class="btn bg-sky-800 w-full text-xs" onclick="openContactSuggestionsModal()">📇 Suggestions numéros depuis contacts / liste</button>
                     <div class="flex gap-2">
                         <button class="btn bg-slate-600 flex-1 text-xs" onclick="allP(0)">Tout mettre absent</button>
                         <button class="btn bg-green-800 flex-1 text-xs" onclick="allP(1)">Tout mettre présent</button>
@@ -1774,7 +1940,7 @@
                 <div><label>Prénom</label><input id="eh-p" class="in" value="${E(h.prenom)}"></div>
             </div>
             <div class="grid grid-cols-2 gap-2">
-                <div><label>Téléphone</label><input id="eh-tel" type="tel" class="in" value="${E(h.telephone || '')}"></div>
+                <div><label>Téléphone</label><div class="flex gap-1"><input id="eh-tel" type="tel" class="in flex-1" value="${E(h.telephone || '')}"><button type="button" class="px-2.5 rounded-xl bg-sky-700 text-white text-xs font-extrabold shrink-0" title="Chercher dans les contacts" onclick="pickContactForForm('eh-')">📇</button></div></div>
                 <div><label>Identifiant (minuscules, sans accent)</label><input id="eh-login" autocapitalize="none" autocorrect="off" class="in" oninput="this.value=toCleanLogin(this.value)" value="${E(h.identifiant || '')}"></div>
             </div>
             <div class="grid grid-cols-2 gap-2">
