@@ -307,7 +307,13 @@
                 });
             }
             if (!Array.isArray(base.hunters)) base.hunters = [];
-            else base.hunters = base.hunters.filter(Boolean);
+            else {
+                base.hunters = base.hunters.filter(Boolean);
+                base.hunters.forEach(h => {
+                    if (h.permis == null) h.permis = '';
+                    if (h.present == null) h.present = false;
+                });
+            }
             if (!Array.isArray(base.tags)) base.tags = DEF().tags;
             if (!Array.isArray(base.kills)) base.kills = [];
             else base.kills = base.kills.filter(Boolean);
@@ -348,6 +354,7 @@
         let SESS = '1';
         let map, cur, BL, ML, ZL, DL, mosPoly, tab = 'carte', mode = null, draft = [], PH = '';
         let gs = 'A';
+        let eqFilter = '';
 
         const save = (pushCloud = true) => {
             try {
@@ -956,21 +963,53 @@
             },
             equipe() {
                 const a = day().as || {};
-                $('v-equipe').innerHTML = `<form onsubmit="addH(event)" class="card grid grid-cols-2 gap-2"><input id="hn" required placeholder="Nom" class="in"><input id="hp" required placeholder="Prénom" class="in"><input id="ht" type="tel" placeholder="Téléphone" class="in"><select id="hr" class="in"><option>Posté</option><option>Traqueur</option><option>Chef de battue</option></select><button class="btn bg-green-900 col-span-2">+ Ajouter le chasseur</button></form>
-                <div class="flex gap-2"><button class="btn bg-green-800" onclick="allP(1)">Tous présents</button><button class="btn bg-slate-500" onclick="allP(0)">Tous absents</button></div>`
-                    + (s.hunters.length ? s.hunters.map(h => {
+                const presentCount = s.hunters.filter(h => h.present).length;
+                const q = eqFilter.trim().toLowerCase();
+                const sortedHunters = [...s.hunters].sort((x, y) => {
+                    const cmpNom = (x.nom || '').localeCompare(y.nom || '', 'fr', { sensitivity: 'base' });
+                    if (cmpNom !== 0) return cmpNom;
+                    return (x.prenom || '').localeCompare(y.prenom || '', 'fr', { sensitivity: 'base' });
+                });
+                const filteredHunters = q
+                    ? sortedHunters.filter(h => (`${h.nom || ''} ${h.prenom || ''} ${h.permis || ''} ${h.tel || ''} ${h.role || ''}`).toLowerCase().includes(q))
+                    : sortedHunters;
+                $('v-equipe').innerHTML = `<form onsubmit="addH(event)" class="card grid grid-cols-2 gap-2">
+                    <input id="hn" required placeholder="Nom" class="in">
+                    <input id="hp" required placeholder="Prénom" class="in">
+                    <input id="hperm" placeholder="N° permis de chasse" class="in">
+                    <input id="ht" type="tel" placeholder="Téléphone" class="in">
+                    <select id="hr" class="in col-span-2"><option>Posté</option><option>Traqueur</option><option>Chef de battue</option></select>
+                    <button class="btn bg-green-900 col-span-2">+ Ajouter au listing (absent par défaut)</button>
+                </form>
+                <div class="card space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="font-extrabold text-sm text-green-950">📋 Listing des chasseurs (${s.hunters.length})</div>
+                        <span class="px-2.5 py-1 rounded-full text-xs font-extrabold ${presentCount ? 'bg-emerald-100 text-emerald-900' : 'bg-slate-200 text-slate-700'}">${presentCount} présent(s) aujourd'hui</span>
+                    </div>
+                    <input id="eq-search" type="search" value="${E(eqFilter)}" oninput="eqFilter=this.value;R.equipe();setTimeout(()=>{const el=$('eq-search');if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length);}},0)" placeholder="🔍 Rechercher par nom, prénom ou n° de permis..." class="in">
+                    <div class="flex gap-2">
+                        <button class="btn bg-slate-600 flex-1 text-xs" onclick="allP(0)">Tout mettre absent</button>
+                        <button class="btn bg-green-800 flex-1 text-xs" onclick="allP(1)">Tout mettre présent</button>
+                    </div>
+                </div>`
+                    + (filteredHunters.length ? filteredHunters.map(h => {
                         const pid = Object.keys(a).find(k => a[k] == h.id) || '';
                         const pObj = pid ? s.postes.find(x => x.id == pid) : null;
                         const hk = hunterKillsToday(h.id);
-                        return `<div class="card ${h.present ? '' : 'opacity-60'} ${pid ? 'border-orange-300' : ''}">
+                        return `<div class="card ${h.present ? 'border-emerald-400' : 'opacity-75'} ${pid ? '!border-orange-400' : ''}">
                             <div class="flex items-center gap-2">
-                                <div class="flex-1">
-                                    <b>${E(hn(h))}</b> <span class="text-xs">(${E(h.role)})</span>
+                                <div class="flex-1 min-w-0">
+                                    <div class="flex flex-wrap items-center gap-1.5">
+                                        <b>${E((h.nom || '').toUpperCase())} ${E(h.prenom || '')}</b>
+                                        <span class="text-xs text-slate-500">(${E(h.role)})</span>
+                                    </div>
+                                    <div class="text-xs font-bold text-emerald-900 mt-0.5">🪪 Permis : ${h.permis ? E(h.permis) : '<span class="text-slate-400 font-normal">non renseigné</span>'}</div>
                                     ${pObj ? `<div class="text-xs font-extrabold text-orange-700 mt-0.5">📍 ${E(pObj.numero)} ${E(pObj.nom)}</div>` : ''}
-                                    <div class="text-xs text-slate-500">${E(h.tel)}</div>
+                                    ${h.tel ? `<div class="text-xs text-slate-500">📞 ${E(h.tel)}</div>` : ''}
                                 </div>
                                 <button class="btn ${h.present ? 'bg-green-800' : 'bg-slate-400'}" onclick="tp('${h.id}')">${h.present ? 'Présent' : 'Absent'}</button>
-                                <button onclick="delH('${h.id}')">🗑️</button>
+                                <button class="px-2 py-1.5 rounded-lg bg-slate-100 text-xs font-bold" title="Modifier" onclick="editH('${h.id}')">✏️</button>
+                                <button class="px-1.5 py-1.5 text-xs" title="Supprimer" onclick="delH('${h.id}')">🗑️</button>
                             </div>
                             ${pid ? `<div class="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
                                 <div class="flex-1 min-w-0">
@@ -981,7 +1020,7 @@
                                 <button class="px-2.5 py-1 rounded-lg bg-orange-600 text-white font-extrabold text-[11px] shrink-0" onclick="kform('${pid}','${h.id}')">+ Prélèvement</button>
                             </div>` : ''}
                         </div>`;
-                    }).join('') : '<p class="text-center text-slate-500 p-4">Aucun chasseur pour le moment. Ajoutez-les avec le formulaire ci-dessus.</p>');
+                    }).join('') : `<p class="text-center text-slate-500 p-4">${s.hunters.length ? 'Aucun chasseur ne correspond à votre recherche.' : 'Aucun chasseur dans le listing. Ajoutez-les avec le formulaire ci-dessus.'}</p>`);
             },
             gibier() {
                 const o = gs == 'O';
@@ -1071,10 +1110,45 @@
                 id: 'u' + Date.now(),
                 nom: $('hn').value.trim(),
                 prenom: $('hp').value.trim(),
+                permis: $('hperm').value.trim(),
                 tel: $('ht').value.trim(),
                 role: $('hr').value,
-                present: true
+                present: false
             });
+            save();
+            render();
+        }
+
+        function editH(id) {
+            const h = H(id);
+            if (!h) return;
+            M(`<h3 class="font-extrabold text-base">Modifier la fiche chasseur</h3>
+            <div class="grid grid-cols-2 gap-2">
+                <div><label>Nom</label><input id="eh-n" class="in" value="${E(h.nom)}"></div>
+                <div><label>Prénom</label><input id="eh-p" class="in" value="${E(h.prenom)}"></div>
+            </div>
+            <label>N° permis de chasse</label><input id="eh-perm" class="in" value="${E(h.permis || '')}">
+            <label>Téléphone</label><input id="eh-t" type="tel" class="in" value="${E(h.tel || '')}">
+            <label>Rôle</label><select id="eh-r" class="in">
+                <option ${h.role == 'Posté' ? 'selected' : ''}>Posté</option>
+                <option ${h.role == 'Traqueur' ? 'selected' : ''}>Traqueur</option>
+                <option ${h.role == 'Chef de battue' ? 'selected' : ''}>Chef de battue</option>
+            </select>
+            <div class="flex gap-2 pt-2">
+                <button class="btn bg-slate-300 !text-slate-800 ml-auto" onclick="closeM()">Annuler</button>
+                <button class="btn bg-green-900" onclick="saveEditH('${id}')">Enregistrer</button>
+            </div>`);
+        }
+
+        function saveEditH(id) {
+            const h = H(id);
+            if (!h) return;
+            h.nom = $('eh-n').value.trim() || h.nom;
+            h.prenom = $('eh-p').value.trim() || h.prenom;
+            h.permis = $('eh-perm').value.trim();
+            h.tel = $('eh-t').value.trim();
+            h.role = $('eh-r').value;
+            closeM();
             save();
             render();
         }
