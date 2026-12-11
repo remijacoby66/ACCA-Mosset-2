@@ -3102,7 +3102,8 @@ CFG.team.forEach(h => {
             const rec = s.battues[dateIso];
             if (!rec || !rec.sessions || !rec.sessions[sessKey]) return;
             const lbl = sessKey == '2' ? 'Après-midi' : 'Matin';
-            if (!confirm(`Supprimer la partie de chasse du ${fd(dateIso)} (${lbl}) de l'historique ?`)) return;
+            if (!confirm(`Supprimer uniquement la battue du ${fd(dateIso)} (${lbl}) ?`)) return;
+
             rec.sessions[sessKey] = {
                 zoneId: '',
                 secteur: '',
@@ -3111,9 +3112,18 @@ CFG.team.forEach(h => {
                 trackers: [],
                 savedAt: ''
             };
-            const hasAnySessData = Object.values(rec.sessions).some(x => x && (x.secteur || Object.keys(x.as || {}).length || (x.trackers && x.trackers.length) || x.savedAt));
+            if (rec.activeSession == sessKey) {
+                rec.activeSession = sessKey == '1' ? '2' : '1';
+            }
+
+            s.kills = s.kills.filter(k => !(k.date == dateIso && (k.session || '1') == sessKey));
+
+            const hasAnySessData = Object.values(rec.sessions).some(x =>
+                x && (x.secteur || Object.keys(x.as || {}).length || (x.trackers && x.trackers.length) || x.savedAt)
+            );
             const hasKills = s.kills.some(k => k.date == dateIso);
             if (!hasAnySessData && !hasKills) delete s.battues[dateIso];
+
             save();
             render();
         }
@@ -3121,6 +3131,7 @@ CFG.team.forEach(h => {
         function deleteDayHistory(dateIso) {
             if (!confirm(`Supprimer toutes les parties de chasse du ${fd(dateIso)} de l'historique ?`)) return;
             delete s.battues[dateIso];
+            s.kills = s.kills.filter(k => k.date != dateIso);
             save();
             render();
         }
@@ -3459,7 +3470,6 @@ CFG.team.forEach(h => {
                     </div>
                     <select class="in font-bold" onchange="selectDayZone(this.value)">${zOpts}</select>
                     <input class="in" placeholder="Secteur / traque du jour" value="${E(b.secteur)}" oninput="day().secteur=this.value;battueSaveBanner='';save()">
-                    <input class="in" placeholder="Consignes et gibier autorisé" value="${E(b.consignes)}" oninput="day().consignes=this.value;battueSaveBanner='';save()">
                     <div class="flex flex-wrap gap-2 pt-1">
                         <button type="button" class="btn flex-1 text-xs" onclick="recordBattueSession()">${b.savedAt ? 'Mettre à jour la battue' : 'Enregistrer la battue'} (${sessLabel(SESS)})</button>
                         <button type="button" class="btn btn-soft text-xs" onclick="startPlaceTracker()">+ Traqueur</button>
@@ -3704,30 +3714,61 @@ CFG.team.forEach(h => {
                         const rec = ensureDayRecord(d);
                         const s1 = rec.sessions['1'] || { as: {}, secteur: '', consignes: '', savedAt: '' };
                         const s2 = rec.sessions['2'] || { as: {}, secteur: '', consignes: '', savedAt: '' };
-                        const totalAs = Object.keys(s1.as || {}).length + Object.keys(s2.as || {}).length;
-                        const ks = s.kills.filter(k => k.date == d);
-                        const renderSess = (lbl, sn, sess) => {
+                        const ksAll = s.kills.filter(k => k.date == d);
+                        const ks1 = ksAll.filter(k => (k.session || '1') != '2');
+                        const ks2 = ksAll.filter(k => (k.session || '1') == '2');
+
+                        const hasSessData = (sess, kList) => !!(
+                            (sess && (sess.secteur || Object.keys(sess.as || {}).length || (sess.trackers && sess.trackers.length) || sess.savedAt))
+                            || (kList && kList.length)
+                        );
+
+                        const renderHalfDay = (lbl, sn, sess, kList) => {
+                            if (!hasSessData(sess, kList)) {
+                                return `<div class="p-2 rounded-xl bg-[#f9fbfa] border border-dashed border-[#dce6df] flex items-center justify-between text-slate-400">
+                                    <span><b>${lbl}</b> – Aucune battue enregistrée</span>
+                                    <button type="button" class="btn btn-soft text-[11px] py-0.5 px-2 np" onclick="D='${E(d)}';SESS='${sn}';manualSessionLock=true;battueSaveBanner='';$('dt').value=D;updateHeaderDateHighlight();go('battue')">Saisir</button>
+                                </div>`;
+                            }
+                            const zObj = sess.zoneId ? s.zones.find(x => x.id == sess.zoneId) : null;
+                            const titreZone = zObj ? zObj.nom : (sess.secteur || 'Sans zone');
                             const entries = Object.entries(sess.as || {});
-                            const hasSess = !!(sess.secteur || entries.length || (sess.trackers && sess.trackers.length) || sess.savedAt);
-                            if (!hasSess) return '';
-                            return `<div class="mt-1.5 p-2.5 rounded-xl bg-[#f4f8f5] border border-[#dce6df] space-y-1">
-                                <div class="flex items-center justify-between gap-2">
-                                    <div class="font-bold">${lbl}${sess.secteur ? ' – ' + E(sess.secteur) : ''}${sess.savedAt ? ` <span class="font-normal text-[11px] text-emerald-800">(${E(sess.savedAt)})</span>` : ''}</div>
+                            const trList = Array.isArray(sess.trackers) ? sess.trackers : [];
+
+                            return `<div class="p-2.5 rounded-xl bg-[#f4f8f5] border border-[#dce6df] space-y-1.5">
+                                <div class="flex items-center justify-between gap-2 flex-wrap">
+                                    <div>
+                                        <span class="font-extrabold text-[#10231b]">${lbl}</span>
+                                        <span class="text-slate-600"> · ${E(titreZone)}</span>
+                                        ${sess.savedAt ? `<span class="text-[11px] text-emerald-800 font-bold"> (${E(sess.savedAt)})</span>` : ''}
+                                    </div>
                                     <div class="flex gap-1 np">
-                                        <button class="btn btn-soft text-[11px] py-1 px-2" onclick="D='${E(d)}';SESS='${sn}';manualSessionLock=true;battueSaveBanner='';$('dt').value=D;updateHeaderDateHighlight();go('battue')">Modifier</button>
-                                        <button class="btn btn-danger text-[11px] py-1 px-2" onclick="deleteSessionHistory('${E(d)}','${sn}')">Supprimer</button>
+                                        <button type="button" class="btn btn-soft text-[11px] py-1 px-2" onclick="D='${E(d)}';SESS='${sn}';manualSessionLock=true;battueSaveBanner='';$('dt').value=D;updateHeaderDateHighlight();go('battue')">Modifier</button>
+                                        <button type="button" class="btn btn-danger text-[11px] py-1 px-2" onclick="deleteSessionHistory('${E(d)}','${sn}')">Supprimer</button>
                                     </div>
                                 </div>
-                                ${entries.map(([pid, hid]) => {
+                                ${entries.length ? `<div class="space-y-0.5 pl-1">${entries.map(([pid, hid]) => {
                                     const p = s.postes.find(x => x.id == pid);
-                                    return `<div>${E(p ? p.numero + ' ' + p.nom : 'Poste')} → <b>${E(hn(H(hid)) || '—')}</b></div>`;
-                                }).join('')}
+                                    return `<div>${E(p ? p.numero + (p.nom ? ' ' + p.nom : '') : 'Poste')} → <b>${E(hn(H(hid)) || '—')}</b></div>`;
+                                }).join('')}</div>` : '<div class="text-slate-400 pl-1">Aucun poste attribué.</div>'}
+                                ${trList.length ? `<div class="text-[11px] text-slate-600 pl-1">Traqueurs : <b>${trList.map(t => E(hn(H(t.hunterId)) || 'Traqueur')).join(', ')}</b></div>` : ''}
+                                ${kList.length ? `<div class="space-y-1 pt-1 border-t border-[#e2eae4]">${kList.map(kcard).join('')}</div>` : ''}
                             </div>`;
                         };
-                        return `<details class="card"><summary class="flex items-center justify-between gap-2 font-bold"><span>${fd(d)} – ${E(s1.secteur || s2.secteur || 'Partie de chasse')} <span class="font-normal text-xs text-slate-500">(${totalAs} posté(s), ${ks.length} prélèvement(s))</span></span><button type="button" class="btn btn-soft text-[11px] py-1 px-2 np" onclick="event.preventDefault();event.stopPropagation();deleteDayHistory('${E(d)}')">Suppr. jour</button></summary><div class="mt-2 text-xs space-y-1">`
-                            + renderSess('Matin', '1', s1)
-                            + renderSess('Après-midi', '2', s2)
-                            + ks.map(kcard).join('') + `</div></details>`;
+
+                        const count1 = Object.keys(s1.as || {}).length + ks1.length;
+                        const count2 = Object.keys(s2.as || {}).length + ks2.length;
+
+                        return `<details open class="card">
+                            <summary class="flex items-center justify-between gap-2 font-bold">
+                                <span>${fd(d)} <span class="font-normal text-xs text-slate-500">· Matin (${count1}) · Après-midi (${count2})</span></span>
+                                <button type="button" class="btn btn-soft text-[11px] py-1 px-2 np" onclick="event.preventDefault();event.stopPropagation();deleteDayHistory('${E(d)}')">Suppr. jour</button>
+                            </summary>
+                            <div class="mt-2 text-xs space-y-2">
+                                ${renderHalfDay('Matin', '1', s1, ks1)}
+                                ${renderHalfDay('Après-midi', '2', s2, ks2)}
+                            </div>
+                        </details>`;
                     }).join('') || '<p class="text-slate-500 text-center p-4">Aucune partie dans l’historique.</p>');
             },
             compte() {
@@ -4029,7 +4070,9 @@ CFG.team.forEach(h => {
             if (confirm('Supprimer ce prélèvement ?')) {
                 const target = s.kills.find(k => k.id == id);
                 s.kills = s.kills.filter(k => k.id != id);
-                if (target && target.sp == 'Sanglier' && target.date >= s.season && target.date <= (s.seasonEnd || '2999-12-31')) s.boarSeasonTotal = Math.max(0, (Number(s.boarSeasonTotal) || 0) - 1);
+                if (target && target.sp == 'Sanglier' && target.date >= s.season && target.date <= (s.seasonEnd || '2999-12-31')) {
+                    s.boarSeasonTotal = Math.max(0, (Number(s.boarSeasonTotal) || 0) - 1);
+                }
                 save();
                 render();
             }
@@ -4042,66 +4085,47 @@ CFG.team.forEach(h => {
             a.click();
         }
 
-        function restore(inp) {
-            const f = inp.files[0];
+        function restore(i) {
+            const f = i.files[0];
             if (!f) return;
             const r = new FileReader();
             r.onload = e => {
                 try {
-                    s = normalizeState(JSON.parse(e.target.result));
-                    clearInitialZoneSelection(true);
+                    const obj = JSON.parse(e.target.result);
+                    if (!obj || typeof obj !== 'object' || !Array.isArray(obj.postes)) return alert('Fichier de sauvegarde invalide.');
+                    s = normalizeState(obj);
                     save();
                     syncMossetLayer();
                     zones();
                     render();
                     alert('Sauvegarde restaurée.');
                 } catch (err) {
-                    alert('Fichier invalide.');
+                    alert('Fichier JSON invalide.');
                 }
             };
             r.readAsText(f);
         }
 
-        $('dt').value = D;
-        $('dt').onchange = e => applyDateChange(e.target.value);
-        if ($('ses-sel')) $('ses-sel').value = SESS;
-
         injectWebManifest();
-        if (!isOnlineNow()) {
+        $('dt').value = D;
+        if ($('ses-sel')) $('ses-sel').value = SESS;
+        $('dt').onchange = () => {
+            applyDateChange($('dt').value);
+        };
+        if (manualOfflineMode) {
             try { db.goOffline(); } catch (e) {}
             setFbBadge('Hors-ligne', false);
+        } else if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+            setFbBadge('Hors-ligne', false);
+        } else if (pendingCloudPush) {
+            setFbBadge('En attente', false);
         } else {
-            setFbBadge(pendingCloudPush ? 'En attente' : '● En ligne', false);
+            setFbBadge('● En ligne', false);
         }
-
-        if ('serviceWorker' in navigator && (window.isSecureContext || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
-            const swCode = `const CACHE='acca-mosset-v3-cache';
-self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll([self.location.href])).catch(()=>{}));self.skipWaiting();});
-self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))));self.clients.claim();});
-self.addEventListener('fetch',e=>{
-  if(e.request.method!=='GET')return;
-  const u=new URL(e.request.url);
-  if(u.hostname.includes('firebaseio.com')||u.hostname.includes('googleapis.com')||u.hostname.includes('gstatic.com')&&u.pathname.includes('database'))return;
-  e.respondWith(caches.match(e.request).then(cached=>{
-    const net=fetch(e.request).then(res=>{
-      if(res&&res.status===200&&res.type!=='opaque'){
-        const copy=res.clone();
-        caches.open(CACHE).then(c=>c.put(e.request,copy)).catch(()=>{});
-      }
-      return res;
-    }).catch(()=>cached);
-    return cached||net;
-  }));
-});`;
-            try {
-                const swUrl = URL.createObjectURL(new Blob([swCode], { type: 'application/javascript' }));
-                navigator.serviceWorker.register(swUrl).catch(() => {});
-            } catch (e) {}
-        }
-
         syncAuthGateUi();
-        go('carte');
+        ensureDefaultAdminHashes();
         initMap();
+        go('carte');
     </script>
 </body>
 </html>
