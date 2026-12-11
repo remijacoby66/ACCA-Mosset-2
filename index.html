@@ -6,8 +6,8 @@
     <meta name="theme-color" content="#0f2e24">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="Battue – Mosset">
-    <title>Battue – Mosset</title>
+    <meta name="apple-mobile-web-app-title" content="ACCA Mosset">
+    <title>ACCA Mosset – Battues</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -195,8 +195,8 @@
                     <span>🐗</span>
                 </div>
                 <div>
-                    <div id="login-brand-title" class="font-extrabold text-lg text-[#10231b] leading-tight">Battue – Mosset</div>
-                    <div class="text-xs font-bold text-[#2d6a4f]">Connexion administrateur / chef de battue</div>
+                    <div class="font-extrabold text-lg text-[#10231b] leading-tight">ACCA MOSSET – ADMIN</div>
+                    <div class="text-xs font-bold text-[#2d6a4f]">Connexion sécurisée administrateur</div>
                 </div>
             </div>
             <form id="auth-form" onsubmit="handleAdminLogin(event)" class="space-y-2">
@@ -207,7 +207,7 @@
                 <div>
                     <label>Mot de passe</label>
                     <div class="flex gap-1.5">
-                        <input id="auth-pass" type="password" autocomplete="current-password" placeholder="Mot de passe" class="in flex-1">
+                        <input id="auth-pass" type="password" required autocomplete="current-password" placeholder="Mot de passe" class="in flex-1">
                         <button type="button" onclick="const inp=$('auth-pass');if(inp){inp.type=inp.type==='password'?'text':'password';}" class="btn btn-soft px-2.5 text-xs shrink-0">Voir</button>
                     </div>
                 </div>
@@ -236,15 +236,14 @@
                 <span>🐗</span>
             </div>
             <div class="min-w-0">
-                <h1 id="ttl" class="font-extrabold text-lg sm:text-2xl leading-tight tracking-tight truncate">Battue – Mosset</h1>
+                <h1 id="ttl" class="font-extrabold text-lg sm:text-2xl leading-tight tracking-tight truncate">ACCA MOSSET</h1>
                 <div id="dt-hunt-pill" class="text-[11px] font-bold text-emerald-100/90 truncate"></div>
             </div>
         </div>
         <div class="flex items-center gap-1.5 shrink-0">
-            <select id="commune-top-sel" title="Commune des Pyrénées-Orientales" class="top-ctrl max-w-[155px]" onchange="selectCommune66(this.value, true)">
-                <option value="66144" class="text-slate-900" selected>Mosset</option>
-            </select>
+            <button type="button" id="install-app-btn" onclick="triggerInstallApp()" title="Installer l'application sur le téléphone" class="top-ctrl !bg-emerald-500/30 !border-emerald-200/50">Installer</button>
             <button type="button" onclick="openHunterAppPreview()" class="hidden sm:inline-block top-ctrl !bg-amber-600/80 !border-amber-200/40">App Chasseur</button>
+            <button type="button" id="fb-badge" onclick="toggleOnlineMode()" title="Mode en ligne / hors ligne – Cliquer pour basculer" class="top-ctrl">● En ligne</button>
             <input type="date" id="dt" class="top-ctrl w-[124px] sm:w-auto" style="color-scheme:dark">
             <select id="ses-sel" title="Moment de la journée" class="top-ctrl" onchange="setSession(this.value, true)">
                 <option value="1" class="text-slate-900">Matin</option>
@@ -268,9 +267,8 @@
                     <option value="sat">Satellite</option>
                     <option value="topo">Topo</option>
                 </select>
-                <select id="map-commune-sel" onchange="selectCommune66(this.value, true)" class="in !py-2 !px-2.5 !text-xs font-extrabold" style="width:auto;max-width:185px"></select>
-                <select id="map-zone-sel" onchange="selectDayZone(this.value)" class="in !py-2 !px-2.5 !text-xs font-extrabold" style="width:auto;max-width:155px"></select>
-                <button id="btn-mosset" class="btn !py-2 !px-2.5 !text-xs" onclick="toggleMosset()">Contour</button>
+                <select id="map-zone-sel" onchange="selectDayZone(this.value)" class="in !py-2 !px-2.5 !text-xs font-extrabold" style="width:auto;max-width:165px"></select>
+                <button id="btn-mosset" class="btn !py-2 !px-2.5 !text-xs" onclick="toggleMosset()">Mosset</button>
                 <button class="btn !py-2 !px-2.5 !text-xs" onclick="setMode('post')">+ Poste</button>
                 <button class="btn !py-2 !px-2.5 !text-xs" onclick="startPlaceTracker()">+ Traqueur</button>
                 <button class="btn !py-2 !px-2.5 !text-xs" onclick="setMode('zone')">+ Zone</button>
@@ -331,71 +329,12 @@
         const DEFAULT_BOOTSTRAP_PASS = 'Moset66..';
         const DEFAULT_HUNTER_APP_URL = 'https://acca-mosset-chasseurs.vercel.app/';
         const DEFAULT_HUNTER_SMS_TEMPLATE =
-            "Bonjour {prenom}, voici vos accès pour l'application Chasseurs ({village}) :\n- Identifiant : {identifiant}\n- Code PIN : {pin}\n- Lien : {url}";
-
-        let COMMUNES_66 = [
-            { code: '66144', nom: 'Mosset', cp: '66500', lat: 42.675, lng: 2.314 },
-            { code: '66136', nom: 'Perpignan', cp: '66000', lat: 42.6986, lng: 2.8956 },
-            { code: '66037', nom: 'Canet-en-Roussillon', cp: '66140', lat: 42.7056, lng: 3.0083 },
-            { code: '66008', nom: 'Argelès-sur-Mer', cp: '66700', lat: 42.5472, lng: 3.0219 },
-            { code: '66049', nom: 'Céret', cp: '66400', lat: 42.4858, lng: 2.7486 },
-            { code: '66149', nom: 'Prades', cp: '66500', lat: 42.6175, lng: 2.4239 }
-        ];
-
-        async function loadAllCommunes66() {
-            try {
-                const resp = await fetch('https://geo.api.gouv.fr/departements/66/communes?fields=nom,codesPostaux,centre&format=json');
-                if (!resp.ok) return;
-                const data = await resp.json();
-                if (Array.isArray(data) && data.length) {
-                    COMMUNES_66 = data
-                        .filter(c => c && c.nom && c.centre && Array.isArray(c.centre.coordinates))
-                        .map(c => ({
-                            code: c.code,
-                            nom: c.nom,
-                            cp: Array.isArray(c.codesPostaux) ? c.codesPostaux[0] || '' : '',
-                            lng: c.centre.coordinates[0],
-                            lat: c.centre.coordinates[1]
-                        }))
-                        .sort((a, b) => a.nom.localeCompare(b.nom, 'fr', { sensitivity: 'base' }));
-                    populateCommune66Selects();
-                    applyHeaderVillageTitle();
-                }
-            } catch (e) {}
-        }
-
-        const stripAccentsLower = v => String(v || '')
-            .normalize('NFD')
-            .replace(/[\u0300-\u036f]/g, '')
-            .toLowerCase();
-
-        function getCommune66Info(val) {
-            const target = val || '66144';
-            const q = stripAccentsLower(target).trim();
-            return COMMUNES_66.find(c => stripAccentsLower(c.code).trim() === q || stripAccentsLower(c.nom).trim() === q)
-                || COMMUNES_66.find(c => c.code === '66144')
-                || { code: '66144', nom: 'Mosset', cp: '66500', lat: 42.675, lng: 2.314 };
-        }
-
-        function getActiveVillageName() {
-            const info = getCommune66Info(s ? s.activeCommune : '66144');
-            return (info && info.nom) ? info.nom : 'Mosset';
-        }
-
-        function getBattueVillageTitle() {
-            return `Battue – ${getActiveVillageName()}`;
-        }
-
-        function applyHeaderVillageTitle() {
-            const titleStr = getBattueVillageTitle();
-            document.title = titleStr;
-            if ($('ttl')) $('ttl').textContent = titleStr;
-            if ($('login-brand-title')) $('login-brand-title').textContent = titleStr;
-        }
+            "Bonjour {prenom}, voici vos accès pour l'application Chasseurs {acca} :\n- Identifiant : {identifiant}\n- Code PIN : {pin}\n- Lien : {url}";
 
         let fbApplying = false;
         let initialRemoteDone = false;
         let fbConnected = false;
+        let deferredInstallPrompt = null;
         let manualOfflineMode = false;
         try {
             manualOfflineMode = localStorage.getItem(MANUAL_OFFLINE_KEY) === '1';
@@ -422,8 +361,8 @@
             if (!isSecure || typeof document === 'undefined') return;
             const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="40" fill="#0f2e24"/><rect x="16" y="16" width="160" height="160" rx="28" fill="#1b4332"/><text x="96" y="122" font-size="92" text-anchor="middle">🐗</text></svg>`;
             const manifest = {
-                name: getBattueVillageTitle(),
-                short_name: getBattueVillageTitle(),
+                name: 'ACCA Mosset – Battues',
+                short_name: 'ACCA Mosset',
                 start_url: location.href.split('#')[0],
                 scope: './',
                 display: 'standalone',
@@ -449,6 +388,39 @@
                 }
                 link.href = url;
             } catch (e) {}
+        }
+
+        window.addEventListener('beforeinstallprompt', e => {
+            e.preventDefault();
+            deferredInstallPrompt = e;
+            const btn = $('install-app-btn');
+            if (btn) btn.classList.remove('hidden');
+        });
+
+        window.addEventListener('appinstalled', () => {
+            deferredInstallPrompt = null;
+            const btn = $('install-app-btn');
+            if (btn) btn.textContent = 'Installée';
+        });
+
+        async function triggerInstallApp() {
+            if (deferredInstallPrompt) {
+                try {
+                    deferredInstallPrompt.prompt();
+                    await deferredInstallPrompt.userChoice;
+                } catch (e) {}
+                deferredInstallPrompt = null;
+                return;
+            }
+            const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent);
+            M(`<h3 class="font-extrabold text-base text-[#10231b]">Installer ACCA Mosset sur le téléphone</h3>
+            <p class="text-xs text-slate-600 mt-1">${isIos
+                ? "Sur iPhone/iPad (Safari) : touchez le bouton <b>Partager</b> en bas puis choisissez <b>Sur l'écran d'accueil</b>."
+                : "Sur Android/Chrome : ouvrez le menu <b>⋮</b> du navigateur puis sélectionnez <b>Installer l'application</b> ou <b>Ajouter à l'écran d'accueil</b> (nécessite une adresse HTTPS ou fichier local hébergé)."
+            }</p>
+            <div class="flex gap-2 pt-3">
+                <button type="button" class="btn btn-soft text-xs ml-auto" onclick="closeM()">Fermer</button>
+            </div>`);
         }
 
         function setManualOffline(off) {
@@ -502,6 +474,11 @@
         }
 
         const setFbBadge = (txt, err) => {
+            const b = $('fb-badge');
+            if (!b) return;
+            const displayTxt = manualOfflineMode ? '○ Hors-ligne' : (err ? txt : (txt === '● Direct' ? '● En ligne' : txt));
+            b.textContent = displayTxt;
+            b.className = 'top-ctrl ' + (err ? '!bg-[#9f2a2a]/85 !border-white/40' : (!isOnlineNow() || pendingCloudPush ? '!bg-amber-700/85 !border-amber-200/40' : ''));
             updateOfflineBanner();
         };
 
@@ -514,6 +491,11 @@
         let activeAdminId = '';
         let editingAdminId = '';
         let accountNotice = '';
+
+        const stripAccentsLower = v => String(v || '')
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .toLowerCase();
 
         function toCleanLogin(v) {
             return stripAccentsLower(v)
@@ -603,7 +585,7 @@
         function buildAdminInviteMessage(acc, password) {
             const login = toCleanLogin(acc.identifiant) || slugifyLogin(acc.prenom, acc.nom, acc.id);
             const appUrl = window.location.href.split('#')[0];
-            return `Bonjour ${acc.prenom || ''}, voici vos accès (${getBattueVillageTitle()}) :\n- Identifiant : ${login}\n- Adresse mail : ${acc.email || ''}\n- Mot de passe : ${password}\n- Lien : ${appUrl}\nVous pourrez personnaliser votre mot de passe dans l'onglet Compte.`;
+            return `Bonjour ${acc.prenom || ''}, voici vos accès administrateur ${s.name || 'ACCA Mosset'} :\n- Identifiant : ${login}\n- Adresse mail : ${acc.email || ''}\n- Mot de passe : ${password}\n- Lien : ${appUrl}\nVous pourrez personnaliser votre mot de passe dans l'onglet Compte.`;
         }
 
         async function sendAdminInviteSms(adminId) {
@@ -640,7 +622,7 @@
             const acc = s.admins.find(a => a.id === adminId);
             if (!acc) return;
             const pwd = await ensureAdminReadablePassword(acc, false);
-            const subject = `Accès – ${getBattueVillageTitle()}`;
+            const subject = `Accès administrateur – ${s.name || 'ACCA Mosset'}`;
             const body = buildAdminInviteMessage(acc, pwd);
             const toAddr = encodeURIComponent(acc.email || '');
             window.location.href = `mailto:${toAddr}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
@@ -691,7 +673,7 @@
 
             const pwd = await ensureAdminReadablePassword(acc, forceNew);
             const login = toCleanLogin(acc.identifiant) || slugifyLogin(acc.prenom, acc.nom, acc.id);
-            const subject = `Vos identifiants – ${getBattueVillageTitle()}`;
+            const subject = `Vos identifiants administrateur – ${s.name || 'ACCA Mosset'}`;
             const body = buildAdminInviteMessage(acc, pwd);
             const mailtoUrl = `mailto:${encodeURIComponent(acc.email || '')}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 
@@ -771,7 +753,7 @@
                     : undefined;
                 const publicKey = {
                     challenge: randomChallengeBytes(32),
-                    rp: rpId ? { name: getBattueVillageTitle(), id: rpId } : { name: getBattueVillageTitle() },
+                    rp: rpId ? { name: s.name || 'ACCA Mosset', id: rpId } : { name: s.name || 'ACCA Mosset' },
                     user: {
                         id: userIdBytes,
                         name: acc.identifiant || acc.email || acc.id,
@@ -872,15 +854,13 @@
                 const matchedCredB64 = bytesToBase64Url(assertion.rawId);
                 const matched = candidates.find(c => c.info.credentialId === matchedCredB64) || candidates[0];
                 activeAdminId = matched.acc.id;
-                applyChefCommuneLock(matched.acc);
                 try {
                     localStorage.setItem(AUTH_SESSION_KEY, matched.acc.id);
                 } catch (err) {}
                 if ($('auth-user')) $('auth-user').value = matched.acc.identifiant || '';
                 syncAuthGateUi();
-                populateCommune66Selects();
                 render();
-                focusCommune66OnMap(s.activeCommune);
+                if (map && tab == 'carte') setTimeout(() => map.invalidateSize(), 120);
             } catch (err) {
                 if (errEl) {
                     errEl.textContent = 'Vérification Face ID / Empreinte annulée ou échouée.';
@@ -922,7 +902,6 @@
                     email: 'remi.jacoby@acca-mosset.fr',
                     telephone: '',
                     role: 'Administrateur',
-                    communes: ['66144'],
                     passHash: defaultHash,
                     plainPass: DEFAULT_BOOTSTRAP_PASS
                 },
@@ -934,25 +913,10 @@
                     email: 'damien.jacoby@acca-mosset.fr',
                     telephone: '',
                     role: 'Administrateur',
-                    communes: ['66144'],
                     passHash: defaultHash,
                     plainPass: DEFAULT_BOOTSTRAP_PASS
                 }
             ];
-        }
-
-        function isChefBattueAccount(acc) {
-            if (!acc) return false;
-            return stripAccentsLower(acc.role || '').includes('chef');
-        }
-
-        function applyChefCommuneLock(acc) {
-            if (acc && isChefBattueAccount(acc) && Array.isArray(acc.communes) && acc.communes.length) {
-                if (!acc.communes.includes(s.activeCommune)) {
-                    s.activeCommune = acc.communes[0];
-                    save(true);
-                }
-            }
         }
 
         async function ensureDefaultAdminHashes() {
@@ -1002,23 +966,8 @@
                 return (userInput && em === userInput) || (cleanUser && lg === cleanUser);
             });
 
-            if (!found) {
-                if (errEl) {
-                    errEl.textContent = 'Identifiant ou adresse mail introuvable.';
-                    errEl.classList.remove('hidden');
-                }
-                return;
-            }
-
-            const ok = passInput ? await verifyAdminPassword(found, passInput) : (isChefBattueAccount(found) && !found.passHash);
-            if (!ok && !passInput && isChefBattueAccount(found)) {
-                if (errEl) {
-                    errEl.textContent = 'Saisissez le mot de passe de votre compte chef de battue.';
-                    errEl.classList.remove('hidden');
-                }
-                return;
-            }
-            if (!ok) {
+            const ok = found ? await verifyAdminPassword(found, passInput) : false;
+            if (!ok || !found) {
                 if (errEl) {
                     errEl.textContent = 'Identifiant/adresse mail ou mot de passe incorrect.';
                     errEl.classList.remove('hidden');
@@ -1026,13 +975,12 @@
                 return;
             }
 
-            if (passInput && found.plainPass !== passInput) {
+            if (found.plainPass !== passInput) {
                 found.plainPass = passInput;
                 save(true);
             }
 
             activeAdminId = found.id;
-            applyChefCommuneLock(found);
             try {
                 localStorage.setItem(AUTH_SESSION_KEY, found.id);
                 if (rememberChecked) {
@@ -1043,9 +991,8 @@
             } catch (err) {}
             if (!rememberChecked && $('auth-pass')) $('auth-pass').value = '';
             syncAuthGateUi();
-            populateCommune66Selects();
             render();
-            focusCommune66OnMap(s.activeCommune);
+            if (map && tab == 'carte') setTimeout(() => map.invalidateSize(), 120);
         }
 
         function logoutAdmin() {
@@ -1056,63 +1003,6 @@
             } catch (e) {}
             syncAuthGateUi();
             if ($('auth-user')) $('auth-user').focus();
-        }
-
-        function populateCommune66Selects() {
-            const curAcc = s.admins.find(a => a.id === activeAdminId);
-            const restricted = curAcc && isChefBattueAccount(curAcc) && Array.isArray(curAcc.communes) && curAcc.communes.length;
-            const list = restricted
-                ? COMMUNES_66.filter(c => curAcc.communes.includes(c.code))
-                : COMMUNES_66;
-
-            const activeCode = s.activeCommune || '66144';
-            const html = list.map(c =>
-                `<option value="${E(c.code)}" ${c.code === activeCode ? 'selected' : ''}>${E(c.nom)}${c.cp ? ' (' + E(c.cp) + ')' : ''}</option>`
-            ).join('');
-
-            if ($('commune-top-sel')) {
-                $('commune-top-sel').innerHTML = html;
-                $('commune-top-sel').value = activeCode;
-                $('commune-top-sel').disabled = Boolean(restricted && list.length <= 1);
-            }
-            if ($('map-commune-sel')) {
-                $('map-commune-sel').innerHTML = html;
-                $('map-commune-sel').value = activeCode;
-                $('map-commune-sel').disabled = Boolean(restricted && list.length <= 1);
-            }
-        }
-
-        function selectCommune66(code, fly = false) {
-            if (!code) return;
-            const curAcc = s.admins.find(a => a.id === activeAdminId);
-            if (curAcc && isChefBattueAccount(curAcc) && Array.isArray(curAcc.communes) && curAcc.communes.length && !curAcc.communes.includes(code)) {
-                alert('Votre accès chef de battue est limité à votre commune.');
-                populateCommune66Selects();
-                return;
-            }
-            s.activeCommune = code;
-            const cInfo = getCommune66Info(code);
-            if (cInfo && cInfo.nom) {
-                s.name = cInfo.nom;
-            }
-            save(true);
-            applyHeaderVillageTitle();
-            populateCommune66Selects();
-            updateHeaderDateHighlight();
-            zones();
-            render();
-            if (fly) focusCommune66OnMap(code);
-        }
-
-        function focusCommune66OnMap(code) {
-            const info = getCommune66Info(code);
-            if (!info || !map) return;
-            setTimeout(() => {
-                if (map) {
-                    map.invalidateSize();
-                    map.flyTo([info.lat, info.lng], 13);
-                }
-            }, 90);
         }
 
         function normalizePhone(v) {
@@ -1309,7 +1199,6 @@
             const login = toCleanLogin(h.identifiant) || slugifyLogin(h.prenom, h.nom, h.id);
             const pin = String(h.pin || '').trim();
             const hunterAppUrl = getHunterAppUrl();
-            const village = getActiveVillageName();
             const tpl = String(customTemplate || getHunterSmsTemplate());
             return tpl
                 .replace(/\{prenom\}/gi, h.prenom || '')
@@ -1317,8 +1206,7 @@
                 .replace(/\{identifiant\}/gi, login)
                 .replace(/\{pin\}/gi, pin)
                 .replace(/\{url\}/gi, hunterAppUrl)
-                .replace(/\{village\}/gi, village)
-                .replace(/\{acca\}/gi, getBattueVillageTitle());
+                .replace(/\{acca\}/gi, s.name || 'ACCA Mosset');
         }
 
         function insertSmsVariable(varToken, textareaId = 'sms-tpl-input') {
@@ -1434,8 +1322,7 @@
             ensureHunterNotificationsState();
             const b = day(dateIso, sessKey);
             const z = s.zones.find(x => x.id == b.zoneId);
-            const commInfo = getCommune66Info(s.activeCommune);
-            const zoneName = z ? z.nom : (b.secteur || (commInfo ? commInfo.nom : 'Mosset'));
+            const zoneName = z ? z.nom : (b.secteur || 'Zone du jour');
             const safety = b.consignes || 'Tir fichant 30° - gilet fluo - arme déchargée hors poste';
             const asMap = b.as || {};
             const trackerIds = new Set((b.trackers || []).map(t => t.hunterId).filter(Boolean));
@@ -1475,8 +1362,7 @@
             if (!msg) return;
             const b = day();
             const z = s.zones.find(x => x.id == b.zoneId);
-            const commInfo = getCommune66Info(s.activeCommune);
-            const zoneName = z ? z.nom : (b.secteur || (commInfo ? commInfo.nom : 'Mosset'));
+            const zoneName = z ? z.nom : (b.secteur || 'Secteur du jour');
 
             const alertObj = {
                 id: 'col_' + Date.now(),
@@ -1484,8 +1370,6 @@
                 dateFr: fd(D),
                 session: SESS,
                 sessionLabel: sessLabel(SESS),
-                commune: s.activeCommune || '66144',
-                village: getActiveVillageName(),
                 zone: zoneName,
                 message: msg,
                 sentAt: new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
@@ -1518,9 +1402,8 @@
         function buildSafetyCollectiveMessage() {
             const b = day();
             const z = s.zones.find(x => x.id == b.zoneId);
-            const commInfo = getCommune66Info(s.activeCommune);
-            const zoneName = z ? z.nom : (b.secteur || (commInfo ? commInfo.nom : 'Mosset'));
-            return `⚠️ RAPPEL CONSIGNES DE SÉCURITÉ – ${getBattueVillageTitle()} (${fd(D)} · ${sessLabel(SESS)})\nZone / Secteur : ${zoneName}\nConsignes : ${b.consignes || 'Tir fichant 30° - gilet fluo - arme déchargée hors poste'}`;
+            const zoneName = z ? z.nom : (b.secteur || 'Secteur du jour');
+            return `⚠️ RAPPEL CONSIGNES DE SÉCURITÉ – ${s.name} (${fd(D)} · ${sessLabel(SESS)})\nZone / Secteur : ${zoneName}\nConsignes : ${b.consignes || 'Tir fichant 30° - gilet fluo - arme déchargée hors poste'}`;
         }
 
         function openCollectiveSafetyModal() {
@@ -1605,7 +1488,6 @@
                 email: '',
                 adresse,
                 role,
-                commune: s.activeCommune || '66144',
                 permisPhoto: '',
                 present: true
             });
@@ -1619,9 +1501,7 @@
             ensureHunterNotificationsState();
             const b = day();
             const z = s.zones.find(x => x.id == b.zoneId);
-            const commInfo = getCommune66Info(s.activeCommune);
-            const villageName = getActiveVillageName();
-            const zoneLabel = z ? z.nom : (b.secteur || (commInfo ? commInfo.nom : 'Mosset'));
+            const zoneLabel = z ? z.nom : (b.secteur || 'Zone en cours');
             const safetyText = b.consignes || 'Tir fichant 30° - gilet fluo - arme déchargée hors poste';
             const latestCollective = (s.hunterAlerts && s.hunterAlerts[0]) ? s.hunterAlerts[0] : null;
             const teamData = s.hunters.map(h => {
@@ -1645,8 +1525,7 @@
             });
             const postsData = s.postes.map(p => ({ id: p.id, label: `${p.numero} ${p.nom}`.trim() }));
             const payload = JSON.stringify({
-                titleLabel: `Battue – ${villageName}`,
-                villageName,
+                accaName: s.name || 'ACCA MOSSET',
                 date: D,
                 dateFr: fd(D),
                 sessionLabel: sessLabel(SESS),
@@ -1662,7 +1541,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${E(getBattueVillageTitle())}</title>
+<title>App Chasseur – ${E(s.name)}</title>
 <style>
 body{font-family:system-ui,-apple-system,sans-serif;margin:0;background:#eaf0ec;color:#10231b;padding:12px}
 .hdr{background:linear-gradient(135deg,#0f2e24,#2d6a4f);color:#fff;padding:14px;border-radius:18px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:10px}
@@ -1745,7 +1624,7 @@ const DISMISSED_ALERT_KEY = 'acca_mosset_hunter_dismissed_alerts';
 const READ_NOTIFS_KEY = 'acca_mosset_hunter_read_notifs';
 const DELETED_NOTIFS_KEY = 'acca_mosset_hunter_deleted_notifs';
 
-document.getElementById('app-title').textContent = CFG.titleLabel;
+document.getElementById('app-title').textContent = CFG.accaName + ' – Espace Chasseur';
 document.getElementById('app-sub').textContent = CFG.dateFr + ' · ' + CFG.sessionLabel + ' · ' + CFG.zoneLabel;
 document.getElementById('safety-box').textContent = CFG.safetyText;
 
@@ -2093,10 +1972,8 @@ renderPersonalNotifications();
             const pill = $('dt-hunt-pill');
             if (!pill) return;
             const info = getHuntDayInfo(D);
-            const cInfo = getCommune66Info(s.activeCommune);
-            const cLbl = cInfo ? ` · ${cInfo.nom} (${cInfo.cp})` : '';
             const sLbl = s.seasonLabel ? ` · ${s.seasonLabel}` : '';
-            pill.textContent = `${info.label} · ${sessLabel(SESS)}${cLbl}${sLbl}`;
+            pill.textContent = `${info.label} · ${sessLabel(SESS)}${sLbl}`;
         }
 
         const BR = [
@@ -2169,8 +2046,7 @@ renderPersonalNotifications();
         const DEF = () => {
             const defSeason = getDefaultSeasonConfig(now);
             return {
-                name: 'Mosset',
-                activeCommune: '66144',
+                name: 'ACCA MOSSET',
                 seasonLabel: defSeason.label,
                 season: defSeason.start,
                 seasonEnd: defSeason.end,
@@ -2227,11 +2103,6 @@ renderPersonalNotifications();
         function normalizeState(raw) {
             const def = DEF();
             const base = (raw && typeof raw === 'object') ? { ...def, ...raw } : def;
-            if (!base.activeCommune) base.activeCommune = '66144';
-            const cInfo = getCommune66Info(base.activeCommune);
-            if (!base.name || stripAccentsLower(base.name) === 'acca mosset') {
-                base.name = cInfo ? cInfo.nom : 'Mosset';
-            }
             if (!base.seasonLabel) base.seasonLabel = def.seasonLabel;
             if (!base.season) base.season = def.season;
             if (!base.seasonEnd) base.seasonEnd = def.seasonEnd;
@@ -2254,7 +2125,6 @@ renderPersonalNotifications();
                     email: String(a.email || '').trim().toLowerCase(),
                     telephone: String(a.telephone || '').trim(),
                     role: a.role || 'Administrateur',
-                    communes: Array.isArray(a.communes) ? a.communes.filter(Boolean) : [],
                     passHash: a.passHash || 'mosset66salt$fallback',
                     plainPass: a.plainPass || DEFAULT_BOOTSTRAP_PASS
                 }));
@@ -2269,7 +2139,6 @@ renderPersonalNotifications();
                             email: `${reqLogin}@acca-mosset.fr`,
                             telephone: '',
                             role: 'Administrateur',
-                            communes: ['66144'],
                             passHash: 'mosset66salt$fallback',
                             plainPass: DEFAULT_BOOTSTRAP_PASS
                         });
@@ -2507,16 +2376,11 @@ renderPersonalNotifications();
                 }
                 fbApplying = true;
                 const prevZoneId = day().zoneId || '';
-                const prevCommune = s.activeCommune || '66144';
                 s = normalizeState(remote);
-                if (!remote.activeCommune && prevCommune) s.activeCommune = prevCommune;
                 mergePendingHunterKills();
                 if (activeAdminId && !s.admins.some(a => a.id === activeAdminId)) {
                     activeAdminId = '';
                     try { localStorage.removeItem(AUTH_SESSION_KEY); } catch (e) {}
-                }
-                if (activeAdminId) {
-                    applyChefCommuneLock(s.admins.find(a => a.id === activeAdminId));
                 }
                 if (!initialRemoteDone) {
                     initialRemoteDone = true;
@@ -2533,8 +2397,6 @@ renderPersonalNotifications();
                 try { localStorage.setItem(K, JSON.stringify(s)); } catch (e) {}
                 setFbBadge('● En ligne', false);
                 syncAuthGateUi();
-                applyHeaderVillageTitle();
-                populateCommune66Selects();
                 syncMossetLayer();
                 zones();
                 if (!isUserTypingInInput()) {
@@ -2666,7 +2528,7 @@ renderPersonalNotifications();
             b.savedAt = `${fd(D)} à ${timeStr}`;
             syncBattuePersonalNotifications(D, SESS);
             save(true);
-            const zoneText = z ? z.nom : (b.secteur || getActiveVillageName());
+            const zoneText = z ? z.nom : (b.secteur || 'Sans zone');
             battueSaveBanner = `Battue du ${fd(D)} (${sessLabel(SESS)}) enregistrée à ${timeStr} · ${zoneText} · ${occupiedCount}/${ps.length} poste(s) occupé(s) (postes libres autorisés, modifiable à tout moment).`;
             render();
         }
@@ -2860,19 +2722,17 @@ renderPersonalNotifications();
 
         function render() {
             if ($('ses-sel')) $('ses-sel').value = SESS;
-            applyHeaderVillageTitle();
             updateHeaderDateHighlight();
             updateOfflineBanner();
-            populateCommune66Selects();
             syncMapZoneSelect();
             if (R[tab]) R[tab]();
+            $('ttl').textContent = s.name;
             markers();
         }
 
         function initMap() {
             if (typeof L === 'undefined') return;
-            const startComm = getCommune66Info(s.activeCommune || '66144');
-            map = L.map('map', { zoomControl: false }).setView([startComm.lat, startComm.lng], 13);
+            map = L.map('map', { zoomControl: false }).setView([42.675, 2.314], 12);
             L.control.zoom({ position: 'bottomright' }).addTo(map);
             const g = l => L.tileLayer('https://mt1.google.com/vt/lyrs=' + l + '&x={x}&y={y}&z={z}', { maxZoom: 20, attribution: '© Google' });
             BL = {
@@ -3014,7 +2874,7 @@ renderPersonalNotifications();
             if (mosPoly && map) map.removeLayer(mosPoly);
             const b = $('bn');
             b.classList.remove('hidden');
-            b.innerHTML = `<div class="font-bold mb-1">Contour : glissez les points, touchez pour ajouter, cliquez un point pour retirer</div>
+            b.innerHTML = `<div class="font-bold mb-1">Contour Mosset : glissez les points, touchez pour ajouter, cliquez un point pour retirer</div>
             <div class="flex flex-wrap gap-1">
                 <button onclick="draft.pop();drawMossetDraft()" class="bg-white/15 px-2 py-1 rounded-lg">↩︎</button>
                 <button onclick="draft=MOS.map(p=>[...p]);drawMossetDraft()" class="bg-white/15 px-2 py-1 rounded-lg">Défaut</button>
@@ -3248,7 +3108,7 @@ renderPersonalNotifications();
             if (draft.length < 3) return alert('Posez au moins 3 sommets.');
             const newId = 'z' + Date.now();
             const nom = $('zn').value || 'Zone ' + (s.zones.length + 1);
-            s.zones.push({ id: newId, nom, commune: s.activeCommune || '66144', col: $('zc').value, pts: draft.slice() });
+            s.zones.push({ id: newId, nom, col: $('zc').value, pts: draft.slice() });
             day().zoneId = newId;
             if (!day().secteur) day().secteur = nom;
             save();
@@ -3292,7 +3152,7 @@ renderPersonalNotifications();
         }
 
         function pform(id, la, ln) {
-            const p = id ? s.postes.find(x => x.id == id) : { numero: 'Poste N°' + (s.postes.length + 1), nom: '', commune: s.activeCommune || '66144', zoneId: day().zoneId || '', zone2Id: '', zoneIds: day().zoneId ? [day().zoneId] : [], lat: la, lng: ln, notes: '', photo: '' };
+            const p = id ? s.postes.find(x => x.id == id) : { numero: 'Poste N°' + (s.postes.length + 1), nom: '', zoneId: day().zoneId || '', zone2Id: '', zoneIds: day().zoneId ? [day().zoneId] : [], lat: la, lng: ln, notes: '', photo: '' };
             const zList = posteZones(p);
             PH = p.photo;
             const curHid = id ? (day().as[id] || '') : '';
@@ -3335,7 +3195,6 @@ renderPersonalNotifications();
             const z2 = $('pf-z2').value;
             const p = {
                 numero: $('pf-n').value, nom: $('pf-m').value,
-                commune: s.activeCommune || '66144',
                 zoneId: z1, zone2Id: (z2 && z2 != z1) ? z2 : '', zoneIds: [z1, (z2 && z2 != z1) ? z2 : ''].filter(Boolean),
                 lat: +$('pf-la').value, lng: +$('pf-ln').value, notes: $('pf-t').value, photo: PH
             };
@@ -3918,18 +3777,16 @@ renderPersonalNotifications();
             const identifiant = toCleanLogin($('edit-adm-login') ? $('edit-adm-login').value : '') || slugifyLogin(prenom, nom, acc.id);
             const email = ($('edit-adm-mail') ? $('edit-adm-mail').value.trim().toLowerCase() : '') || acc.email;
             const telephone = $('edit-adm-tel') ? $('edit-adm-tel').value.trim() : (acc.telephone || '');
-            const role = ($('edit-adm-role') ? $('edit-adm-role').value : '') || acc.role || 'Administrateur';
-            const commCode = $('edit-adm-comm') ? $('edit-adm-comm').value : '66144';
             const newPass = $('edit-adm-pass') ? $('edit-adm-pass').value : '';
             const confPass = $('edit-adm-conf') ? $('edit-adm-conf').value : '';
 
-            if (!prenom || !nom || !identifiant) {
-                accountNotice = 'Renseignez prénom, nom et identifiant.';
+            if (!prenom || !nom || !email || !identifiant) {
+                accountNotice = 'Renseignez prénom, nom, identifiant et adresse mail.';
                 R.compte();
                 return;
             }
-            if (s.admins.some(a => a.id !== adminId && (toCleanLogin(a.identifiant) === identifiant || (email && String(a.email || '').toLowerCase() === email)))) {
-                accountNotice = 'Cet identifiant ou cette adresse mail est déjà utilisé par un autre compte.';
+            if (s.admins.some(a => a.id !== adminId && (toCleanLogin(a.identifiant) === identifiant || String(a.email || '').toLowerCase() === email))) {
+                accountNotice = 'Cet identifiant ou cette adresse mail est déjà utilisé par un autre compte admin.';
                 R.compte();
                 return;
             }
@@ -3951,12 +3808,10 @@ renderPersonalNotifications();
             acc.prenom = prenom;
             acc.nom = nom;
             acc.identifiant = identifiant;
-            acc.email = email || `${identifiant}@acca-mosset.fr`;
+            acc.email = email;
             acc.telephone = telephone;
-            acc.role = role;
-            acc.communes = stripAccentsLower(role).includes('chef') && commCode ? [commCode] : [];
             editingAdminId = '';
-            accountNotice = `Compte de ${prenom} ${nom} mis à jour.`;
+            accountNotice = `Compte administrateur de ${prenom} ${nom} mis à jour.`;
             save(true);
             R.compte();
         }
@@ -3974,7 +3829,7 @@ renderPersonalNotifications();
             const confirmPass = $('acc-conf-pass') ? $('acc-conf-pass').value : '';
 
             if (s.admins.some(a => a.id !== acc.id && (toCleanLogin(a.identifiant) === identifiant || String(a.email || '').toLowerCase() === email))) {
-                accountNotice = 'Cet identifiant ou cette adresse mail est déjà utilisé par un autre compte.';
+                accountNotice = 'Cet identifiant ou cette adresse mail est déjà utilisé par un autre compte admin.';
                 R.compte();
                 return;
             }
@@ -4013,22 +3868,15 @@ renderPersonalNotifications();
             const email = ($('new-adm-mail') ? $('new-adm-mail').value.trim().toLowerCase() : '');
             const telephone = ($('new-adm-tel') ? $('new-adm-tel').value.trim() : '');
             const identifiant = toCleanLogin($('new-adm-login') ? $('new-adm-login').value : '') || slugifyLogin(prenom, nom);
-            const role = ($('new-adm-role') ? $('new-adm-role').value : '') || 'Chef de battue';
-            const commCode = $('new-adm-comm') ? $('new-adm-comm').value : (s.activeCommune || '66144');
             const pass = ($('new-adm-pass') ? $('new-adm-pass').value : '');
 
-            if (!prenom || !nom || !identifiant || pass.length < 6) {
-                accountNotice = 'Renseignez prénom, nom, identifiant et un mot de passe (6 caractères minimum).';
+            if (!prenom || !nom || !email || pass.length < 6) {
+                accountNotice = 'Renseignez prénom, nom, adresse mail et un mot de passe (6 caractères minimum).';
                 R.compte();
                 return;
             }
-            if (stripAccentsLower(role).includes('chef') && !commCode) {
-                accountNotice = 'Choisissez la commune assignée à ce chef de battue.';
-                R.compte();
-                return;
-            }
-            if (s.admins.some(a => toCleanLogin(a.identifiant) === identifiant || (email && String(a.email || '').toLowerCase() === email))) {
-                accountNotice = 'Un compte existe déjà avec cet identifiant ou cette adresse mail.';
+            if (s.admins.some(a => toCleanLogin(a.identifiant) === identifiant || String(a.email || '').toLowerCase() === email)) {
+                accountNotice = 'Un compte admin existe déjà avec cet identifiant ou cette adresse mail.';
                 R.compte();
                 return;
             }
@@ -4039,15 +3887,13 @@ renderPersonalNotifications();
                 prenom,
                 nom,
                 identifiant,
-                email: email || `${identifiant}@acca-mosset.fr`,
+                email,
                 telephone,
-                role,
-                communes: stripAccentsLower(role).includes('chef') ? [commCode] : [],
+                role: 'Administrateur',
                 passHash,
                 plainPass: pass
             });
-            const cObj = getCommune66Info(commCode);
-            accountNotice = `Accès ${role} créé pour ${prenom} ${nom} (${identifiant})${cObj ? ` · Commune : ${cObj.nom}` : ''}.`;
+            accountNotice = `Compte admin créé pour ${prenom} ${nom}. Vous pouvez l'envoyer par SMS, WhatsApp ou mail.`;
             save(true);
             R.compte();
         }
@@ -4064,7 +3910,7 @@ renderPersonalNotifications();
                 return;
             }
             const target = s.admins.find(a => a.id === adminId);
-            if (!target || !confirm(`Supprimer le compte de ${target.prenom} ${target.nom} ?`)) return;
+            if (!target || !confirm(`Supprimer le compte admin de ${target.prenom} ${target.nom} ?`)) return;
             if (editingAdminId === adminId) editingAdminId = '';
             revokeAdminBiometric(adminId);
             s.admins = s.admins.filter(a => a.id !== adminId);
@@ -4124,28 +3970,24 @@ renderPersonalNotifications();
             zones() {
                 const curZ = day().zoneId || '';
                 const zOpts = `<option value="">— Choisir une zone —</option>` + s.zones.map(z => `<option value="${E(z.id)}" ${z.id == curZ ? 'selected' : ''}>${E(z.nom)}</option>`).join('');
-                const commListHtml = COMMUNES_66.map(c =>
-                    `<option value="${E(c.code)}" ${c.code === (s.activeCommune || '66144') ? 'selected' : ''}>${E(c.nom)}${c.cp ? ' (' + E(c.cp) + ')' : ''}</option>`
-                ).join('');
                 $('v-zones').innerHTML = `<div class="card space-y-2">
                     <div class="flex items-center justify-between gap-2">
-                        <b>Commune (66) &amp; Zone (${sessLabel(SESS)})</b>
+                        <b>Zone (${sessLabel(SESS)})</b>
                         <div class="flex gap-1">
                             <button onclick="setSession('1', true)" class="px-2.5 py-1 rounded-lg text-xs font-extrabold ${SESS == '1' ? 'bg-[#1b4332] text-white' : 'bg-[#eef4f0] text-[#163829]'}">Matin</button>
                             <button onclick="setSession('2', true)" class="px-2.5 py-1 rounded-lg text-xs font-extrabold ${SESS == '2' ? 'bg-[#1b4332] text-white' : 'bg-[#eef4f0] text-[#163829]'}">Après-midi</button>
                             <button onclick="syncSessionWithClock()" class="px-2.5 py-1 rounded-lg text-xs font-extrabold ${!manualSessionLock ? 'bg-[#9a5b13] text-white' : 'bg-[#eef4f0] text-slate-600'}">Auto 12h</button>
                         </div>
                     </div>
-                    <select class="in font-bold" onchange="selectCommune66(this.value, true)">${commListHtml}</select>
                     <select class="in font-bold" onchange="selectDayZone(this.value)">${zOpts}</select>
                     <label class="flex items-center gap-2 cursor-pointer mt-2"><input type="checkbox" ${s.hideUntilZoneSelected ? 'checked' : ''} onchange="s.hideUntilZoneSelected=this.checked;save();render()"><span>Masquer les postes tant qu’aucune zone n’est choisie</span></label>
                     <label class="flex items-center gap-2 cursor-pointer mt-1"><input type="checkbox" ${s.filterBySelectedZone ? 'checked' : ''} onchange="s.filterBySelectedZone=this.checked;save();render()"><span>Filtrer les postes sur la zone choisie</span></label>
                     <label class="flex items-center gap-2 cursor-pointer mt-1"><input type="checkbox" ${s.showAllZones ? 'checked' : ''} onchange="s.showAllZones=this.checked;save();zones();render()"><span>Afficher toutes les zones sur la carte</span></label>
                 </div>
                 <div class="card space-y-2">
-                    <div class="flex items-center justify-between"><b>Contour de secteur</b><button class="btn text-xs" onclick="startEditMosset()">Modifier tracé</button></div>
+                    <div class="flex items-center justify-between"><b>Contour Mosset</b><button class="btn text-xs" onclick="startEditMosset()">Modifier tracé</button></div>
                     <div class="flex gap-2">
-                        <button class="btn btn-soft flex-1 text-xs" onclick="go('carte');focusCommune66OnMap(s.activeCommune||'66144')">Voir carte</button>
+                        <button class="btn btn-soft flex-1 text-xs" onclick="go('carte');setTimeout(()=>{if(map&&mosPoly){map.invalidateSize();map.fitBounds(mosPoly.getBounds(),{padding:[20,20]})}},100)">Voir carte</button>
                         <button class="btn btn-soft flex-1 text-xs" onclick="s.showMosset=!s.showMosset;syncMossetLayer();save();render()">${s.showMosset ? 'Masquer' : 'Afficher'}</button>
                     </div>
                 </div>
@@ -4214,7 +4056,7 @@ renderPersonalNotifications();
                     : '<div class="card text-center text-slate-500 py-5">Aucun poste dans cette zone.</div>';
                 $('v-battue').innerHTML = `<div class="flex items-center justify-between gap-2 flex-wrap">
                     <div class="date-overlap-badge">
-                        <h2 class="font-extrabold text-sm sm:text-base">${E(getBattueVillageTitle())} (${fd(D)})</h2>
+                        <h2 class="font-extrabold text-sm sm:text-base">${E(s.name)} – Battue du jour (${fd(D)})</h2>
                         <div class="date-overlap-pills np">
                             <button type="button" onclick="setSession('1', true)" class="${SESS == '1' ? 'bg-[#1b4332] text-white' : 'text-[#163829]'}">Matin</button>
                             <button type="button" onclick="setSession('2', true)" class="${SESS == '2' ? 'bg-[#1b4332] text-white' : 'text-[#163829]'}">Après-midi</button>
@@ -4244,7 +4086,7 @@ renderPersonalNotifications();
                 </div>
                 <div class="card np space-y-2">
                     <div class="flex items-center justify-between gap-2 flex-wrap">
-                        <b class="text-xs text-[#163829]">${E(getBattueVillageTitle())} – ${sessLabel(SESS)} (${fd(D)})</b>
+                        <b class="text-xs text-[#163829]">Battue du jour – ${sessLabel(SESS)} (${fd(D)})</b>
                         <span class="text-[11px] font-bold text-slate-500">${b.savedAt ? `Enregistrée : ${E(b.savedAt)}` : 'Non enregistrée'}</span>
                     </div>
                     <select class="in font-bold" onchange="selectDayZone(this.value)">${zOpts}</select>
@@ -4523,20 +4365,16 @@ renderPersonalNotifications();
             },
             compte() {
                 const curAcc = s.admins.find(a => a.id === activeAdminId) || s.admins[0];
-                const isChefLogged = curAcc && isChefBattueAccount(curAcc);
                 const bioMap = readBiometricMap();
                 const bioSupported = isBiometricSupported();
                 const curBio = curAcc ? bioMap[curAcc.id] : null;
                 const editingAcc = editingAdminId ? s.admins.find(a => a.id === editingAdminId) : null;
-                const commOpts = COMMUNES_66.map(c =>
-                    `<option value="${E(c.code)}" ${c.code === (s.activeCommune || '66144') ? 'selected' : ''}>${E(c.nom)}${c.cp ? ' (' + E(c.cp) + ')' : ''}</option>`
-                ).join('');
 
                 $('v-compte').innerHTML = `<div class="card space-y-2">
                     <div class="flex items-center justify-between gap-2">
                         <div>
-                            <h2 class="font-extrabold text-base text-[#10231b]">Mon compte</h2>
-                            <div class="text-xs text-slate-500">Connecté : <b>${curAcc ? E(`${curAcc.prenom} ${curAcc.nom}`) : 'Administrateur'}</b> · <b>${isChefLogged ? 'Chef de battue' : 'Administrateur'}</b></div>
+                            <h2 class="font-extrabold text-base text-[#10231b]">Mon compte administrateur</h2>
+                            <div class="text-xs text-slate-500">Connecté en tant que <b>${curAcc ? E(`${curAcc.prenom} ${curAcc.nom}`) : 'Administrateur'}</b></div>
                         </div>
                         <button type="button" onclick="logoutAdmin()" class="btn btn-soft text-xs py-1.5 px-2.5">Se déconnecter</button>
                     </div>
@@ -4571,7 +4409,7 @@ renderPersonalNotifications();
                         </div>
                     </div>` : ''}
                 </div>
-                ${!isChefLogged && editingAcc ? `<div class="card space-y-2 !border-[#1b4332]">
+                ${editingAcc ? `<div class="card space-y-2 !border-[#1b4332]">
                     <div class="flex items-center justify-between gap-2">
                         <h3 class="font-extrabold text-sm text-[#10231b]">Modifier le compte de ${E(editingAcc.prenom)} ${E(editingAcc.nom)}</h3>
                         <button type="button" onclick="cancelEditAdminAccount()" class="btn btn-soft text-xs py-1 px-2">Annuler</button>
@@ -4585,10 +4423,6 @@ renderPersonalNotifications();
                             <div><label>Identifiant</label><input id="edit-adm-login" class="in" value="${E(editingAcc.identifiant)}" autocapitalize="none" autocorrect="off" oninput="this.value=toCleanLogin(this.value)"></div>
                             <div><label>Téléphone</label><input id="edit-adm-tel" type="tel" class="in" value="${E(editingAcc.telephone || '')}" placeholder="Ex. 06 12 34 56 78"></div>
                         </div>
-                        <div class="grid grid-cols-2 gap-2">
-                            <div><label>Type d’accès</label><select id="edit-adm-role" class="in"><option value="Administrateur" ${!isChefBattueAccount(editingAcc) ? 'selected' : ''}>Administrateur</option><option value="Chef de battue" ${isChefBattueAccount(editingAcc) ? 'selected' : ''}>Chef de battue</option></select></div>
-                            <div><label>Commune (66)</label><select id="edit-adm-comm" class="in">${commOpts}</select></div>
-                        </div>
                         <div><label>Adresse mail</label><input id="edit-adm-mail" type="email" class="in" value="${E(editingAcc.email)}"></div>
                         <div class="grid grid-cols-2 gap-2">
                             <div><label>Nouveau mot de passe (optionnel)</label><input id="edit-adm-pass" type="password" class="in" placeholder="Laisser vide pour garder"></div>
@@ -4597,21 +4431,17 @@ renderPersonalNotifications();
                         <button type="submit" class="btn w-full text-xs">Enregistrer les modifications</button>
                     </form>
                 </div>` : ''}
-                ${!isChefLogged ? `<div class="card space-y-2">
-                    <h3 class="font-extrabold text-sm text-[#10231b]">Comptes administrateurs &amp; chefs de battue (${s.admins.length})</h3>
+                <div class="card space-y-2">
+                    <h3 class="font-extrabold text-sm text-[#10231b]">Comptes administrateurs (${s.admins.length})</h3>
                     <div class="space-y-1.5">`
                     + s.admins.map(a => {
                         const isMe = a.id === activeAdminId;
                         const hasBio = !!bioMap[a.id];
-                        const isChef = isChefBattueAccount(a);
-                        const commNames = isChef && Array.isArray(a.communes) && a.communes.length
-                            ? a.communes.map(code => getCommune66Info(code)?.nom || code).join(', ')
-                            : '';
                         return `<div class="p-2.5 rounded-xl bg-[#f4f8f5] border border-[#dce6df] space-y-1.5 text-xs">
                             <div class="flex items-center justify-between gap-2">
                                 <div class="min-w-0">
-                                    <div class="font-extrabold text-[#10231b]">${E(a.prenom)} ${E(a.nom)} <span class="text-[10px] px-1.5 py-0.5 rounded ${isChef ? 'bg-amber-100 text-[#9a5b13]' : 'bg-[#eef4f0] text-[#163829]'} ml-1">${E(a.role || 'Administrateur')}</span> ${isMe ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-[#1b4332] text-white ml-1">Actif</span>' : ''} ${hasBio ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-900 ml-1">Face ID / Empreinte</span>' : ''}</div>
-                                    <div class="text-slate-600 truncate">ID : <b>${E(a.identifiant)}</b>${commNames ? ` · Commune : <b>${E(commNames)}</b>` : ` · ${E(a.email)}`}${a.telephone ? ` · <b>${E(a.telephone)}</b>` : ''}</div>
+                                    <div class="font-extrabold text-[#10231b]">${E(a.prenom)} ${E(a.nom)} ${isMe ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-[#1b4332] text-white ml-1">Actif</span>' : ''} ${hasBio ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-900 ml-1">Face ID / Empreinte</span>' : ''}</div>
+                                    <div class="text-slate-600 truncate">ID : <b>${E(a.identifiant)}</b> · ${E(a.email)}${a.telephone ? ` · <b>${E(a.telephone)}</b>` : ''}</div>
                                 </div>
                                 <div class="flex items-center gap-1 shrink-0">
                                     <button type="button" onclick="startEditAdminAccount('${E(a.id)}')" class="btn btn-soft py-1 px-2 text-[11px]">Modifier</button>
@@ -4627,40 +4457,29 @@ renderPersonalNotifications();
                     }).join('')
                     + `</div>
                     <form onsubmit="addAdminAccount(event)" class="pt-2 border-t border-[#e2eae4] space-y-2">
-                        <div class="text-xs font-extrabold text-[#163829]">Créer un accès Chef de battue (par commune) ou Administrateur</div>
+                        <div class="text-xs font-extrabold text-[#163829]">Ajouter un autre administrateur</div>
                         <div class="grid grid-cols-2 gap-2">
                             <input id="new-adm-pre" required placeholder="Prénom" class="in">
                             <input id="new-adm-nom" required placeholder="Nom" class="in">
                         </div>
                         <div class="grid grid-cols-2 gap-2">
-                            <select id="new-adm-role" class="in"><option value="Chef de battue" selected>Chef de battue (commune)</option><option value="Administrateur">Administrateur</option></select>
-                            <select id="new-adm-comm" class="in">${commOpts}</select>
-                        </div>
-                        <div class="grid grid-cols-2 gap-2">
-                            <input id="new-adm-mail" type="email" placeholder="Adresse mail (facultatif)" class="in">
+                            <input id="new-adm-mail" type="email" required placeholder="Adresse mail" class="in">
                             <input id="new-adm-tel" type="tel" placeholder="Téléphone (SMS/WA)" class="in">
                         </div>
                         <div class="grid grid-cols-2 gap-2">
-                            <input id="new-adm-login" placeholder="Identifiant (ex. chef.mosset)" autocapitalize="none" autocorrect="off" class="in" oninput="this.value=toCleanLogin(this.value)">
+                            <input id="new-adm-login" placeholder="Identifiant (auto)" autocapitalize="none" autocorrect="off" class="in" oninput="this.value=toCleanLogin(this.value)">
                             <input id="new-adm-pass" type="password" required placeholder="Mot de passe (6 car. min.)" class="in">
                         </div>
-                        <button type="submit" class="btn w-full text-xs">Créer l’accès</button>
+                        <button type="submit" class="btn w-full text-xs">Créer le compte administrateur</button>
                     </form>
-                </div>` : `<div class="card text-xs text-slate-600">Votre accès <b>Chef de battue</b> est restreint à votre commune.</div>`}`;
-                if (editingAcc && $('edit-adm-comm')) {
-                    $('edit-adm-comm').value = (Array.isArray(editingAcc.communes) && editingAcc.communes[0]) || s.activeCommune || '66144';
-                }
-                if ($('new-adm-comm')) {
-                    $('new-adm-comm').value = s.activeCommune || '66144';
-                }
+                </div>`;
             },
             regl() {
                 const start = s.season || '2026-09-13';
                 const end = s.seasonEnd || '2027-02-28';
                 const sampleSms = buildSampleHunterSms(getHunterSmsTemplate());
                 $('v-regl').innerHTML = `<div class="card space-y-2">
-                    <label>Commune active (66)</label>
-                    <select class="in font-bold" onchange="selectCommune66(this.value, true)">${COMMUNES_66.map(c => `<option value="${E(c.code)}" ${c.code === (s.activeCommune || '66144') ? 'selected' : ''}>${E(c.nom)}${c.cp ? ' (' + E(c.cp) + ')' : ''}</option>`).join('')}</select>
+                    <label>Nom de l’association</label><input class="in" value="${E(s.name)}" onchange="s.name=this.value.trim()||'ACCA MOSSET';save();render()">
                     <div class="grid grid-cols-2 gap-2">
                         <div><label>Saison (libellé)</label><input class="in" value="${E(s.seasonLabel || '2026-2027')}" onchange="s.seasonLabel=this.value.trim()||'2026-2027';save();render()"></div>
                         <div><label>Seuil alerte bagues</label><input type="number" min="0" class="in" value="${E(s.bagAlertThreshold ?? 2)}" onchange="const n=parseInt(this.value,10);s.bagAlertThreshold=Number.isFinite(n)&&n>=0?n:2;save();render()"></div>
@@ -4680,7 +4499,7 @@ renderPersonalNotifications();
                     <input id="sms-url-input" type="url" class="in text-xs" value="${E(getHunterAppUrl())}" oninput="saveSmsTemplateFromSettings(false)">
                     <label>Cliquer pour insérer une variable</label>
                     <div class="flex flex-wrap gap-1">
-                        ${['{prenom}', '{nom}', '{identifiant}', '{pin}', '{url}', '{village}'].map(tok => `<button type="button" class="btn btn-soft py-1 px-2 text-[11px]" onclick="insertSmsVariable('${tok}')">${tok}</button>`).join('')}
+                        ${['{prenom}', '{nom}', '{identifiant}', '{pin}', '{url}', '{acca}'].map(tok => `<button type="button" class="btn btn-soft py-1 px-2 text-[11px]" onclick="insertSmsVariable('${tok}')">${tok}</button>`).join('')}
                     </div>
                     <textarea id="sms-tpl-input" rows="5" class="in text-xs" oninput="saveSmsTemplateFromSettings(false)">${E(getHunterSmsTemplate())}</textarea>
                     <div class="p-2.5 rounded-xl bg-[#f4f8f5] border border-[#dce6df] space-y-1">
@@ -4702,11 +4521,8 @@ renderPersonalNotifications();
                 </div>
                 <div class="card space-y-2">
                     <b>Synchronisation &amp; Sauvegarde</b>
-                    <div class="flex gap-2">
-                        <button class="btn flex-1 text-xs" onclick="forceSyncNow()">Synchroniser (${isOnlineNow() ? 'En ligne' : 'Hors ligne'})</button>
-                        <button class="btn btn-soft flex-1 text-xs" onclick="toggleOnlineMode()">${manualOfflineMode ? 'Repasser en ligne' : 'Mode hors ligne'}</button>
-                    </div>
-                    <button class="btn btn-soft w-full" onclick="const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(s,null,2)],{type:'application/json'}));a.download='battue-'+getActiveVillageName().toLowerCase()+'-'+D+'.json';a.click()">Exporter sauvegarde (.json)</button>
+                    <button class="btn w-full" onclick="forceSyncNow()">Synchroniser maintenant (${isOnlineNow() ? 'En ligne' : 'Hors ligne'})</button>
+                    <button class="btn btn-soft w-full" onclick="const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(s,null,2)],{type:'application/json'}));a.download='acca-mosset-'+D+'.json';a.click()">Exporter sauvegarde (.json)</button>
                     <label class="btn btn-soft w-full text-center cursor-pointer">Importer sauvegarde (.json)<input type="file" accept="application/json" class="hidden" onchange="const f=this.files[0];if(!f)return;const r=new FileReader();r.onload=e=>{try{const parsed=JSON.parse(e.target.result);if(!parsed||typeof parsed!=='object')return alert('Sauvegarde invalide.');s=normalizeState(parsed);setPendingFlag(true);save(true);render();zones();alert('Sauvegarde importée.');}catch(err){alert('Fichier JSON invalide.');}};r.readAsText(f)"></label>
                     <button class="btn btn-danger w-full" onclick="if(confirm('Effacer toutes les données locales et distantes ?')){s=DEF();setPendingFlag(false);save(true);render();zones()}">Réinitialiser toutes les données</button>
                 </div>`;
@@ -4792,7 +4608,6 @@ renderPersonalNotifications();
                 email: $('hmail').value.trim(),
                 adresse: $('hadr').value.trim(),
                 role: normalizeRoleLabel($('hr').value),
-                commune: s.activeCommune || '66144',
                 permisPhoto: PH,
                 present: false
             });
@@ -4900,9 +4715,6 @@ renderPersonalNotifications();
         $('dt').value = D;
         if ($('ses-sel')) $('ses-sel').value = SESS;
         $('dt').onchange = e => applyDateChange(e.target.value);
-        applyHeaderVillageTitle();
-        populateCommune66Selects();
-        loadAllCommunes66();
         injectWebManifest();
         initMap();
         go('carte');
