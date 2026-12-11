@@ -188,6 +188,36 @@
     </style>
 </head>
 <body class="flex flex-col text-sm" style="height:100dvh">
+    <div id="auth-gate" class="fixed inset-0 flex items-center justify-center p-4" style="z-index:4000;background:linear-gradient(135deg,#0f2e24,#1b4332)">
+        <div class="card w-full max-w-sm space-y-3 p-5">
+            <div class="flex items-center gap-3">
+                <div class="catalan-badge w-12 h-12 rounded-2xl flex items-center justify-center text-2xl shrink-0">
+                    <span>🐗</span>
+                </div>
+                <div>
+                    <div class="font-extrabold text-lg text-[#10231b] leading-tight">ACCA MOSSET – ADMIN</div>
+                    <div class="text-xs font-bold text-[#2d6a4f]">Connexion sécurisée administrateur</div>
+                </div>
+            </div>
+            <form id="auth-form" onsubmit="handleAdminLogin(event)" class="space-y-2">
+                <div>
+                    <label>Adresse mail ou identifiant</label>
+                    <input id="auth-user" type="text" required autocomplete="username" autocapitalize="none" autocorrect="off" placeholder="remy.jacobi@acca-mosset.fr ou remy.jacobi" class="in">
+                </div>
+                <div>
+                    <label>Mot de passe</label>
+                    <input id="auth-pass" type="password" required autocomplete="current-password" placeholder="Votre mot de passe" class="in">
+                </div>
+                <div id="auth-err" class="hidden text-xs font-extrabold text-[#9f2a2a] bg-[#fdf6f6] border border-[#9f2a2a]/30 rounded-xl px-3 py-2"></div>
+                <button type="submit" class="btn w-full mt-2">Se connecter</button>
+            </form>
+            <div class="pt-2 border-t border-[#e2eae4] text-[11px] text-slate-500 space-y-1">
+                <div>Comptes admin prévus : <b>Rémy Jacobi</b> (`remy.jacobi`) &amp; <b>Damien Jacobi</b> (`damien.jacobi`).</div>
+                <div>Mot de passe initial de démarrage : <b>Mosset2026!</b> (modifiable dans l’onglet <b>Compte</b>).</div>
+            </div>
+        </div>
+    </div>
+
     <header class="relative w-full px-4 sm:px-6 py-3.5 text-white flex items-center justify-between gap-3 shrink-0" style="background:linear-gradient(135deg,#0f2e24,#2d6a4f);border-radius:0 0 24px 24px;box-shadow:0 6px 20px rgba(15, 46, 36, 0.22);z-index:5">
         <div class="flex items-center gap-3 flex-1 min-w-0">
             <div class="catalan-badge w-12 h-12 sm:w-14 sm:h-14 rounded-2xl flex items-center justify-center text-2xl sm:text-3xl shrink-0">
@@ -206,6 +236,7 @@
                 <option value="1" class="text-slate-900">Matin</option>
                 <option value="2" class="text-slate-900">Après-midi</option>
             </select>
+            <button type="button" onclick="logoutAdmin()" title="Se déconnecter" class="top-ctrl !bg-white/10 hover:!bg-white/20">Sortir</button>
         </div>
     </header>
 
@@ -234,6 +265,7 @@
         <section id="v-equipe" class="absolute inset-0 overflow-y-auto p-3 space-y-2 hidden"></section>
         <section id="v-gibier" class="absolute inset-0 overflow-y-auto p-3 space-y-2 hidden"></section>
         <section id="v-histo" class="absolute inset-0 overflow-y-auto p-3 space-y-2 hidden"></section>
+        <section id="v-compte" class="absolute inset-0 overflow-y-auto p-3 space-y-2 hidden"></section>
         <section id="v-regl" class="absolute inset-0 overflow-y-auto p-3 space-y-2 hidden"></section>
     </main>
 
@@ -278,6 +310,8 @@
         };
 
         const K = 'acca_mosset_v3';
+        const AUTH_SESSION_KEY = 'acca_mosset_admin_auth_v1';
+        const DEFAULT_BOOTSTRAP_PASS = 'Mosset2026!';
         const $ = i => document.getElementById(i);
         const E = t => String(t ?? '').replace(/[&<>"']/g, c => ({
             '&': '&amp;',
@@ -293,6 +327,8 @@
         const getTimeBasedSession = (refDate = new Date()) => (refDate.getHours() >= 12 ? '2' : '1');
         let manualSessionLock = false;
         let battueSaveBanner = '';
+        let activeAdminId = '';
+        let accountNotice = '';
 
         const stripAccentsLower = v => String(v || '')
             .normalize('NFD')
@@ -315,6 +351,131 @@
 
         function randomPin4() {
             return String(Math.floor(1000 + Math.random() * 9000));
+        }
+
+        async function hashPasswordWithSalt(password, salt) {
+            const raw = `${salt}:${String(password || '')}`;
+            if (window.crypto && window.crypto.subtle && typeof TextEncoder !== 'undefined') {
+                const buf = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw));
+                const hex = Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+                return `${salt}$${hex}`;
+            }
+            let h = 2166136261;
+            for (let i = 0; i < raw.length; i++) {
+                h ^= raw.charCodeAt(i);
+                h = Math.imul(h, 16777619);
+            }
+            return `${salt}$${(h >>> 0).toString(16)}`;
+        }
+
+        function createSalt() {
+            if (window.crypto && window.crypto.getRandomValues) {
+                const arr = new Uint8Array(8);
+                window.crypto.getRandomValues(arr);
+                return Array.from(arr).map(b => b.toString(16).padStart(2, '0')).join('');
+            }
+            return Math.random().toString(16).slice(2, 10);
+        }
+
+        async function verifyAdminPassword(acc, plainPassword) {
+            if (!acc || !acc.passHash || !plainPassword) return false;
+            const parts = String(acc.passHash).split('$');
+            if (parts.length !== 2) return false;
+            const computed = await hashPasswordWithSalt(plainPassword, parts[0]);
+            return computed === acc.passHash;
+        }
+
+        function defaultAdminsList() {
+            const defaultHash = 'mosset2026salt$fallback';
+            return [
+                {
+                    id: 'adm_remy_jacobi',
+                    prenom: 'Rémy',
+                    nom: 'JACOBI',
+                    identifiant: 'remy.jacobi',
+                    email: 'remy.jacobi@acca-mosset.fr',
+                    role: 'Administrateur',
+                    passHash: defaultHash
+                },
+                {
+                    id: 'adm_damien_jacobi',
+                    prenom: 'Damien',
+                    nom: 'JACOBI',
+                    identifiant: 'damien.jacobi',
+                    email: 'damien.jacobi@acca-mosset.fr',
+                    role: 'Administrateur',
+                    passHash: defaultHash
+                }
+            ];
+        }
+
+        async function ensureDefaultAdminHashes() {
+            let changed = false;
+            for (const acc of s.admins) {
+                if (!acc.passHash || acc.passHash.endsWith('$fallback')) {
+                    const salt = acc.passHash && acc.passHash.includes('$') ? acc.passHash.split('$')[0] : createSalt();
+                    acc.passHash = await hashPasswordWithSalt(DEFAULT_BOOTSTRAP_PASS, salt);
+                    changed = true;
+                }
+            }
+            if (changed) save(true);
+        }
+
+        function syncAuthGateUi() {
+            const gate = $('auth-gate');
+            const currentAcc = s.admins.find(a => a.id === activeAdminId);
+            if (!gate) return;
+            if (currentAcc) {
+                gate.classList.add('hidden');
+            } else {
+                gate.classList.remove('hidden');
+            }
+        }
+
+        async function handleAdminLogin(e) {
+            e.preventDefault();
+            const errEl = $('auth-err');
+            if (errEl) {
+                errEl.classList.add('hidden');
+                errEl.textContent = '';
+            }
+            await ensureDefaultAdminHashes();
+            const userInput = ($('auth-user') ? $('auth-user').value : '').trim().toLowerCase();
+            const passInput = $('auth-pass') ? $('auth-pass').value : '';
+            const cleanUser = toCleanLogin(userInput);
+
+            const found = s.admins.find(a => {
+                const em = String(a.email || '').trim().toLowerCase();
+                const lg = toCleanLogin(a.identifiant);
+                return (userInput && em === userInput) || (cleanUser && lg === cleanUser);
+            });
+
+            const ok = found ? await verifyAdminPassword(found, passInput) : false;
+            if (!ok || !found) {
+                if (errEl) {
+                    errEl.textContent = 'Identifiant/adresse mail ou mot de passe incorrect.';
+                    errEl.classList.remove('hidden');
+                }
+                return;
+            }
+
+            activeAdminId = found.id;
+            try {
+                sessionStorage.setItem(AUTH_SESSION_KEY, found.id);
+            } catch (err) {}
+            if ($('auth-pass')) $('auth-pass').value = '';
+            syncAuthGateUi();
+            render();
+            if (map && tab == 'carte') setTimeout(() => map.invalidateSize(), 120);
+        }
+
+        function logoutAdmin() {
+            activeAdminId = '';
+            try {
+                sessionStorage.removeItem(AUTH_SESSION_KEY);
+            } catch (e) {}
+            syncAuthGateUi();
+            if ($('auth-user')) $('auth-user').focus();
         }
 
         function normalizePhone(v) {
@@ -962,6 +1123,7 @@ CFG.team.forEach(h => {
                 ],
                 zones: [],
                 hunters: [],
+                admins: defaultAdminsList(),
                 battues: {},
                 tags: BR.map(([c, l]) => ({ c, l, q: 0, o: 0 })),
                 boarSeasonTotal: 0,
@@ -999,6 +1161,33 @@ CFG.team.forEach(h => {
             const thr = parseInt(base.bagAlertThreshold, 10);
             base.bagAlertThreshold = Number.isFinite(thr) && thr >= 0 ? thr : 2;
             if (!Array.isArray(base.archivedSeasons)) base.archivedSeasons = [];
+            if (!Array.isArray(base.admins) || !base.admins.length) {
+                base.admins = defaultAdminsList();
+            } else {
+                base.admins = base.admins.filter(Boolean).map(a => ({
+                    id: a.id || ('adm_' + Math.random().toString(36).slice(2, 8)),
+                    prenom: String(a.prenom || '').trim(),
+                    nom: String(a.nom || '').trim().toUpperCase(),
+                    identifiant: toCleanLogin(a.identifiant) || slugifyLogin(a.prenom, a.nom, a.id),
+                    email: String(a.email || '').trim().toLowerCase(),
+                    role: a.role || 'Administrateur',
+                    passHash: a.passHash || 'mosset2026salt$fallback'
+                }));
+                ['remy.jacobi', 'damien.jacobi'].forEach(reqLogin => {
+                    if (!base.admins.some(a => toCleanLogin(a.identifiant) === reqLogin)) {
+                        const isDamien = reqLogin.startsWith('damien');
+                        base.admins.push({
+                            id: isDamien ? 'adm_damien_jacobi' : 'adm_remy_jacobi',
+                            prenom: isDamien ? 'Damien' : 'Rémy',
+                            nom: 'JACOBI',
+                            identifiant: reqLogin,
+                            email: `${reqLogin}@acca-mosset.fr`,
+                            role: 'Administrateur',
+                            passHash: 'mosset2026salt$fallback'
+                        });
+                    }
+                });
+            }
             if (!Array.isArray(base.postes)) {
                 base.postes = def.postes;
             } else {
@@ -1084,6 +1273,13 @@ CFG.team.forEach(h => {
         } catch (e) {}
         s = normalizeState(s);
 
+        try {
+            const savedAuthId = sessionStorage.getItem(AUTH_SESSION_KEY) || '';
+            if (savedAuthId && s.admins.some(a => a.id === savedAuthId)) {
+                activeAdminId = savedAuthId;
+            }
+        } catch (e) {}
+
         let D = new Date(Date.now() - now.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
         let SESS = getTimeBasedSession(now);
         let map, cur, BL, ML, TL, ZL, DL, mosPoly, tab = 'carte', mode = null, editingZoneId = null, draft = [], PH = '';
@@ -1140,6 +1336,10 @@ CFG.team.forEach(h => {
             if (remote && typeof remote === 'object') {
                 fbApplying = true;
                 s = normalizeState(remote);
+                if (activeAdminId && !s.admins.some(a => a.id === activeAdminId)) {
+                    activeAdminId = '';
+                    try { sessionStorage.removeItem(AUTH_SESSION_KEY); } catch (e) {}
+                }
                 if (!initialRemoteDone) {
                     initialRemoteDone = true;
                     clearInitialZoneSelection(false);
@@ -1149,6 +1349,7 @@ CFG.team.forEach(h => {
                 }
                 try { localStorage.setItem(K, JSON.stringify(s)); } catch (e) {}
                 setFbBadge('● Direct', false);
+                syncAuthGateUi();
                 syncMossetLayer();
                 zones();
                 render();
@@ -1419,6 +1620,7 @@ CFG.team.forEach(h => {
             ['equipe', '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>', 'Équipe'],
             ['gibier', '<path d="M12 2H2v10l9.3 9.3a1 1 0 0 0 1.4 0l8.6-8.6a1 1 0 0 0 0-1.4z"/><circle cx="7" cy="7" r="1.5"/>', 'Gibier'],
             ['histo', '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l4 2"/>', 'Historique'],
+            ['compte', '<path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 20a8 8 0 0 1 16 0"/>', 'Compte'],
             ['regl', '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>', 'Réglages']
         ];
 
@@ -2202,6 +2404,93 @@ CFG.team.forEach(h => {
             render();
         }
 
+        async function saveCurrentAccountProfile(e) {
+            e.preventDefault();
+            const acc = s.admins.find(a => a.id === activeAdminId);
+            if (!acc) return;
+            const prenom = ($('acc-pre') ? $('acc-pre').value.trim() : '') || acc.prenom;
+            const nom = ($('acc-nom') ? $('acc-nom').value.trim().toUpperCase() : '') || acc.nom;
+            const identifiant = toCleanLogin($('acc-login') ? $('acc-login').value : '') || slugifyLogin(prenom, nom, acc.id);
+            const email = ($('acc-mail') ? $('acc-mail').value.trim().toLowerCase() : '') || acc.email;
+            const newPass = $('acc-new-pass') ? $('acc-new-pass').value : '';
+            const confirmPass = $('acc-conf-pass') ? $('acc-conf-pass').value : '';
+
+            if (newPass) {
+                if (newPass.length < 6) {
+                    accountNotice = 'Le mot de passe doit contenir au moins 6 caractères.';
+                    R.compte();
+                    return;
+                }
+                if (newPass !== confirmPass) {
+                    accountNotice = 'La confirmation du mot de passe ne correspond pas.';
+                    R.compte();
+                    return;
+                }
+                acc.passHash = await hashPasswordWithSalt(newPass, createSalt());
+            }
+
+            acc.prenom = prenom;
+            acc.nom = nom;
+            acc.identifiant = identifiant;
+            acc.email = email;
+            accountNotice = 'Informations de compte enregistrées.';
+            save(true);
+            R.compte();
+        }
+
+        async function addAdminAccount(e) {
+            e.preventDefault();
+            const prenom = ($('new-adm-pre') ? $('new-adm-pre').value.trim() : '');
+            const nom = ($('new-adm-nom') ? $('new-adm-nom').value.trim().toUpperCase() : '');
+            const email = ($('new-adm-mail') ? $('new-adm-mail').value.trim().toLowerCase() : '');
+            const identifiant = toCleanLogin($('new-adm-login') ? $('new-adm-login').value : '') || slugifyLogin(prenom, nom);
+            const pass = $('new-adm-pass') ? $('new-adm-pass').value : '';
+
+            if (!prenom || !nom || !email || pass.length < 6) {
+                accountNotice = 'Renseignez prénom, nom, adresse mail et un mot de passe (6 caractères minimum).';
+                R.compte();
+                return;
+            }
+            if (s.admins.some(a => toCleanLogin(a.identifiant) === identifiant || String(a.email || '').toLowerCase() === email)) {
+                accountNotice = 'Un compte admin existe déjà avec cet identifiant ou cette adresse mail.';
+                R.compte();
+                return;
+            }
+
+            const passHash = await hashPasswordWithSalt(pass, createSalt());
+            s.admins.push({
+                id: 'adm_' + Date.now(),
+                prenom,
+                nom,
+                identifiant,
+                email,
+                role: 'Administrateur',
+                passHash
+            });
+            accountNotice = `Compte admin créé pour ${prenom} ${nom}.`;
+            save(true);
+            R.compte();
+        }
+
+        function removeAdminAccount(adminId) {
+            if (s.admins.length <= 1) {
+                accountNotice = 'Au moins un compte administrateur doit rester actif.';
+                R.compte();
+                return;
+            }
+            if (adminId === activeAdminId) {
+                accountNotice = 'Connectez-vous avec un autre compte admin avant de supprimer celui-ci.';
+                R.compte();
+                return;
+            }
+            const target = s.admins.find(a => a.id === adminId);
+            if (!target || !confirm(`Supprimer le compte admin de ${target.prenom} ${target.nom} ?`)) return;
+            s.admins = s.admins.filter(a => a.id !== adminId);
+            accountNotice = `Compte de ${target.prenom} ${target.nom} supprimé.`;
+            save(true);
+            R.compte();
+        }
+
         function openHunterProfile(id) {
             const h = H(id);
             if (!h) return;
@@ -2645,6 +2934,68 @@ CFG.team.forEach(h => {
                             + ks.map(kcard).join('') + `</div></details>`;
                     }).join('') || '<p class="text-slate-500 text-center p-4">Aucune partie dans l’historique.</p>');
             },
+            compte() {
+                const curAcc = s.admins.find(a => a.id === activeAdminId) || s.admins[0];
+                const noticeHtml = accountNotice
+                    ? `<div class="card !border-[#1b4332]/40 !bg-[#eef7f1] text-xs font-extrabold text-[#163829]">${E(accountNotice)}</div>`
+                    : '';
+                accountNotice = '';
+
+                $('v-compte').innerHTML = noticeHtml + `
+                    <form onsubmit="saveCurrentAccountProfile(event)" class="card space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <div>
+                                <div class="text-xs font-bold text-slate-500">Compte connecté</div>
+                                <b class="text-base text-[#10231b]">${E(curAcc.prenom)} ${E(curAcc.nom)}</b>
+                            </div>
+                            <button type="button" class="btn btn-soft text-xs py-1.5 px-2.5" onclick="logoutAdmin()">Déconnexion</button>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div><label>Prénom</label><input id="acc-pre" class="in" value="${E(curAcc.prenom)}"></div>
+                            <div><label>Nom</label><input id="acc-nom" class="in" value="${E(curAcc.nom)}"></div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div><label>Identifiant</label><input id="acc-login" autocapitalize="none" autocorrect="off" class="in" oninput="this.value=toCleanLogin(this.value)" value="${E(curAcc.identifiant)}"></div>
+                            <div><label>Adresse mail</label><input id="acc-mail" type="email" class="in" value="${E(curAcc.email)}"></div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div><label>Nouveau mot de passe</label><input id="acc-new-pass" type="password" autocomplete="new-password" placeholder="Laisser vide si inchangé" class="in"></div>
+                            <div><label>Confirmer mot de passe</label><input id="acc-conf-pass" type="password" autocomplete="new-password" placeholder="Répéter le mot de passe" class="in"></div>
+                        </div>
+                        <button type="submit" class="btn w-full">Enregistrer mon compte</button>
+                    </form>
+
+                    <div class="card space-y-2">
+                        <b>Comptes administrateurs (${s.admins.length})</b>
+                        <div class="space-y-1.5">
+                            ${s.admins.map(a => {
+                                const isMe = a.id === activeAdminId;
+                                return `<div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-[#f4f8f5] border border-[#dce6df] text-xs">
+                                    <div class="min-w-0">
+                                        <div class="font-extrabold text-[#10231b]">${E(a.prenom)} ${E(a.nom)} ${isMe ? '<span class="text-[#2d6a4f]">(vous)</span>' : ''}</div>
+                                        <div class="text-slate-600">ID : <b>${E(a.identifiant)}</b> · ${E(a.email)}</div>
+                                    </div>
+                                    ${!isMe && s.admins.length > 1 ? `<button type="button" class="btn btn-danger text-[11px] py-1 px-2 shrink-0" onclick="removeAdminAccount('${a.id}')">Suppr.</button>` : ''}
+                                </div>`;
+                            }).join('')}
+                        </div>
+                    </div>
+
+                    <form onsubmit="addAdminAccount(event)" class="card space-y-2">
+                        <b>Ajouter un administrateur</b>
+                        <div class="grid grid-cols-2 gap-2">
+                            <input id="new-adm-pre" required placeholder="Prénom" class="in">
+                            <input id="new-adm-nom" required placeholder="Nom" class="in">
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <input id="new-adm-login" placeholder="Identifiant (auto)" autocapitalize="none" autocorrect="off" class="in" oninput="this.value=toCleanLogin(this.value)">
+                            <input id="new-adm-mail" type="email" required placeholder="Adresse mail" class="in">
+                        </div>
+                        <input id="new-adm-pass" type="password" required autocomplete="new-password" placeholder="Mot de passe (6 caractères min.)" class="in">
+                        <button type="submit" class="btn btn-accent w-full">Créer le compte admin</button>
+                    </form>
+                `;
+            },
             regl() {
                 $('v-regl').innerHTML = `<div class="card"><label>Nom de l’ACCA</label><input class="in" value="${E(s.name)}" oninput="s.name=this.value;save();$('ttl').textContent=s.name"><label>Saison (ex. 2026-2027)</label><input class="in" value="${E(s.seasonLabel || '')}" oninput="s.seasonLabel=this.value;save();updateHeaderDateHighlight()"><div class="grid grid-cols-2 gap-2"><div><label>Début de saison</label><input type="date" class="in" value="${s.season}" onchange="s.season=this.value;save();render()"></div><div><label>Fin de saison</label><input type="date" class="in" value="${s.seasonEnd || '2027-02-28'}" onchange="s.seasonEnd=this.value;save();render()"></div></div><label>Seuil d’alerte bagues restantes</label><input type="number" min="0" class="in" value="${E(s.bagAlertThreshold ?? 2)}" onchange="s.bagAlertThreshold=Math.max(0,parseInt(this.value,10)||0);save();render()"><label class="flex items-center gap-2 mt-3 cursor-pointer"><input type="checkbox" ${s.showMosset ? 'checked' : ''} onchange="s.showMosset=this.checked;syncMossetLayer();save()"><span>Afficher le contour de Mosset sur la carte</span></label><label class="flex items-center gap-2 mt-2 cursor-pointer"><input type="checkbox" ${s.hideUntilZoneSelected ? 'checked' : ''} onchange="s.hideUntilZoneSelected=this.checked;save();render()"><span>Masquer les postes sans zone sélectionnée</span></label><label class="flex items-center gap-2 mt-2 cursor-pointer"><input type="checkbox" ${s.filterBySelectedZone ? 'checked' : ''} onchange="s.filterBySelectedZone=this.checked;save();render()"><span>Filtrer les postes sur la zone choisie</span></label><label class="flex items-center gap-2 mt-2 cursor-pointer"><input type="checkbox" ${s.showAllZones ? 'checked' : ''} onchange="s.showAllZones=this.checked;save();zones();render()"><span>Afficher toutes les zones sur la carte</span></label></div>
                 <div class="card space-y-2"><b>Application Chasseur</b><p class="text-xs text-slate-500">Consignes de sécurité, déclaration de prélèvement, liste de l’équipe et fiches profil avec historique.</p><div class="flex gap-2"><button type="button" class="btn flex-1 text-xs" onclick="openHunterAppPreview()">Ouvrir aperçu</button><button type="button" class="btn btn-soft flex-1 text-xs" onclick="downloadHunterAppFile()">Télécharger chasseurs.html</button></div></div>
@@ -2882,6 +3233,8 @@ CFG.team.forEach(h => {
             navigator.serviceWorker.register(swUrl).catch(() => {});
         }
 
+        ensureDefaultAdminHashes();
+        syncAuthGateUi();
         $('dt').value = D;
         updateHeaderDateHighlight();
         $('dt').onchange = e => { if (e.target.value) applyDateChange(e.target.value); };
