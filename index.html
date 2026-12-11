@@ -202,19 +202,15 @@
             <form id="auth-form" onsubmit="handleAdminLogin(event)" class="space-y-2">
                 <div>
                     <label>Adresse mail ou identifiant</label>
-                    <input id="auth-user" type="text" required autocomplete="username" autocapitalize="none" autocorrect="off" placeholder="remy.jacobi@acca-mosset.fr ou remy.jacobi" class="in">
+                    <input id="auth-user" type="text" required autocomplete="username" autocapitalize="none" autocorrect="off" placeholder="Identifiant ou adresse mail" class="in">
                 </div>
                 <div>
                     <label>Mot de passe</label>
-                    <input id="auth-pass" type="password" required autocomplete="current-password" placeholder="Votre mot de passe" class="in">
+                    <input id="auth-pass" type="password" required autocomplete="current-password" placeholder="Mot de passe" class="in">
                 </div>
                 <div id="auth-err" class="hidden text-xs font-extrabold text-[#9f2a2a] bg-[#fdf6f6] border border-[#9f2a2a]/30 rounded-xl px-3 py-2"></div>
                 <button type="submit" class="btn w-full mt-2">Se connecter</button>
             </form>
-            <div class="pt-2 border-t border-[#e2eae4] text-[11px] text-slate-500 space-y-1">
-                <div>Comptes admin prévus : <b>Rémy Jacobi</b> (`remy.jacobi`) &amp; <b>Damien Jacobi</b> (`damien.jacobi`).</div>
-                <div>Mot de passe initial de démarrage : <b>Mosset2026!</b> (modifiable dans l’onglet <b>Compte</b>).</div>
-            </div>
         </div>
     </div>
 
@@ -311,7 +307,7 @@
 
         const K = 'acca_mosset_v3';
         const AUTH_SESSION_KEY = 'acca_mosset_admin_auth_v1';
-        const DEFAULT_BOOTSTRAP_PASS = 'Mosset2026!';
+        const DEFAULT_BOOTSTRAP_PASS = 'Moset66..';
         const $ = i => document.getElementById(i);
         const E = t => String(t ?? '').replace(/[&<>"']/g, c => ({
             '&': '&amp;',
@@ -386,23 +382,23 @@
         }
 
         function defaultAdminsList() {
-            const defaultHash = 'mosset2026salt$fallback';
+            const defaultHash = 'mosset66salt$fallback';
             return [
                 {
-                    id: 'adm_remy_jacobi',
+                    id: 'adm_remi_jacoby',
                     prenom: 'Rémy',
                     nom: 'JACOBI',
-                    identifiant: 'remy.jacobi',
-                    email: 'remy.jacobi@acca-mosset.fr',
+                    identifiant: 'remi.jacoby',
+                    email: 'remi.jacoby@acca-mosset.fr',
                     role: 'Administrateur',
                     passHash: defaultHash
                 },
                 {
-                    id: 'adm_damien_jacobi',
+                    id: 'adm_damien_jacoby',
                     prenom: 'Damien',
                     nom: 'JACOBI',
-                    identifiant: 'damien.jacobi',
-                    email: 'damien.jacobi@acca-mosset.fr',
+                    identifiant: 'damien.jacoby',
+                    email: 'damien.jacoby@acca-mosset.fr',
                     role: 'Administrateur',
                     passHash: defaultHash
                 }
@@ -1171,19 +1167,19 @@ CFG.team.forEach(h => {
                     identifiant: toCleanLogin(a.identifiant) || slugifyLogin(a.prenom, a.nom, a.id),
                     email: String(a.email || '').trim().toLowerCase(),
                     role: a.role || 'Administrateur',
-                    passHash: a.passHash || 'mosset2026salt$fallback'
+                    passHash: a.passHash || 'mosset66salt$fallback'
                 }));
-                ['remy.jacobi', 'damien.jacobi'].forEach(reqLogin => {
+                ['remi.jacoby', 'damien.jacoby'].forEach(reqLogin => {
                     if (!base.admins.some(a => toCleanLogin(a.identifiant) === reqLogin)) {
                         const isDamien = reqLogin.startsWith('damien');
                         base.admins.push({
-                            id: isDamien ? 'adm_damien_jacobi' : 'adm_remy_jacobi',
+                            id: isDamien ? 'adm_damien_jacoby' : 'adm_remi_jacoby',
                             prenom: isDamien ? 'Damien' : 'Rémy',
                             nom: 'JACOBI',
                             identifiant: reqLogin,
                             email: `${reqLogin}@acca-mosset.fr`,
                             role: 'Administrateur',
-                            passHash: 'mosset2026salt$fallback'
+                            passHash: 'mosset66salt$fallback'
                         });
                     }
                 });
