@@ -3011,47 +3011,298 @@ CFG.team.forEach(h => {
             a.click();
         }
 
-        const cleanFieldLine = v => String(v || '').replace(/[\[\]|{}<>~`^_=+*\\]+/g, ' ').replace(/\s{2,}/g, ' ').trim();
-        const looksLikeNoise = v => {
+        // ============================================================
+        // SCAN & ANALYSE HAUTE PRECISION DU PERMIS DE CHASSER FRANCAIS
+        // ============================================================
+        const cleanFieldLine = v => String(v || '')
+            .replace(/[\[\]|{}<>~`^_=+*\\]+/g, ' ')
+            .replace(/\s{2,}/g, ' ')
+            .trim();
+
+        const isPermisNoiseLine = v => {
             const t = cleanFieldLine(v);
-            if (!t || t.length < 4) return true;
-            const alpha = (t.match(/[A-Za-zÀ-ÿ]/g) || []).length;
-            if (alpha < 3) return true;
-            return /\b(?:rf|république française|ministère|transition écologique|permis de chasser|validation|timbre|assurance|police)\b/i.test(t);
+            if (!t || t.length < 2) return true;
+            const upper = stripAccentsLower(t).toUpperCase();
+            return /^(?:RF|REPUBLIC|REPUBLIQUE|MINISTERE|OFFICE NATIONAL|PERMIS DE CHASSER|ORIGINAL|DUPLICATA|NE LE|DATE ET LIEU|NATIONALITE|FRANCAISE|DELIVRE PAR|LE DIRECTEUR|TITULAIRE|SIGNATURE)\b/.test(upper)
+                || /\b(?:OFFICE NATIONAL DE LA CHASSE|FAUNE SAUVAGE|REPUBLIQUE FRANCAISE|PERMIS DE CHASSER|DATE ET LIEU DE NAISSANCE|NATIONALITE|SIGNATURE DU TITULAIRE|DIRECTEUR GENERAL)\b/.test(upper);
         };
+
+        // Détecte automatiquement les contours de la carte claire sur un fond texturé (table, serviette, etc.)
+        function cropToCardBounds(srcCanvas) {
+            const w = srcCanvas.width;
+            const h = srcCanvas.height;
+            const ctx = srcCanvas.getContext('2d');
+            const imgData = ctx.getImageData(0, 0, w, h).data;
+
+            // Calcul d'une grille grossière de luminosité / saturation pour isoler la carte rectangulaire
+            const step = Math.max(2, Math.floor(Math.min(w, h) / 180));
+            const rowHits = new Int32Array(h);
+            const colHits = new Int32Array(w);
+
+            // Échantillonnage de la bordure externe (fond)
+            let bgR = 0, bgG = 0, bgB = 0, bgN = 0;
+            const marginX = Math.max(4, Math.floor(w * 0.04));
+            const marginY = Math.max(4, Math.floor(h * 0.04));
+            for (let y = 0; y < h; y += step) {
+                for (let x = 0; x < w; x += step) {
+                    if (x < marginX || x > w - marginX || y < marginY || y > h - marginY) {
+                        const idx = (y * w + x) * 4;
+                        bgR += imgData[idx];
+                        bgG += imgData[idx + 1];
+                        bgB += imgData[idx + 2];
+                        bgN++;
+                    }
+                }
+            }
+            if (bgN > 0) {
+                bgR /= bgN; bgG /= bgN; bgB /= bgN;
+            }
+
+            let totalHits = 0;
+            for (let y = marginY; y < h - marginY; y += step) {
+                for (let x = marginX; x < w - marginX; x += step) {
+                    const idx = (y * w + x) * 4;
+                    const r = imgData[idx], g = imgData[idx + 1], b = imgData[idx + 2];
+                    const luma = 0.299 * r + 0.587 * g + 0.114 * b;
+                    const distBg = Math.abs(r - bgR) + Math.abs(g - bgG) + Math.abs(b - bgB);
+                    // La carte est claire (luma > 135) ou nettement distincte du fond
+                    if ((luma > 138 && distBg > 32) || distBg > 75) {
+                        rowHits[y]++;
+                        colHits[x]++;
+                        totalHits++;
+                    }
+                }
+            }
+
+            if (totalHits < 40) return srcCanvas;
+
+            const minRowDensity = Math.max(3, Math.floor((w / step) * 0.22));
+            const minColDensity = Math.max(3, Math.floor((h / step) * 0.18));
+
+            let top = 0, bottom = h - 1, left = 0, right = w - 1;
+            for (let y = marginY; y < h - marginY; y += step) {
+                if (rowHits[y] >= minRowDensity) { top = y; break; }
+            }
+            for (let y = h - marginY; y >= marginY; y -= step) {
+                if (rowHits[y] >= minRowDensity) { bottom = y; break; }
+            }
+            for (let x = marginX; x < w - marginX; x += step) {
+                if (colHits[x] >= minColDensity) { left = x; break; }
+            }
+            for (let x = w - marginX; x >= marginX; x -= step) {
+                if (colHits[x] >= minColDensity) { right = x; break; }
+            }
+
+            const padX = Math.round((right - left) * 0.03);
+            const padY = Math.round((bottom - top) * 0.03);
+            left = Math.max(0, left - padX);
+            top = Math.max(0, top - padY);
+            right = Math.min(w, right + padX);
+            bottom = Math.min(h, bottom + padY);
+
+            const cw = right - left;
+            const ch = bottom - top;
+            // Vérifie que le recadrage a un ratio crédible de carte (environ 1.3 à 1.9) et taille suffisante
+            if (cw > w * 0.35 && ch > h * 0.22 && (cw / ch) > 1.15 && (cw / ch) < 2.2) {
+                const out = document.createElement('canvas');
+                out.width = cw;
+                out.height = ch;
+                out.getContext('2d').drawImage(srcCanvas, left, top, cw, ch, 0, 0, cw, ch);
+                return out;
+            }
+            return srcCanvas;
+        }
+
+        // Améliore fortement la lisibilité des textes sombres/rouges sur fond pastel de la carte
+        function enhanceForOcr(srcCanvas) {
+            const w = srcCanvas.width;
+            const h = srcCanvas.height;
+            const out = document.createElement('canvas');
+            out.width = w;
+            out.height = h;
+            const ctx = out.getContext('2d');
+            ctx.drawImage(srcCanvas, 0, 0);
+            const img = ctx.getImageData(0, 0, w, h);
+            const d = img.data;
+
+            for (let i = 0; i < d.length; i += 4) {
+                const r = d[i], g = d[i + 1], b = d[i + 2];
+                // Pondération favorisant la détection de l'encre noire et rouge foncé sur fond vert/rose clair
+                let gray = 0.25 * r + 0.55 * g + 0.20 * b;
+                // Étirement de contraste adaptatif
+                gray = (gray - 128) * 1.65 + 132;
+                gray = gray < 0 ? 0 : (gray > 255 ? 255 : gray);
+                d[i] = d[i + 1] = d[i + 2] = gray;
+            }
+            ctx.putImageData(img, 0, 0);
+            return out;
+        }
+
+        // Extrait une sous-zone de la carte (ex: bas droite pour le N° de permis)
+        function cropSubRegion(srcCanvas, rx, ry, rw, rh, scale = 2) {
+            const sx = Math.max(0, Math.floor(srcCanvas.width * rx));
+            const sy = Math.max(0, Math.floor(srcCanvas.height * ry));
+            const sw = Math.max(10, Math.floor(srcCanvas.width * rw));
+            const sh = Math.max(10, Math.floor(srcCanvas.height * rh));
+            const out = document.createElement('canvas');
+            out.width = sw * scale;
+            out.height = sh * scale;
+            const ctx = out.getContext('2d');
+            ctx.imageSmoothingEnabled = true;
+            ctx.drawImage(srcCanvas, sx, sy, sw, sh, 0, 0, out.width, out.height);
+            return enhanceForOcr(out);
+        }
+
+        function extractPermisNumber(text) {
+            const clean = String(text || '').replace(/[—–_]/g, '-');
+            // 1. Format officiel permis de chasser : 12 chiffres - 2 chiffres - 1 lettre (ex: 201406680094-04-A)
+            const mOfficial = clean.match(/\b((?:19|20)\d{10}\s*-\s*\d{2}\s*-\s*[A-Z0-9])\b/i)
+                || clean.match(/\b(\d{10,13}\s*-\s*\d{2}\s*-\s*[A-Z])\b/i);
+            if (mOfficial) {
+                return mOfficial[1].replace(/\s+/g, '').toUpperCase();
+            }
+            // 2. Juste après "N° de permis" ou "permis"
+            const mAfterLabel = clean.match(/(?:n[°o\.\*]?\s*de\s*permis|permis)\s*[:\-]?\s*([0-9A-Z]{6,15}(?:\s*-\s*[0-9A-Z]{1,4}){0,2})/i);
+            if (mAfterLabel && /\d{6,}/.test(mAfterLabel[1])) {
+                return mAfterLabel[1].replace(/\s+/g, '').toUpperCase();
+            }
+            // 3. Longue série de chiffres avec tirets (ex: 201406680094-04)
+            const mLong = clean.match(/\b((?:19|20)\d{8,12}(?:-[0-9A-Z]{1,3}){1,2})\b/i)
+                || clean.match(/\b((?:19|20)\d{9,12})\b/);
+            if (mLong) {
+                return mLong[1].replace(/\s+/g, '').toUpperCase();
+            }
+            return '';
+        }
 
         function parsePermisText(rawText, prefix = '', rawIdPrefix = '') {
             const txt = String(rawText || '').replace(/\r/g, '\n');
             const lines = txt.split('\n').map(l => cleanFieldLine(l)).filter(Boolean);
-            const flat = lines.join(' ');
             const res = {};
-            const mPerm = flat.match(/(?:permis\s*(?:de\s*chasser\s*)?(?:n[°o\.\*]*)?\s*[:\-]?\s*)([0-9A-Z\-]{5,20})/i)
-                || flat.match(/\b(\d{2,3}[\-\s]?\d{2,4}[\-\s]?\d{4,8})\b/)
-                || flat.match(/\b(\d{9,14})\b/);
-            if (mPerm) res.permis = mPerm[1].replace(/\s+/g, '');
-            const mAdrLabeled = txt.match(/(?:^|\n)\s*(?:adresse|domicile|demeurant(?:\s+à)?)\s*[:\-]?\s*([^\n]{5,65})/i);
-            const postalLine = lines.find(l => /\b\d{5}\s+[A-Za-zÀ-ÿ\-\s]{2,30}$/.test(l) && !looksLikeNoise(l));
-            if (mAdrLabeled && !looksLikeNoise(mAdrLabeled[1])) {
-                const lineIdx = lines.findIndex(l => l.toLowerCase().includes(cleanFieldLine(mAdrLabeled[1]).slice(0, 12).toLowerCase()));
-                const nextLine = (lineIdx >= 0 && lines[lineIdx + 1] && /\b\d{5}\s+[A-Za-zÀ-ÿ\-\s]{2,30}$/.test(lines[lineIdx + 1])) ? lines[lineIdx + 1] : '';
-                res.adresse = cleanFieldLine([mAdrLabeled[1], nextLine].filter(Boolean).join(', '));
-            } else if (postalLine) {
-                const pIdx = lines.indexOf(postalLine);
-                const prevLine = (pIdx > 0 && lines[pIdx - 1] && !looksLikeNoise(lines[pIdx - 1]) && !/\d{2}[\/\.\-]\d{2}[\/\.\-]\d{4}/.test(lines[pIdx - 1])) ? lines[pIdx - 1] : '';
-                res.adresse = cleanFieldLine([prevLine, postalLine].filter(Boolean).join(', '));
+
+            // 1. NUMÉRO DE PERMIS (extrait en premier pour l'isoler complètement de l'adresse)
+            const permisNum = extractPermisNumber(txt);
+            if (permisNum) {
+                res.permis = permisNum;
             }
-            const mNom = txt.match(/(?:^|\n)\s*NOM\s*[:\-]?\s*([A-ZÀ-Ÿ\-\s]{2,30})/i);
-            const mPre = txt.match(/(?:^|\n)\s*PR[ÉE]NOMS?\s*[:\-]?\s*([A-Za-zÀ-ÿ\-\s]{2,30})/i);
-            if (mNom && !looksLikeNoise(mNom[1])) res.nom = cleanFieldLine(mNom[1].split('\n')[0]).toUpperCase();
-            if (mPre && !looksLikeNoise(mPre[1])) {
-                const rawP = cleanFieldLine(mPre[1].split('\n')[0]);
-                res.prenom = rawP.charAt(0).toUpperCase() + rawP.slice(1).toLowerCase();
+
+            // Préparation des lignes sans le numéro de permis ni le bruit d'en-tête
+            const contentLines = lines.map(l => {
+                let sLine = l;
+                if (res.permis) {
+                    const bare = res.permis.replace(/-/g, '');
+                    sLine = sLine.replace(new RegExp(res.permis.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&'), 'gi'), '')
+                                 .replace(new RegExp(bare, 'gi'), '')
+                                 .replace(/n[°o\.\*]?\s*de\s*permis\s*[:\-]?/gi, '')
+                                 .trim();
+                }
+                return cleanFieldLine(sLine);
+            }).filter(Boolean);
+
+            // 2. NOM (ligne juste après le libellé "Nom", ou première ligne en majuscules après "PERMIS DE CHASSER")
+            const nomLabelIdx = contentLines.findIndex(l => /^nom\b/i.test(l) && l.length <= 28);
+            if (nomLabelIdx >= 0) {
+                const inlineNom = contentLines[nomLabelIdx].replace(/^nom\s*[:\-]?\s*/i, '').trim();
+                if (inlineNom && inlineNom.length >= 2 && !isPermisNoiseLine(inlineNom)) {
+                    res.nom = inlineNom.toUpperCase();
+                } else {
+                    for (let i = nomLabelIdx + 1; i <= Math.min(nomLabelIdx + 3, contentLines.length - 1); i++) {
+                        const cand = contentLines[i];
+                        if (!isPermisNoiseLine(cand) && !/^pr[ée]noms?\b/i.test(cand) && /[A-ZÀ-Ÿ]{2,}/.test(cand) && !/\d/.test(cand)) {
+                            res.nom = cand.replace(/[^A-ZÀ-Ÿ\-\s']/gi, '').trim().toUpperCase();
+                            break;
+                        }
+                    }
+                }
             }
-            const setIf = (elId, v) => { const el = $(elId); if (el && v) el.value = v; };
+            if (!res.nom) {
+                const headerIdx = contentLines.findIndex(l => /permis\s+de\s+chasser/i.test(l));
+                const startScan = headerIdx >= 0 ? headerIdx + 1 : 0;
+                for (let i = startScan; i < Math.min(startScan + 6, contentLines.length); i++) {
+                    const cand = contentLines[i];
+                    if (!isPermisNoiseLine(cand) && !/^pr[ée]noms?\b/i.test(cand) && /^[A-ZÀ-Ÿ\-\s']{2,28}$/.test(cand)) {
+                        res.nom = cand.trim().toUpperCase();
+                        break;
+                    }
+                }
+            }
+
+            // 3. PRÉNOM (ligne juste après "Prénoms" / "Prénom", ex: "Rémi, Alain" -> "Rémi")
+            const preLabelIdx = contentLines.findIndex(l => /^pr[ée]noms?\b/i.test(l) && l.length <= 32);
+            if (preLabelIdx >= 0) {
+                let rawPre = contentLines[preLabelIdx].replace(/^pr[ée]noms?\s*[:\-]?\s*/i, '').trim();
+                if (!rawPre || isPermisNoiseLine(rawPre)) {
+                    for (let i = preLabelIdx + 1; i <= Math.min(preLabelIdx + 3, contentLines.length - 1); i++) {
+                        const cand = contentLines[i];
+                        if (!isPermisNoiseLine(cand) && !/^date\b/i.test(cand) && !/\d/.test(cand) && cand.length >= 2) {
+                            rawPre = cand;
+                            break;
+                        }
+                    }
+                }
+                if (rawPre) {
+                    // Garde le prénom usuel avant la virgule ("Rémi, Alain" -> "Rémi")
+                    const firstGiven = rawPre.split(',')[0].replace(/[^A-Za-zÀ-ÿ\-\s']/g, '').trim();
+                    if (firstGiven) {
+                        res.prenom = firstGiven.split(/\s+/).map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join('-');
+                    }
+                }
+            }
+
+            // 4. ADRESSE (bloc entre "Adresse" et "Délivré par" / "Directeur", ou ligne code postal 5 chiffres + ville)
+            const adrLabelIdx = contentLines.findIndex(l => /^adresse\b/i.test(l));
+            const endAdrIdx = contentLines.findIndex((l, idx) => idx > Math.max(0, adrLabelIdx) && /\b(?:d[ée]livr[ée]|directeur|titulaire|signature|permis)\b/i.test(l));
+            const postalIdx = contentLines.findIndex((l, idx) => idx > Math.max(-1, adrLabelIdx - 1) && /\b\d{5}\s+[A-ZÀ-Ÿa-zà-ÿ\-\s']{2,30}$/.test(l));
+
+            if (adrLabelIdx >= 0) {
+                const limit = endAdrIdx > adrLabelIdx ? endAdrIdx : Math.min(adrLabelIdx + 4, contentLines.length);
+                const adrParts = [];
+                const inlineAdr = contentLines[adrLabelIdx].replace(/^adresse\s*[:\-]?\s*/i, '').trim();
+                if (inlineAdr && !isPermisNoiseLine(inlineAdr)) adrParts.push(inlineAdr);
+
+                for (let i = adrLabelIdx + 1; i < limit; i++) {
+                    const cand = contentLines[i];
+                    if (isPermisNoiseLine(cand)) continue;
+                    // Évite toute ligne qui serait une date de naissance ou un numéro de permis
+                    if (/\d{2}[\/\.\-]\d{2}[\/\.\-]\d{4}/.test(cand)) continue;
+                    if (/\b\d{8,}\b/.test(cand)) continue;
+                    adrParts.push(cand);
+                    if (/\b\d{5}\s+[A-Za-zÀ-ÿ]/.test(cand)) break;
+                }
+                if (adrParts.length) {
+                    res.adresse = cleanFieldLine(adrParts.join(', '));
+                }
+            } else if (postalIdx >= 0) {
+                const cityLine = contentLines[postalIdx];
+                const prevLine = postalIdx > 0 ? contentLines[postalIdx - 1] : '';
+                const validPrev = prevLine
+                    && !isPermisNoiseLine(prevLine)
+                    && !/\d{2}[\/\.\-]\d{2}[\/\.\-]\d{4}/.test(prevLine)
+                    && !/\b(?:pyrenees|orientales|aude|herault|ariege|haute|loire|rhone|nord|sud)\b/i.test(stripAccentsLower(prevLine))
+                    && prevLine.length >= 4;
+                res.adresse = cleanFieldLine([validPrev ? prevLine : '', cityLine].filter(Boolean).join(', '));
+            }
+
+            // Remplissage des champs du formulaire ciblé
+            const setIf = (elId, v) => {
+                const el = $(elId);
+                if (el && v) el.value = v;
+            };
             setIf(prefix + 'n', res.nom);
             setIf(prefix + 'p', res.prenom);
             setIf(prefix + 'perm', res.permis);
             setIf(prefix + 'adr', res.adresse);
+
+            // Remplit automatiquement l'identifiant (ex. remi.jacoby) si le champ existe et est vide
+            const loginEl = $(prefix + 'login');
+            if (loginEl && !loginEl.value.trim() && (res.nom || res.prenom)) {
+                const curNom = ($(prefix + 'n') ? $(prefix + 'n').value : '') || res.nom || '';
+                const curPre = ($(prefix + 'p') ? $(prefix + 'p').value : '') || res.prenom || '';
+                if (curNom && curPre) {
+                    loginEl.value = slugifyLogin(curPre, curNom);
+                }
+            }
+
             if (rawIdPrefix && $(rawIdPrefix)) {
                 $(rawIdPrefix).value = txt.trim();
                 $(rawIdPrefix).classList.remove('hidden');
@@ -3063,7 +3314,8 @@ CFG.team.forEach(h => {
             const f = inp.files && inp.files[0];
             if (!f) return;
             const st = $(statusId);
-            if (st) st.textContent = 'Lecture de la photo...';
+            if (st) st.textContent = 'Recadrage et analyse haute précision du permis...';
+
             const dataUrl = await new Promise((resolve, reject) => {
                 const r = new FileReader();
                 r.onload = e => resolve(e.target.result);
@@ -3076,39 +3328,78 @@ CFG.team.forEach(h => {
                 i.onerror = reject;
                 i.src = dataUrl;
             });
-            const c = document.createElement('canvas');
-            const k = Math.min(1, 1400 / Math.max(img.width, img.height));
-            c.width = Math.max(1, Math.round(img.width * k));
-            c.height = Math.max(1, Math.round(img.height * k));
-            c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+
+            // 1. Canvas pleine résolution (jusqu'à 1800px) pour recadrage de la carte
+            const fullCanvas = document.createElement('canvas');
+            const k = Math.min(1, 1800 / Math.max(img.width, img.height));
+            fullCanvas.width = Math.max(1, Math.round(img.width * k));
+            fullCanvas.height = Math.max(1, Math.round(img.height * k));
+            fullCanvas.getContext('2d').drawImage(img, 0, 0, fullCanvas.width, fullCanvas.height);
+
+            // Isolation automatique de la carte pour supprimer le fond (serviette, table...)
+            const cardCanvas = cropToCardBounds(fullCanvas);
+
+            // Miniature sauvegardée dans la fiche du chasseur (carte bien cadrée)
             const thumb = document.createElement('canvas');
-            const tk = Math.min(1, 750 / Math.max(img.width, img.height));
-            thumb.width = Math.max(1, Math.round(img.width * tk));
-            thumb.height = Math.max(1, Math.round(img.height * tk));
-            thumb.getContext('2d').drawImage(img, 0, 0, thumb.width, thumb.height);
-            PH = thumb.toDataURL('image/jpeg', 0.72);
+            const tk = Math.min(1, 800 / Math.max(cardCanvas.width, cardCanvas.height));
+            thumb.width = Math.max(1, Math.round(cardCanvas.width * tk));
+            thumb.height = Math.max(1, Math.round(cardCanvas.height * tk));
+            thumb.getContext('2d').drawImage(cardCanvas, 0, 0, thumb.width, thumb.height);
+            PH = thumb.toDataURL('image/jpeg', 0.78);
             if ($(imgId)) { $(imgId).src = PH; $(imgId).classList.remove('hidden'); }
+
+            // Préparation des images contrastées pour l'OCR
+            const enhancedCard = enhanceForOcr(cardCanvas);
+            // Zone ciblée bas-droite de la carte où figure toujours le "N° de permis"
+            const bottomRightPermitZone = cropSubRegion(cardCanvas, 0.45, 0.70, 0.55, 0.30, 2);
+
             let qrText = '';
             try {
                 if ('BarcodeDetector' in window) {
                     const detector = new BarcodeDetector({ formats: ['qr_code', 'data_matrix', 'code_128', 'pdf417'] });
-                    const codes = await detector.detect(c);
+                    const codes = await detector.detect(cardCanvas);
                     if (codes && codes.length) qrText = codes.map(x => x.rawValue).join('\n');
                 }
             } catch (e) {}
+
             let ocrText = '';
+            let permitZoneText = '';
             try {
                 if (typeof Tesseract !== 'undefined') {
-                    const out = await Tesseract.recognize(c, 'fra', {
+                    // Passe 1 : lecture complète de la carte contrastée
+                    const outMain = await Tesseract.recognize(enhancedCard, 'fra', {
                         logger: m => {
-                            if (st && m.status === 'recognizing text') st.textContent = `Analyse : ${Math.round((m.progress || 0) * 100)}%`;
+                            if (st && m.status === 'recognizing text') {
+                                st.textContent = `Lecture carte : ${Math.round((m.progress || 0) * 100)}%`;
+                            }
                         }
                     });
-                    ocrText = (out && out.data && out.data.text) ? out.data.text : '';
+                    ocrText = (outMain && outMain.data && outMain.data.text) ? outMain.data.text : '';
+
+                    // Passe 2 : lecture zoomée sur le coin bas-droit (N° de permis)
+                    if (st) st.textContent = 'Lecture précise du N° de permis...';
+                    const outNum = await Tesseract.recognize(bottomRightPermitZone, 'fra');
+                    permitZoneText = (outNum && outNum.data && outNum.data.text) ? outNum.data.text : '';
                 }
             } catch (e) {}
-            const found = parsePermisText((qrText ? qrText + '\n' : '') + ocrText, prefix, rawId);
-            if (st) st.textContent = Object.keys(found).length ? 'Champs complétés, vérifiez avant enregistrement.' : 'Photo ajoutée.';
+
+            const combinedText = [qrText, ocrText, permitZoneText ? `\nN° de permis : ${permitZoneText}` : '']
+                .filter(Boolean)
+                .join('\n');
+
+            const found = parsePermisText(combinedText, prefix, rawId);
+            const detectedSummary = [
+                found.nom ? `Nom (${found.nom})` : '',
+                found.prenom ? `Prénom (${found.prenom})` : '',
+                found.adresse ? `Adresse` : '',
+                found.permis ? `N° permis (${found.permis})` : ''
+            ].filter(Boolean);
+
+            if (st) {
+                st.textContent = detectedSummary.length
+                    ? `✓ Détecté : ${detectedSummary.join(' · ')}`
+                    : 'Photo enregistrée (complétez manuellement si la photo est floue).';
+            }
             inp.value = '';
         }
 
@@ -3606,7 +3897,7 @@ CFG.team.forEach(h => {
                         <input id="h-scan-inp" type="file" accept="image/*" capture="environment" class="hidden" onchange="scanPermisFile(this,'h','h-scan-img','h-scan-st','h-scan-raw')">
                         <button type="button" class="btn btn-soft text-xs py-1.5 px-2.5" onclick="$('h-scan-inp').click()">Scanner permis</button>
                     </div>
-                    <div id="h-scan-st" class="text-[11px] text-slate-500"></div>
+                    <div id="h-scan-st" class="text-[11px] font-bold text-[#1b4332]"></div>
                     <img id="h-scan-img" onclick="big(this.src)" class="hidden w-full h-24 object-cover rounded-xl border">
                     <div class="grid grid-cols-2 gap-2">
                         <input id="hn" required placeholder="Nom" class="in">
@@ -3915,130 +4206,160 @@ CFG.team.forEach(h => {
                             <input id="acc-tel" type="tel" class="in" placeholder="06 00 00 00 00" value="${E(curAcc.telephone || '')}">
                         </div>
                         <div class="p-2.5 rounded-xl bg-[#f4f8f5] border border-[#dce6df] text-xs">
-                            <span class="font-bold text-slate-600">Mot de passe actuel visible :</span>
-                            <b class="text-[#10231b] ml-1">${E(curAcc.plainPass || DEFAULT_BOOTSTRAP_PASS)}</b>
+                            <span class="font-bold text-slate-600">Mot de passe actuel :</span>
+                            <b class="text-[#163829]">${E(curAcc.plainPass || DEFAULT_BOOTSTRAP_PASS)}</b>
                         </div>
-                        <div class="grid grid-cols-2 gap-2">
-                            <div><label>Personnaliser mon mot de passe</label><input id="acc-new-pass" type="text" autocomplete="new-password" placeholder="Laisser vide si inchangé" class="in"></div>
-                            <div><label>Confirmer mot de passe</label><input id="acc-conf-pass" type="text" autocomplete="new-password" placeholder="Répéter le mot de passe" class="in"></div>
+                        <div class="pt-1 border-t border-[#e2eae4]">
+                            <label>Personnaliser mon mot de passe (6 caractères min.)</label>
+                            <div class="flex gap-1.5">
+                                <input id="acc-new-pass" type="text" autocomplete="new-password" placeholder="Nouveau mot de passe personnalisé" class="in flex-1">
+                                <button type="button" class="btn btn-soft text-xs px-2.5 shrink-0" onclick="const p=generateAdminPassword(10);setInputValue('acc-new-pass',p);setInputValue('acc-conf-pass',p)">Générer</button>
+                            </div>
+                        </div>
+                        <div>
+                            <label>Confirmer le nouveau mot de passe</label>
+                            <input id="acc-conf-pass" type="text" autocomplete="new-password" placeholder="Confirmer" class="in">
+                        </div>
+                        <div class="p-2.5 rounded-xl bg-[#f4f8f5] border border-[#dce6df] space-y-1.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <div>
+                                    <div class="text-xs font-extrabold text-[#163829]">Connexion Face ID / Empreinte</div>
+                                    <div class="text-[11px] text-slate-600">${bioMap[curAcc.id] ? `Activé sur cet appareil (${E(bioMap[curAcc.id].enrolledAt || '')})` : (bioSupported ? 'Non activé sur cet appareil' : 'Disponible uniquement en HTTPS')}</div>
+                                </div>
+                                <div class="flex gap-1">
+                                    <button type="button" class="btn text-xs py-1 px-2.5" onclick="enrollAdminBiometric('${E(curAcc.id)}')">${bioMap[curAcc.id] ? 'Réenregistrer' : 'Activer'}</button>
+                                    ${bioMap[curAcc.id] ? `<button type="button" class="btn btn-soft text-xs py-1 px-2" onclick="revokeAdminBiometric('${E(curAcc.id)}')">Retirer</button>` : ''}
+                                </div>
+                            </div>
                         </div>
                         <button type="submit" class="btn w-full">Enregistrer mon compte</button>
                     </form>
 
-                    <div class="card space-y-2">
-                        <b>Comptes administrateurs (${s.admins.length})</b>
-                        <div class="space-y-1.5">
-                            ${s.admins.map(a => {
-                                const isMe = a.id === activeAdminId;
-                                const isEditing = a.id === editingAdminId;
-                                const hasBio = !!(bioMap[a.id] && bioMap[a.id].credentialId);
-                                const hasPhone = !!normalizePhone(a.telephone);
-                                const visiblePass = a.plainPass || DEFAULT_BOOTSTRAP_PASS;
-                                return `<div class="p-2.5 rounded-xl bg-[#f4f8f5] border ${isEditing ? 'border-[#1b4332]' : 'border-[#dce6df]'} text-xs space-y-1.5">
-                                    <div class="flex items-center justify-between gap-2">
-                                        <div class="min-w-0">
-                                            <div class="font-extrabold text-[#10231b]">${E(a.prenom)} ${E(a.nom)} ${isMe ? '<span class="text-[#2d6a4f]">(vous)</span>' : ''}</div>
-                                            <div class="text-slate-600">ID : <b>${E(a.identifiant)}</b> · Mot de passe : <b class="text-[#10231b]">${E(visiblePass)}</b> · ${E(a.email || 'sans mail')}${hasPhone ? ` · <b>${E(a.telephone)}</b>` : ''}</div>
-                                            <div class="text-[11px] ${hasBio ? 'text-[#1b4332] font-bold' : 'text-slate-500'}">${hasBio ? `Face ID / Empreinte activé sur ce téléphone (${E(bioMap[a.id].enrolledAt || '')})` : 'Face ID / Empreinte non activé sur ce téléphone'}</div>
-                                        </div>
-                                        <div class="flex items-center gap-1 shrink-0">
-                                            <button type="button" class="btn btn-soft text-[11px] py-1 px-2" onclick="startEditAdminAccount('${E(a.id)}')">Modifier</button>
-                                            ${!isMe && s.admins.length > 1 ? `<button type="button" class="btn btn-danger text-[11px] py-1 px-2" onclick="removeAdminAccount('${E(a.id)}')">Suppr.</button>` : ''}
-                                        </div>
-                                    </div>
-                                    <div class="flex flex-wrap gap-1.5 pt-1 border-t border-[#e2eae4]">
-                                        ${hasPhone ? `<button type="button" class="btn btn-soft text-[11px] py-1 px-2" onclick="sendAdminInviteSms('${E(a.id)}')">SMS</button>` : ''}
-                                        ${hasPhone ? `<button type="button" class="btn btn-soft text-[11px] py-1 px-2" onclick="sendAdminInviteWhatsapp('${E(a.id)}')">WhatsApp</button>` : ''}
-                                        <button type="button" class="btn btn-soft text-[11px] py-1 px-2" onclick="sendAdminInviteEmail('${E(a.id)}')">Mail</button>
-                                        ${bioSupported
-                                            ? `<button type="button" class="btn ${hasBio ? 'btn-soft' : ''} text-[11px] py-1 px-2.5" onclick="enrollAdminBiometric('${E(a.id)}')">${hasBio ? 'Renouveler Face ID / Empreinte' : 'Activer Face ID / Empreinte'}</button>`
-                                            : `<span class="text-[11px] text-slate-400">Biométrie non disponible ici (HTTPS requis)</span>`}
-                                        ${hasBio ? `<button type="button" class="btn btn-soft text-[11px] py-1 px-2" onclick="revokeAdminBiometric('${E(a.id)}')">Désactiver</button>` : ''}
-                                    </div>
-                                </div>`;
-                            }).join('')}
-                        </div>
-                    </div>
-
                     ${editBoxHtml}
 
+                    <div class="card space-y-2">
+                        <div class="flex items-center justify-between">
+                            <b>Administrateurs autorisés (${s.admins.length})</b>
+                        </div>
+                        ${s.admins.map(a => {
+                            const hasBio = !!bioMap[a.id];
+                            return `<div class="p-2.5 rounded-xl bg-[#f4f8f5] border border-[#dce6df] space-y-1.5 text-xs">
+                                <div class="flex items-center justify-between gap-2">
+                                    <div class="min-w-0">
+                                        <div><b>${E(a.prenom)} ${E(a.nom)}</b> ${a.id === activeAdminId ? '<span class="text-[#1b4332] font-extrabold">(Connecté)</span>' : ''} ${hasBio ? '<span class="text-[#2d6a4f] font-extrabold">· Face ID</span>' : ''}</div>
+                                        <div class="text-slate-600 truncate">ID : <b>${E(a.identifiant)}</b> · ${E(a.email)}</div>
+                                        <div class="text-slate-600">Mot de passe : <b>${E(a.plainPass || DEFAULT_BOOTSTRAP_PASS)}</b>${a.telephone ? ` · Tél : ${E(a.telephone)}` : ''}</div>
+                                    </div>
+                                    <div class="flex items-center gap-1 shrink-0">
+                                        <button type="button" class="btn btn-soft py-1 px-2 text-xs" onclick="startEditAdminAccount('${E(a.id)}')">Modifier</button>
+                                        ${a.id !== activeAdminId ? `<button type="button" class="btn btn-soft py-1 px-2 text-xs" onclick="removeAdminAccount('${E(a.id)}')">Suppr.</button>` : ''}
+                                    </div>
+                                </div>
+                                <div class="flex flex-wrap gap-1.5 pt-1 border-t border-[#e2eae4]">
+                                    <button type="button" class="btn btn-soft py-1 px-2 text-[11px]" onclick="sendAdminInviteSms('${E(a.id)}')">SMS accès</button>
+                                    <button type="button" class="btn btn-soft py-1 px-2 text-[11px]" onclick="sendAdminInviteWhatsapp('${E(a.id)}')">WhatsApp accès</button>
+                                    <button type="button" class="btn btn-soft py-1 px-2 text-[11px]" onclick="sendAdminInviteEmail('${E(a.id)}')">Mail accès</button>
+                                </div>
+                            </div>`;
+                        }).join('')}
+                    </div>
+
                     <form onsubmit="addAdminAccount(event)" class="card space-y-2">
-                        <b>Ajouter un administrateur</b>
+                        <b>Créer un compte administrateur</b>
                         <div class="grid grid-cols-2 gap-2">
                             <input id="new-adm-pre" required placeholder="Prénom" class="in">
                             <input id="new-adm-nom" required placeholder="Nom" class="in">
-                        </div>
-                        <div class="grid grid-cols-2 gap-2">
-                            <input id="new-adm-login" placeholder="Identifiant (auto)" autocapitalize="none" autocorrect="off" class="in" oninput="this.value=toCleanLogin(this.value)">
                             <input id="new-adm-mail" type="email" required placeholder="Adresse mail" class="in">
+                            <input id="new-adm-tel" type="tel" placeholder="Téléphone (SMS / WhatsApp)" class="in">
+                            <input id="new-adm-login" placeholder="Identifiant (auto)" autocapitalize="none" autocorrect="off" class="in" oninput="this.value=toCleanLogin(this.value)">
+                            <div class="flex gap-1">
+                                <input id="new-adm-pass" type="text" required minlength="6" placeholder="Mot de passe" class="in flex-1">
+                                <button type="button" class="btn btn-soft text-xs px-2 shrink-0" onclick="setInputValue('new-adm-pass', generateAdminPassword(10))">Générer</button>
+                            </div>
                         </div>
-                        <input id="new-adm-tel" type="tel" placeholder="Téléphone (SMS / WhatsApp)" class="in">
-                        <div class="flex gap-1.5">
-                            <input id="new-adm-pass" type="text" required autocomplete="new-password" placeholder="Mot de passe (6 car. min.)" class="in flex-1">
-                            <button type="button" class="btn btn-soft text-xs px-2.5 shrink-0" onclick="setInputValue('new-adm-pass',generateAdminPassword(10))">Générer</button>
-                        </div>
-                        <button type="submit" class="btn btn-accent w-full">Créer le compte admin</button>
+                        <button type="submit" class="btn w-full">Créer le compte administrateur</button>
                     </form>
                 `;
             },
             regl() {
-                const curTpl = getHunterSmsTemplate();
-                const curUrl = getHunterAppUrl();
-                $('v-regl').innerHTML = `<div class="card"><label>Nom de l’ACCA</label><input class="in" value="${E(s.name)}" oninput="s.name=this.value;save();$('ttl').textContent=s.name"><label>Saison (ex. 2026-2027)</label><input class="in" value="${E(s.seasonLabel || '')}" oninput="s.seasonLabel=this.value;save();updateHeaderDateHighlight()"><div class="grid grid-cols-2 gap-2"><div><label>Début de saison</label><input type="date" class="in" value="${E(s.season)}" onchange="s.season=this.value;save();render()"></div><div><label>Fin de saison</label><input type="date" class="in" value="${E(s.seasonEnd || '2027-02-28')}" onchange="s.seasonEnd=this.value;save();render()"></div></div><label>Seuil d’alerte bagues restantes</label><input type="number" min="0" class="in" value="${E(s.bagAlertThreshold ?? 2)}" onchange="s.bagAlertThreshold=Math.max(0,parseInt(this.value,10)||0);save();render()"><label class="flex items-center gap-2 mt-3 cursor-pointer"><input type="checkbox" ${s.showMosset ? 'checked' : ''} onchange="s.showMosset=this.checked;syncMossetLayer();save()"><span>Afficher le contour de Mosset sur la carte</span></label><label class="flex items-center gap-2 mt-2 cursor-pointer"><input type="checkbox" ${s.hideUntilZoneSelected ? 'checked' : ''} onchange="s.hideUntilZoneSelected=this.checked;save();render()"><span>Masquer les postes sans zone sélectionnée</span></label><label class="flex items-center gap-2 mt-2 cursor-pointer"><input type="checkbox" ${s.filterBySelectedZone ? 'checked' : ''} onchange="s.filterBySelectedZone=this.checked;save();render()"><span>Filtrer les postes sur la zone choisie</span></label><label class="flex items-center gap-2 mt-2 cursor-pointer"><input type="checkbox" ${s.showAllZones ? 'checked' : ''} onchange="s.showAllZones=this.checked;save();zones();render()"><span>Afficher toutes les zones sur la carte</span></label></div>
-                <div class="card space-y-2">
-                    <b>Modèle SMS chasseurs (modifiable pour tous)</b>
-                    <p class="text-xs text-slate-500">Modifiez librement le texte envoyé par SMS / WhatsApp aux chasseurs. Le lien de l'application chasseur est déjà configuré.</p>
-                    <label>Adresse de l'application chasseur ({url})</label>
-                    <input id="sms-url-input" type="url" class="in text-xs font-bold" value="${E(curUrl)}" oninput="s.hunterAppUrl=this.value.trim()||DEFAULT_HUNTER_APP_URL;save();if($('sms-tpl-preview'))$('sms-tpl-preview').textContent=buildSampleHunterSms($('sms-tpl-input').value)">
-                    <label>Texte du message SMS</label>
-                    <textarea id="sms-tpl-input" rows="5" class="in text-xs" oninput="s.hunterSmsTemplate=this.value;save();if($('sms-tpl-preview'))$('sms-tpl-preview').textContent=buildSampleHunterSms(this.value)">${E(curTpl)}</textarea>
-                    <div class="flex flex-wrap gap-1">
-                        <button type="button" class="btn btn-soft text-[11px] py-1 px-2" onclick="insertSmsVariable('{prenom}')">+ Prénom</button>
-                        <button type="button" class="btn btn-soft text-[11px] py-1 px-2" onclick="insertSmsVariable('{nom}')">+ Nom</button>
-                        <button type="button" class="btn btn-soft text-[11px] py-1 px-2" onclick="insertSmsVariable('{identifiant}')">+ Identifiant</button>
-                        <button type="button" class="btn btn-soft text-[11px] py-1 px-2" onclick="insertSmsVariable('{pin}')">+ PIN</button>
-                        <button type="button" class="btn btn-soft text-[11px] py-1 px-2" onclick="insertSmsVariable('{url}')">+ Lien appli</button>
+                const start = s.season || '2026-09-13';
+                const end = s.seasonEnd || '2027-02-28';
+                const currentTpl = getHunterSmsTemplate();
+                const currentUrl = getHunterAppUrl();
+                $('v-regl').innerHTML = `<div class="card space-y-2"><b>Association &amp; saison</b>
+                    <label>Nom de l’ACCA</label><input class="in" value="${E(s.name)}" oninput="s.name=this.value;save();$('ttl').textContent=this.value">
+                    <label>Nom de la saison en cours</label><input class="in" value="${E(s.seasonLabel || '2026-2027')}" oninput="s.seasonLabel=this.value;save();updateHeaderDateHighlight()">
+                    <div class="grid grid-cols-2 gap-2">
+                        <div><label>Ouverture saison</label><input type="date" class="in" value="${E(start)}" onchange="s.season=this.value;save()"></div>
+                        <div><label>Clôture saison</label><input type="date" class="in" value="${E(end)}" onchange="s.seasonEnd=this.value;save()"></div>
                     </div>
-                    <div class="p-2.5 rounded-xl bg-[#f4f8f5] border border-[#dce6df] text-xs space-y-1">
-                        <div class="font-extrabold text-[#163829]">Aperçu du SMS :</div>
-                        <pre id="sms-tpl-preview" class="whitespace-pre-wrap font-sans text-[#10231b] m-0">${E(buildSampleHunterSms(curTpl))}</pre>
+                    <label>Seuil d’alerte bagues restantes</label><input type="number" min="0" class="in" value="${E(s.bagAlertThreshold ?? 2)}" onchange="s.bagAlertThreshold=Math.max(0,parseInt(this.value,10)||0);save()">
+                    <button type="button" class="btn btn-danger w-full text-xs" onclick="endCurrentSeason()">Terminer la saison en cours (${E(s.seasonLabel || '2026-2027')})</button>
+                </div>
+                <div class="card space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <b>Modèle SMS &amp; lien App Chasseur</b>
+                        <button type="button" class="btn btn-soft text-xs py-1 px-2" onclick="resetSmsTemplateToDefault()">Défaut</button>
+                    </div>
+                    <p class="text-xs text-slate-600">Personnalisez le message envoyé par SMS ou WhatsApp aux chasseurs (onglet Équipe). Cliquez sur une balise pour l’insérer :</p>
+                    <label>Lien de l’application Chasseurs ({url})</label>
+                    <input id="sms-url-input" type="url" class="in text-xs" value="${E(currentUrl)}" oninput="saveSmsTemplateFromSettings(false)" placeholder="https://acca-mosset-chasseurs.vercel.app/">
+                    <div class="flex flex-wrap gap-1 pt-1">
+                        ${['{prenom}', '{nom}', '{identifiant}', '{pin}', '{url}', '{acca}'].map(tok => `<button type="button" class="btn btn-soft text-[11px] py-1 px-2" onclick="insertSmsVariable('${tok}')">${tok}</button>`).join('')}
+                    </div>
+                    <label>Texte du message SMS / WhatsApp</label>
+                    <textarea id="sms-tpl-input" rows="5" class="in text-xs" oninput="saveSmsTemplateFromSettings(false)">${E(currentTpl)}</textarea>
+                    <div class="p-2.5 rounded-xl bg-[#f4f8f5] border border-[#dce6df] space-y-1">
+                        <div class="text-[11px] font-extrabold text-[#163829]">Aperçu sur téléphone :</div>
+                        <pre id="sms-tpl-preview" class="text-[11px] text-slate-700 whitespace-pre-wrap font-sans m-0">${E(buildSampleHunterSms(currentTpl))}</pre>
+                    </div>
+                    <div class="flex items-center justify-between gap-2">
+                        <button type="button" class="btn text-xs flex-1" onclick="saveSmsTemplateFromSettings(true)">Enregistrer le modèle SMS</button>
                     </div>
                     <div id="sms-tpl-status" class="text-xs font-extrabold text-[#1b4332]"></div>
-                    <div class="flex gap-2">
-                        <button type="button" class="btn flex-1 text-xs" onclick="saveSmsTemplateFromSettings(true)">Enregistrer le modèle</button>
-                        <button type="button" class="btn btn-soft text-xs" onclick="resetSmsTemplateToDefault()">Réinitialiser</button>
+                </div>
+                <div class="card space-y-2">
+                    <b>Application Chasseur &amp; synchronisation</b>
+                    <p class="text-xs text-slate-600">Générez la page dédiée aux chasseurs ou forcez la synchronisation hors ligne / en ligne.</p>
+                    <div class="flex flex-wrap gap-2">
+                        <button type="button" class="btn flex-1 text-xs" onclick="openHunterAppPreview()">Ouvrir App Chasseur</button>
+                        <button type="button" class="btn btn-soft flex-1 text-xs" onclick="downloadHunterAppFile()">Télécharger chasseurs.html</button>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <button type="button" class="btn btn-soft flex-1 text-xs" onclick="toggleOnlineMode()">${manualOfflineMode ? 'Repasser en ligne' : 'Activer mode hors ligne'}</button>
+                        <button type="button" class="btn btn-soft flex-1 text-xs" onclick="forceSyncNow()">Synchroniser maintenant</button>
                     </div>
                 </div>
-                <div class="card space-y-2"><b>Application Chasseur</b><p class="text-xs text-slate-500">Consignes de sécurité, déclaration de prélèvement, liste de l’équipe et fiches profil avec historique.</p><div class="flex gap-2"><button type="button" class="btn flex-1 text-xs" onclick="openHunterAppPreview()">Ouvrir aperçu</button><button type="button" class="btn btn-soft flex-1 text-xs" onclick="downloadHunterAppFile()">Télécharger chasseurs.html</button></div></div>
-                <div class="card space-y-2"><b>Installation &amp; Mode en ligne / Hors ligne</b><p class="text-xs text-slate-500">Données enregistrées sur l’appareil, synchronisées avec Firebase et mises en cache pour le mode hors-ligne (en HTTPS).</p><button class="btn w-full" onclick="triggerInstallApp()">Installer l'application sur le téléphone</button><button class="btn btn-soft w-full" onclick="toggleOnlineMode()">${manualOfflineMode ? 'Repasser en mode en ligne' : 'Passer en mode hors ligne'}</button><button class="btn btn-soft w-full" onclick="forceSyncNow()">Synchroniser maintenant</button><button class="btn btn-soft w-full" onclick="backup()">Sauvegarder (.json)</button><label class="btn btn-soft block text-center cursor-pointer">Restaurer (.json)<input type="file" accept=".json" class="hidden" onchange="restore(this)"></label></div>
-                <button class="btn btn-danger w-full" onclick="if(confirm('Tout effacer sur cet appareil ?')){localStorage.removeItem(K);localStorage.removeItem(PENDING_PUSH_KEY);location.reload()}">Tout réinitialiser</button>`;
+                <div class="card space-y-2"><b>Sauvegarde &amp; restauration</b>
+                    <button class="btn w-full" onclick="exp()">Télécharger sauvegarde JSON</button>
+                    <label>Restaurer un fichier JSON</label><input type="file" accept=".json" onchange="imp(this)">
+                    <button class="btn btn-danger w-full" onclick="if(confirm('Effacer toutes les données ?')){localStorage.removeItem(K);location.reload()}">Réinitialiser</button>
+                </div>`;
             }
         };
 
         function addH(e) {
             e.preventDefault();
+            const id = 'h' + Date.now();
             const nom = $('hn').value.trim();
             const prenom = $('hp').value.trim();
             const telephone = $('htel').value.trim();
-            const customLogin = toCleanLogin($('hlogin').value);
-            const customPin = $('hpin').value.replace(/\D/g, '');
-            const id = 'u' + Date.now();
+            const identifiant = toCleanLogin($('hlogin').value) || slugifyLogin(prenom, nom, id);
+            const rawPin = $('hpin').value.replace(/\D/g, '');
+            const pin = rawPin.length >= 4 ? rawPin.slice(0, 6) : randomPin4();
             s.hunters.push({
-                id,
-                nom,
-                prenom,
-                telephone,
+                id, nom, prenom, telephone,
                 inviteSentAt: '',
-                identifiant: customLogin || slugifyLogin(prenom, nom, id),
-                pin: customPin.length >= 4 ? customPin.slice(0, 6) : randomPin4(),
+                identifiant, pin,
                 permis: $('hperm').value.trim(),
                 email: $('hmail').value.trim(),
                 adresse: $('hadr').value.trim(),
                 role: normalizeRoleLabel($('hr').value),
-                permisPhoto: PH || '',
+                permisPhoto: PH,
                 present: false
             });
             PH = '';
+            e.target.reset();
             save();
             render();
         }
@@ -4046,54 +4367,52 @@ CFG.team.forEach(h => {
         function editH(id) {
             const h = H(id);
             if (!h) return;
-            const curRole = normalizeRoleLabel(h.role);
             PH = h.permisPhoto || '';
-            const seasonCount = getHunterSeasonKills(h).length;
-            M(`<div class="flex items-center justify-between gap-2">
-                <h3 class="font-extrabold text-base">Modifier chasseur</h3>
-                <input id="eh-scan-inp" type="file" accept="image/*" capture="environment" class="hidden" onchange="scanPermisFile(this,'eh-','eh-scan-img','eh-scan-st','eh-scan-raw')">
+            M(`<h3 class="font-extrabold text-base">Modifier chasseur</h3>
+            <div class="flex items-center justify-between gap-2 my-1">
+                <input id="eh-scan-inp" type="file" accept="image/*" capture="environment" class="hidden" onchange="scanPermisFile(this,'eh','eh-scan-img','eh-scan-st','eh-scan-raw')">
                 <button type="button" class="btn btn-soft text-xs py-1.5 px-2.5" onclick="$('eh-scan-inp').click()">Scanner permis</button>
+                <span id="eh-scan-st" class="text-[11px] font-bold text-[#1b4332]"></span>
             </div>
-            <div class="text-xs font-bold text-slate-600 mt-1">Gibiers prélevés cette saison : <b>${seasonCount}</b></div>
-            <div id="eh-scan-st" class="text-[11px] text-slate-500"></div>
-            <img id="eh-scan-img" src="${E(PH)}" onclick="big(this.src)" class="${PH ? '' : 'hidden'} w-full h-32 object-cover rounded-xl border mt-1">
+            <img id="eh-scan-img" src="${E(PH)}" onclick="big(this.src)" class="${PH ? '' : 'hidden'} w-full h-24 object-cover rounded-xl border">
             <div class="grid grid-cols-2 gap-2">
-                <div><label>Nom</label><input id="eh-n" class="in" value="${E(h.nom)}"></div>
-                <div><label>Prénom</label><input id="eh-p" class="in" value="${E(h.prenom)}"></div>
+                <div><label>Nom</label><input id="ehn" class="in" value="${E(h.nom)}"></div>
+                <div><label>Prénom</label><input id="ehp" class="in" value="${E(h.prenom)}"></div>
+                <div>
+                    <label>Téléphone</label>
+                    <div class="flex gap-1">
+                        <input id="ehtel" type="tel" class="in flex-1" value="${E(h.telephone || '')}">
+                        <button type="button" class="btn btn-soft px-2.5 text-xs shrink-0" onclick="pickContactForForm('eh')">Contacts</button>
+                    </div>
+                </div>
+                <div><label>N° de permis</label><input id="ehperm" class="in" value="${E(h.permis)}"></div>
+                <div><label>Adresse mail (facultatif)</label><input id="ehmail" type="email" class="in" value="${E(h.email)}"></div>
+                <div><label>Adresse</label><input id="ehadr" class="in" value="${E(h.adresse)}"></div>
+                <div><label>Identifiant Chasseur</label><input id="ehlogin" autocapitalize="none" autocorrect="off" class="in" oninput="this.value=toCleanLogin(this.value)" value="${E(h.identifiant || '')}"></div>
+                <div><label>Code PIN</label><input id="ehpin" maxlength="6" class="in" value="${E(h.pin || '')}"></div>
             </div>
-            <div class="grid grid-cols-2 gap-2">
-                <div><label>Téléphone</label><div class="flex gap-1"><input id="eh-tel" type="tel" class="in flex-1" value="${E(h.telephone || '')}"><button type="button" class="btn btn-soft px-2.5 text-xs shrink-0" onclick="pickContactForForm('eh-')">Contacts</button></div></div>
-                <div><label>Identifiant</label><input id="eh-login" autocapitalize="none" autocorrect="off" class="in" oninput="this.value=toCleanLogin(this.value)" value="${E(h.identifiant || '')}"></div>
-            </div>
-            <div class="grid grid-cols-2 gap-2">
-                <div><label>Code PIN</label><div class="flex gap-1"><input id="eh-pin" maxlength="6" class="in" value="${E(h.pin || '')}"><button type="button" class="btn btn-soft px-2 text-xs" onclick="$('eh-pin').value=randomPin4()">Auto</button></div></div>
-                <div><label>N° de permis</label><input id="eh-perm" class="in" value="${E(h.permis || '')}"></div>
-            </div>
-            <div class="grid grid-cols-2 gap-2">
-                <div><label>Adresse mail (facultatif)</label><input id="eh-mail" type="email" class="in" value="${E(h.email || '')}"></div>
-                <div><label>Adresse</label><input id="eh-adr" class="in" value="${E(h.adresse || '')}"></div>
-            </div>
-            <div><label>Rôle (selon jours de chasse)</label><select id="eh-r" class="in">${ROLES.map(r => `<option ${curRole == r ? 'selected' : ''}>${E(r)}</option>`).join('')}</select></div>
-            <textarea id="eh-scan-raw" rows="2" class="hidden in text-xs mt-1"></textarea>
-            <div class="flex gap-2 pt-2">
-                <button class="btn btn-soft ml-auto" onclick="PH='';closeM()">Annuler</button>
-                <button class="btn" onclick="saveEditH('${E(id)}')">Enregistrer</button>
+            <label>Rôle</label><select id="ehr" class="in">${ROLES.map(r => `<option ${normalizeRoleLabel(h.role) == r ? 'selected' : ''}>${E(r)}</option>`).join('')}</select>
+            <textarea id="eh-scan-raw" rows="2" class="hidden in text-xs"></textarea>
+            <div class="flex gap-2 pt-3">
+                ${PH ? `<button type="button" class="btn btn-danger text-xs" onclick="PH='';$('eh-scan-img').classList.add('hidden')">Retirer photo</button>` : ''}
+                <button type="button" class="btn btn-soft ml-auto" onclick="closeM()">Annuler</button>
+                <button type="button" class="btn" onclick="saveEditH('${E(id)}')">Enregistrer</button>
             </div>`);
         }
 
         function saveEditH(id) {
             const h = H(id);
             if (!h) return;
-            h.nom = $('eh-n').value.trim() || h.nom;
-            h.prenom = $('eh-p').value.trim() || h.prenom;
-            h.telephone = $('eh-tel').value.trim();
-            h.identifiant = toCleanLogin($('eh-login').value) || slugifyLogin(h.prenom, h.nom, h.id);
-            const pinVal = $('eh-pin').value.replace(/\D/g, '');
-            if (pinVal.length >= 4) h.pin = pinVal.slice(0, 6);
-            h.permis = $('eh-perm').value.trim();
-            h.email = $('eh-mail').value.trim();
-            h.adresse = $('eh-adr').value.trim();
-            h.role = normalizeRoleLabel($('eh-r').value);
+            h.nom = $('ehn').value.trim();
+            h.prenom = $('ehp').value.trim();
+            h.telephone = $('ehtel').value.trim();
+            h.identifiant = toCleanLogin($('ehlogin').value) || slugifyLogin(h.prenom, h.nom, h.id);
+            const cleanPin = $('ehpin').value.replace(/\D/g, '');
+            h.pin = cleanPin.length >= 4 ? cleanPin.slice(0, 6) : (h.pin || randomPin4());
+            h.permis = $('ehperm').value.trim();
+            h.email = $('ehmail').value.trim();
+            h.adresse = $('ehadr').value.trim();
+            h.role = normalizeRoleLabel($('ehr').value);
             h.permisPhoto = PH;
             PH = '';
             closeM();
@@ -4103,14 +4422,24 @@ CFG.team.forEach(h => {
 
         function tp(id) {
             const h = H(id);
-            if (!h) return;
             h.present = !h.present;
+            if (!h.present) {
+                const a = day().as;
+                for (const k in a) if (a[k] == id) delete a[k];
+                day().trackers = (day().trackers || []).filter(t => t.hunterId != id);
+            }
+            battueSaveBanner = '';
             save();
             render();
         }
 
         function allP(v) {
-            s.hunters.forEach(h => { h.present = !!v; });
+            s.hunters.forEach(h => h.present = !!v);
+            if (!v) {
+                day().as = {};
+                day().trackers = [];
+            }
+            battueSaveBanner = '';
             save();
             render();
         }
@@ -4121,131 +4450,111 @@ CFG.team.forEach(h => {
             Object.values(s.battues).forEach(rec => {
                 if (!rec) return;
                 if (rec.as) for (const k in rec.as) if (rec.as[k] == id) delete rec.as[k];
-                if (rec.trackers) rec.trackers = rec.trackers.filter(t => t.hunterId != id);
-                if (rec.sessions) Object.values(rec.sessions).forEach(sess => {
-                    if (!sess) return;
-                    if (sess.as) for (const k in sess.as) if (sess.as[k] == id) delete sess.as[k];
-                    if (sess.trackers) sess.trackers = sess.trackers.filter(t => t.hunterId != id);
-                });
+                if (rec.sessions) {
+                    Object.values(rec.sessions).forEach(sess => {
+                        if (!sess) return;
+                        if (sess.as) for (const k in sess.as) if (sess.as[k] == id) delete sess.as[k];
+                        if (Array.isArray(sess.trackers)) sess.trackers = sess.trackers.filter(t => t.hunterId != id);
+                    });
+                }
             });
             save();
             render();
         }
 
-        function kform(prePid = '', preHid = '') {
+        function kform(pid = '', hid = '') {
             PH = '';
-            const a = day().as || {};
-            const defPid = prePid || Object.keys(a).find(k => a[k]) || '';
-            const defHid = preHid || (defPid ? a[defPid] : '') || '';
-            const defSrc = gs == 'O' ? 'O' : 'A';
-            M(`<h3 class="font-extrabold text-base">Déclarer un prélèvement</h3>
-            <label>Espèce</label><select id="ks" class="in" onchange="syncKillCode()">${ANI.map(([n, c]) => `<option value="${E(n)}" data-c="${E(c)}">${E(n)}${c ? ` (${E(c)})` : ''}</option>`).join('')}</select>
-            <div id="k-src-wrap"><label>Attribution (hors Sanglier)</label><select id="ksrc" class="in"><option value="A" ${defSrc == 'A' ? 'selected' : ''}>ACCA</option><option value="O" ${defSrc == 'O' ? 'selected' : ''}>ONF</option></select></div>
-            <div id="k-code-wrap"><label>Code bracelet / espèce</label><select id="kc" class="in">${BR.map(([c, l]) => `<option value="${E(c)}">${E(c)} – ${E(l)}</option>`).join('')}</select></div>
-            <label>Chasseur (tireur)</label><select id="kh" class="in"><option value="">—</option>${s.hunters.map(h => `<option value="${E(h.id)}" ${h.id == defHid ? 'selected' : ''}>${E(hn(h))}</option>`).join('')}</select>
-            <label>Poste</label><select id="kp" class="in"><option value="">—</option>${s.postes.map(p => `<option value="${E(p.id)}" ${p.id == defPid ? 'selected' : ''}>${E(p.numero)} ${E(p.nom)}</option>`).join('')}</select>
-            <div class="grid grid-cols-2 gap-2"><div><label>N° bague</label><input id="kb" class="in"></div><div><label>Poids (kg)</label><input id="kw" type="number" step="0.1" class="in"></div></div>
-            <label>Photo</label><input type="file" accept="image/*" onchange="photo(this,'ki')"><img id="ki" onclick="big(this.src)" class="hidden w-full h-36 object-cover rounded mt-1">
-            <div class="flex gap-2 pt-2"><button class="btn btn-soft ml-auto" onclick="closeM()">Annuler</button><button class="btn btn-accent" onclick="saveK()">Enregistrer</button></div>`);
-            syncKillCode();
-        }
-
-        function syncKillCode() {
-            const sel = $('ks');
-            if (!sel) return;
-            const isBoar = sel.value == 'Sanglier';
-            const codeWrap = $('k-code-wrap');
-            const srcWrap = $('k-src-wrap');
-            if (codeWrap) codeWrap.classList.toggle('hidden', isBoar);
-            if (srcWrap) srcWrap.classList.toggle('hidden', isBoar);
-            const opt = sel.options[sel.selectedIndex];
-            const c = opt ? opt.getAttribute('data-c') : '';
-            if (c && $('kc')) $('kc').value = c;
+            const prePost = s.postes.find(x => x.id == pid);
+            const prePostLbl = prePost ? (prePost.numero + ' ' + prePost.nom).trim() : '';
+            const resolvedHid = hid || (pid ? (day().as[pid] || '') : '');
+            M(`<h3 class="font-extrabold text-base">Déclarer un prélèvement (${sessLabel(SESS)})</h3>
+            <label>Bague / attribution</label><select id="ksrc" class="in"><option value="A">ACCA</option><option value="O">ONF</option></select>
+            <label>Date</label><input id="kd" type="date" class="in" value="${D}">
+            <label>Espèce</label><select id="ks" class="in" onchange="$('kc').value=this.selectedOptions[0].dataset.c">${ANI.map(([a, c]) => `<option data-c="${c}">${E(a)}</option>`).join('')}</select>
+            <label>Bague</label><select id="kc" class="in"><option value="">Aucune (Sanglier)</option>${BR.map(([c, l]) => `<option value="${c}">${c} – ${E(l)}</option>`).join('')}</select>
+            <label>Numéro de bague</label><input id="kb" class="in">
+            <label>Poste</label><select id="kp" class="in"><option value="">—</option>${s.postes.map(p => { const lbl = (p.numero + ' ' + p.nom).trim(); return `<option data-pid="${E(p.id)}" ${p.id == pid || lbl == prePostLbl ? 'selected' : ''}>${E(lbl)}</option>`; }).join('')}</select>
+            <label>Tireur</label><select id="kt" class="in"><option value="">—</option>${s.hunters.map(h => `<option data-hid="${E(h.id)}" ${h.id == resolvedHid ? 'selected' : ''}>${E(hn(h))}</option>`).join('')}</select>
+            <label>Poids (kg)</label><input id="kw" type="number" class="in">
+            <label>Photo</label><input type="file" accept="image/*" onchange="photo(this,'ki')"><img id="ki" onclick="big(this.src)" class="hidden w-full h-40 object-cover rounded mt-1">
+            <div class="flex gap-2 pt-3"><button class="btn btn-soft ml-auto" onclick="closeM()">Annuler</button><button class="btn btn-accent" onclick="saveK()">Enregistrer</button></div>`);
         }
 
         function saveK() {
             const sp = $('ks').value;
-            const isBoar = sp == 'Sanglier';
-            const hid = $('kh').value;
-            const h = H(hid);
-            const pid = $('kp').value;
-            const p = s.postes.find(x => x.id == pid);
-            if (isBoar) {
+            const c = sp == 'Sanglier' ? '' : $('kc').value;
+            const src = $('ksrc').value;
+            const pSel = $('kp');
+            const tSel = $('kt');
+            const pid = pSel && pSel.selectedOptions[0] ? (pSel.selectedOptions[0].dataset.pid || '') : '';
+            const hid = tSel && tSel.selectedOptions[0] ? (tSel.selectedOptions[0].dataset.hid || '') : '';
+            if (c) {
+                const f = src == 'O' ? 'o' : 'q';
+                const q = s.tags.find(x => x.c == c)[f];
+                const u = s.kills.filter(x => x.code == c && x.src == src && x.sp != 'Sanglier' && x.date >= s.season).length;
+                if (u >= q && !confirm('Quota ' + (src == 'O' ? 'ONF' : 'ACCA') + ' atteint pour ' + c + '. Continuer ?')) return;
+            }
+            if (sp == 'Sanglier') {
                 s.boarSeasonTotal = (Number(s.boarSeasonTotal) || 0) + 1;
             }
-            s.kills.push({
-                id: 'k' + Date.now(),
-                date: D,
-                session: SESS,
-                src: isBoar ? 'S' : (($('ksrc') && $('ksrc').value) || 'A'),
-                sp,
-                code: isBoar ? '' : (($('kc') && $('kc').value) || ''),
-                hunterId: hid,
-                posteId: pid,
-                tireur: hn(h),
-                poste: p ? p.numero + ' ' + p.nom : '',
-                br: $('kb').value,
-                w: $('kw').value,
-                photo: PH
-            });
+            s.kills.push({ id: 'k' + Date.now(), date: $('kd').value, session: SESS, src, sp, code: c, br: $('kb').value, posteId: pid, poste: pSel.value, hunterId: hid, tireur: tSel.value, w: $('kw').value, photo: PH });
             closeM();
             save();
             render();
         }
 
-        const kcard = k => `<div class="card flex gap-2 items-center"><div class="flex-1 text-xs"><b>${E(k.sp)}</b> ${k.code ? `(${E(k.code)})` : ''} ${k.br ? 'n°' + E(k.br) : ''} · ${fd(k.date)} · ${E(sessLabel(k.session || '1'))}${k.tireur ? ' · ' + E(k.tireur) : ''}${k.poste ? ' · ' + E(k.poste) : ''}${k.w ? ' · ' + E(k.w) + ' kg' : ''}</div>${k.photo ? `<img src="${E(k.photo)}" onclick="big(this.src)" class="w-14 h-12 object-cover rounded shrink-0">` : ''}<button onclick="delK('${E(k.id)}')" class="text-slate-400 px-1 np">✕</button></div>`;
-
         function delK(id) {
-            if (!confirm('Supprimer ?')) return;
-            const target = s.kills.find(x => x.id == id);
-            if (target && target.sp == 'Sanglier') {
+            if (!confirm('Supprimer ce prélèvement ?')) return;
+            const target = s.kills.find(k => k && k.id == id);
+            if (target && target.sp == 'Sanglier' && (Number(s.boarSeasonTotal) || 0) > 0) {
                 s.boarSeasonTotal = Math.max(0, (Number(s.boarSeasonTotal) || 0) - 1);
             }
-            s.kills = s.kills.filter(x => x.id != id);
+            s.kills = s.kills.filter(k => k && k.id != id);
             save();
             render();
         }
 
-        function backup() {
+        const kcard = k => `<div class="card flex gap-2 items-center"><div class="flex-1"><b>${E(k.sp)}</b> <span class="text-xs px-1.5 py-0.5 rounded bg-[#eef4f0] text-[#163829]">${k.src == 'O' ? 'ONF' : 'ACCA'}</span> ${k.code ? `<span class="text-xs px-1.5 py-0.5 rounded bg-[#f3ead8] text-[#9a5b13]">${E(k.code)}${k.br ? ' n°' + E(k.br) : ''}</span>` : ''}<div class="text-xs text-slate-500">${fd(k.date)} · ${sessLabel(k.session || '1')}${k.poste ? ' · ' + E(k.poste) : ''}${k.tireur ? ' · ' + E(k.tireur) : ''}${k.w ? ' · ' + E(k.w) + ' kg' : ''}</div></div>${k.photo ? `<img src="${E(k.photo)}" onclick="big(this.src)" class="w-16 h-12 object-cover rounded">` : ''}<button onclick="delK('${E(k.id)}')">Suppr.</button></div>`;
+
+        const exp = () => {
             const a = document.createElement('a');
             a.href = URL.createObjectURL(new Blob([JSON.stringify(s, null, 2)], { type: 'application/json' }));
-            a.download = `ACCA_Mosset_${D}.json`;
+            a.download = 'acca-mosset-' + D + '.json';
             a.click();
-        }
+        };
 
-        function restore(inp) {
-            const f = inp.files[0];
-            if (!f) return;
+        function imp(i) {
             const r = new FileReader();
             r.onload = e => {
                 try {
-                    s = normalizeState(JSON.parse(e.target.result));
+                    const loaded = JSON.parse(e.target.result);
+                    s = normalizeState(loaded);
                     save();
-                    zones();
                     render();
-                    alert('Restauré.');
-                } catch (err) {
+                    alert('Importation réussie.');
+                } catch {
                     alert('Fichier invalide.');
                 }
             };
-            r.readAsText(f);
+            r.readAsText(i.files[0]);
         }
 
-        injectWebManifest();
         $('dt').value = D;
-        $('dt').onchange = e => {
-            if (!e.target.value) return;
-            applyDateChange(e.target.value);
-        };
-        initMap();
-        go('carte');
-        applySavedLoginFormPrefill();
-        ensureDefaultAdminHashes();
-        syncAuthGateUi();
-        setFbBadge(isOnlineNow() ? (pendingCloudPush ? 'En attente' : '● En ligne') : 'Hors-ligne', false);
-        if (isOnlineNow() && pendingCloudPush) {
-            save(true);
+        $('dt').onchange = e => applyDateChange(e.target.value);
+        $('ses-sel').value = SESS;
+
+        injectWebManifest();
+        if (manualOfflineMode) {
+            try { db.goOffline(); } catch (e) {}
+            setFbBadge('Hors-ligne', false);
+        } else if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+            setFbBadge('Hors-ligne', false);
         }
+        ensureDefaultAdminHashes().then(() => {
+            syncAuthGateUi();
+            initMap();
+            go('carte');
+        });
     </script>
 </body>
 </html>
