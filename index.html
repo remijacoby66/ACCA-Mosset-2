@@ -324,6 +324,7 @@
         let manualSessionLock = false;
         let battueSaveBanner = '';
         let activeAdminId = '';
+        let editingAdminId = '';
         let accountNotice = '';
 
         const stripAccentsLower = v => String(v || '')
@@ -467,6 +468,7 @@
 
         function logoutAdmin() {
             activeAdminId = '';
+            editingAdminId = '';
             try {
                 sessionStorage.removeItem(AUTH_SESSION_KEY);
             } catch (e) {}
@@ -2400,6 +2402,62 @@ CFG.team.forEach(h => {
             render();
         }
 
+        function startEditAdminAccount(adminId) {
+            editingAdminId = adminId;
+            accountNotice = '';
+            R.compte();
+        }
+
+        function cancelEditAdminAccount() {
+            editingAdminId = '';
+            R.compte();
+        }
+
+        async function saveEditedAdminAccount(e, adminId) {
+            e.preventDefault();
+            const acc = s.admins.find(a => a.id === adminId);
+            if (!acc) return;
+            const prenom = ($('edit-adm-pre') ? $('edit-adm-pre').value.trim() : '') || acc.prenom;
+            const nom = ($('edit-adm-nom') ? $('edit-adm-nom').value.trim().toUpperCase() : '') || acc.nom;
+            const identifiant = toCleanLogin($('edit-adm-login') ? $('edit-adm-login').value : '') || slugifyLogin(prenom, nom, acc.id);
+            const email = ($('edit-adm-mail') ? $('edit-adm-mail').value.trim().toLowerCase() : '') || acc.email;
+            const newPass = $('edit-adm-pass') ? $('edit-adm-pass').value : '';
+            const confPass = $('edit-adm-conf') ? $('edit-adm-conf').value : '';
+
+            if (!prenom || !nom || !email || !identifiant) {
+                accountNotice = 'Renseignez prénom, nom, identifiant et adresse mail.';
+                R.compte();
+                return;
+            }
+            if (s.admins.some(a => a.id !== adminId && (toCleanLogin(a.identifiant) === identifiant || String(a.email || '').toLowerCase() === email))) {
+                accountNotice = 'Cet identifiant ou cette adresse mail est déjà utilisé par un autre compte admin.';
+                R.compte();
+                return;
+            }
+            if (newPass) {
+                if (newPass.length < 6) {
+                    accountNotice = 'Le nouveau mot de passe doit contenir au moins 6 caractères.';
+                    R.compte();
+                    return;
+                }
+                if (newPass !== confPass) {
+                    accountNotice = 'La confirmation du mot de passe ne correspond pas.';
+                    R.compte();
+                    return;
+                }
+                acc.passHash = await hashPasswordWithSalt(newPass, createSalt());
+            }
+
+            acc.prenom = prenom;
+            acc.nom = nom;
+            acc.identifiant = identifiant;
+            acc.email = email;
+            editingAdminId = '';
+            accountNotice = `Compte administrateur de ${prenom} ${nom} mis à jour.`;
+            save(true);
+            R.compte();
+        }
+
         async function saveCurrentAccountProfile(e) {
             e.preventDefault();
             const acc = s.admins.find(a => a.id === activeAdminId);
@@ -2410,6 +2468,12 @@ CFG.team.forEach(h => {
             const email = ($('acc-mail') ? $('acc-mail').value.trim().toLowerCase() : '') || acc.email;
             const newPass = $('acc-new-pass') ? $('acc-new-pass').value : '';
             const confirmPass = $('acc-conf-pass') ? $('acc-conf-pass').value : '';
+
+            if (s.admins.some(a => a.id !== acc.id && (toCleanLogin(a.identifiant) === identifiant || String(a.email || '').toLowerCase() === email))) {
+                accountNotice = 'Cet identifiant ou cette adresse mail est déjà utilisé par un autre compte admin.';
+                R.compte();
+                return;
+            }
 
             if (newPass) {
                 if (newPass.length < 6) {
@@ -2481,6 +2545,7 @@ CFG.team.forEach(h => {
             }
             const target = s.admins.find(a => a.id === adminId);
             if (!target || !confirm(`Supprimer le compte admin de ${target.prenom} ${target.nom} ?`)) return;
+            if (editingAdminId === adminId) editingAdminId = '';
             s.admins = s.admins.filter(a => a.id !== adminId);
             accountNotice = `Compte de ${target.prenom} ${target.nom} supprimé.`;
             save(true);
@@ -2932,10 +2997,33 @@ CFG.team.forEach(h => {
             },
             compte() {
                 const curAcc = s.admins.find(a => a.id === activeAdminId) || s.admins[0];
+                const targetEditAcc = editingAdminId ? s.admins.find(a => a.id === editingAdminId) : null;
                 const noticeHtml = accountNotice
                     ? `<div class="card !border-[#1b4332]/40 !bg-[#eef7f1] text-xs font-extrabold text-[#163829]">${E(accountNotice)}</div>`
                     : '';
                 accountNotice = '';
+
+                const editBoxHtml = targetEditAcc ? `
+                    <form onsubmit="saveEditedAdminAccount(event, '${targetEditAcc.id}')" class="card !border-[#1b4332]/40 space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <b>Modifier le compte : ${E(targetEditAcc.prenom)} ${E(targetEditAcc.nom)}</b>
+                            <button type="button" class="btn btn-soft text-xs py-1 px-2.5" onclick="cancelEditAdminAccount()">Annuler</button>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div><label>Prénom</label><input id="edit-adm-pre" required class="in" value="${E(targetEditAcc.prenom)}"></div>
+                            <div><label>Nom</label><input id="edit-adm-nom" required class="in" value="${E(targetEditAcc.nom)}"></div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div><label>Identifiant</label><input id="edit-adm-login" required autocapitalize="none" autocorrect="off" class="in" oninput="this.value=toCleanLogin(this.value)" value="${E(targetEditAcc.identifiant)}"></div>
+                            <div><label>Adresse mail</label><input id="edit-adm-mail" type="email" required class="in" value="${E(targetEditAcc.email)}"></div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div><label>Nouveau mot de passe</label><input id="edit-adm-pass" type="password" autocomplete="new-password" placeholder="Laisser vide si inchangé" class="in"></div>
+                            <div><label>Confirmer mot de passe</label><input id="edit-adm-conf" type="password" autocomplete="new-password" placeholder="Répéter le mot de passe" class="in"></div>
+                        </div>
+                        <button type="submit" class="btn w-full">Enregistrer les modifications</button>
+                    </form>
+                ` : '';
 
                 $('v-compte').innerHTML = noticeHtml + `
                     <form onsubmit="saveCurrentAccountProfile(event)" class="card space-y-2">
@@ -2966,16 +3054,22 @@ CFG.team.forEach(h => {
                         <div class="space-y-1.5">
                             ${s.admins.map(a => {
                                 const isMe = a.id === activeAdminId;
-                                return `<div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-[#f4f8f5] border border-[#dce6df] text-xs">
+                                const isEditing = a.id === editingAdminId;
+                                return `<div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-[#f4f8f5] border ${isEditing ? 'border-[#1b4332]' : 'border-[#dce6df]'} text-xs">
                                     <div class="min-w-0">
                                         <div class="font-extrabold text-[#10231b]">${E(a.prenom)} ${E(a.nom)} ${isMe ? '<span class="text-[#2d6a4f]">(vous)</span>' : ''}</div>
                                         <div class="text-slate-600">ID : <b>${E(a.identifiant)}</b> · ${E(a.email)}</div>
                                     </div>
-                                    ${!isMe && s.admins.length > 1 ? `<button type="button" class="btn btn-danger text-[11px] py-1 px-2 shrink-0" onclick="removeAdminAccount('${a.id}')">Suppr.</button>` : ''}
+                                    <div class="flex items-center gap-1 shrink-0">
+                                        <button type="button" class="btn btn-soft text-[11px] py-1 px-2" onclick="startEditAdminAccount('${a.id}')">Modifier</button>
+                                        ${!isMe && s.admins.length > 1 ? `<button type="button" class="btn btn-danger text-[11px] py-1 px-2" onclick="removeAdminAccount('${a.id}')">Suppr.</button>` : ''}
+                                    </div>
                                 </div>`;
                             }).join('')}
                         </div>
                     </div>
+
+                    ${editBoxHtml}
 
                     <form onsubmit="addAdminAccount(event)" class="card space-y-2">
                         <b>Ajouter un administrateur</b>
