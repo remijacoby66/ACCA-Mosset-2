@@ -206,7 +206,7 @@
                 </div>
                 <div>
                     <label>Mot de passe</label>
-                    <input id="auth-pass" type="password" required autocomplete="current-password" placeholder="Mot de passe" class="in">
+                    <input id="auth-pass" type="text" required autocomplete="current-password" placeholder="Mot de passe" class="in">
                 </div>
                 <div class="flex items-center justify-between gap-2 pt-1">
                     <label class="flex items-center gap-2 cursor-pointer !m-0">
@@ -425,7 +425,7 @@
                 save(true);
                 return acc.plainPass;
             }
-            const nextPass = generateAdminPassword(10);
+            const nextPass = acc.plainPass || generateAdminPassword(10);
             acc.plainPass = nextPass;
             acc.passHash = await hashPasswordWithSalt(nextPass, createSalt());
             save(true);
@@ -776,6 +776,9 @@
                     const salt = acc.passHash && acc.passHash.includes('$') ? acc.passHash.split('$')[0] : createSalt();
                     acc.passHash = await hashPasswordWithSalt(DEFAULT_BOOTSTRAP_PASS, salt);
                     if (!acc.plainPass) acc.plainPass = DEFAULT_BOOTSTRAP_PASS;
+                    changed = true;
+                } else if (!acc.plainPass) {
+                    acc.plainPass = DEFAULT_BOOTSTRAP_PASS;
                     changed = true;
                 }
             }
@@ -1139,7 +1142,7 @@
                     id: h.id,
                     nom: h.nom || '',
                     prenom: h.prenom || '',
-                    role: h.role || '',
+                    role: normalizeRoleLabel(h.role),
                     present: !!h.present,
                     postToday: pObj ? `${pObj.numero} ${pObj.nom}` : '',
                     seasonKills: hKills.map(k => ({ date: k.date, sp: k.sp, code: k.code || '', br: k.br || '', poste: k.poste || '' })),
@@ -1435,7 +1438,17 @@ CFG.team.forEach(h => {
             ['Chevrillard', 'CHI']
         ];
 
-        const ROLES = ['Posté', 'Traqueur', 'Chasseur & Posté', 'Chef de battue'];
+        const ROLES = ['Posté', 'Traqueur', 'Traqueur et posté', 'Chef de battue'];
+
+        function normalizeRoleLabel(role) {
+            const cleaned = String(role || '').trim();
+            if (!cleaned) return 'Traqueur et posté';
+            const lower = stripAccentsLower(cleaned);
+            if (lower === 'chasseur & poste' || lower === 'chasseur et poste' || lower === 'chasseur riposte' || lower === 'tracker riposte') {
+                return 'Traqueur et posté';
+            }
+            return ROLES.includes(cleaned) ? cleaned : 'Traqueur et posté';
+        }
 
         const COL = [
             ['#7c4a27', 'Marron'],
@@ -1547,7 +1560,7 @@ CFG.team.forEach(h => {
                     telephone: String(a.telephone || '').trim(),
                     role: a.role || 'Administrateur',
                     passHash: a.passHash || 'mosset66salt$fallback',
-                    plainPass: a.plainPass || ''
+                    plainPass: a.plainPass || DEFAULT_BOOTSTRAP_PASS
                 }));
                 ['remi.jacoby', 'damien.jacoby'].forEach(reqLogin => {
                     if (!base.admins.some(a => toCleanLogin(a.identifiant) === reqLogin)) {
@@ -1597,7 +1610,7 @@ CFG.team.forEach(h => {
                     if (h.telephone == null) h.telephone = '';
                     if (h.inviteSentAt == null) h.inviteSentAt = '';
                     if (h.permisPhoto == null) h.permisPhoto = '';
-                    if (!ROLES.includes(h.role)) h.role = 'Chasseur & Posté';
+                    h.role = normalizeRoleLabel(h.role);
                     if (h.present == null) h.present = false;
                     let login = toCleanLogin(h.identifiant) || slugifyLogin(h.prenom, h.nom, h.id);
                     if (seenLogins.has(login)) {
@@ -1987,7 +2000,7 @@ CFG.team.forEach(h => {
         const hsel = pid => {
             const a = day().as;
             const c = a[pid];
-            return `<select class="in np" onchange="assign('${pid}',this.value)"><option value="">— Libre —</option>${s.hunters.filter(h => h.id == c || (h.present && !Object.values(a).includes(h.id))).map(h => `<option value="${h.id}" ${h.id == c ? 'selected' : ''}>${E(hn(h))} (${E(h.role)})</option>`).join('')}</select>`;
+            return `<select class="in np" onchange="assign('${pid}',this.value)"><option value="">— Libre —</option>${s.hunters.filter(h => h.id == c || (h.present && !Object.values(a).includes(h.id))).map(h => `<option value="${h.id}" ${h.id == c ? 'selected' : ''}>${E(hn(h))} (${E(normalizeRoleLabel(h.role))})</option>`).join('')}</select>`;
         };
 
         const TABS = [
@@ -2075,7 +2088,10 @@ CFG.team.forEach(h => {
         }
 
         function startPlaceTracker() {
-            const trackersPool = s.hunters.filter(h => h.role == 'Traqueur' || h.role == 'Chasseur & Posté' || h.role == 'Chef de battue');
+            const trackersPool = s.hunters.filter(h => {
+                const r = normalizeRoleLabel(h.role);
+                return r == 'Traqueur' || r == 'Traqueur et posté' || r == 'Chef de battue';
+            });
             const pool = trackersPool.length ? trackersPool : s.hunters;
             if (!pool.length) return alert('Ajoutez d’abord un chasseur dans l’onglet Équipe.');
             go('carte');
@@ -2947,6 +2963,7 @@ CFG.team.forEach(h => {
         function openHunterProfile(id) {
             const h = H(id);
             if (!h) return;
+            const roleLabel = normalizeRoleLabel(h.role);
             const a = day().as || {};
             const pid = Object.keys(a).find(k => a[k] == h.id) || '';
             const pObj = pid ? s.postes.find(x => x.id == pid) : null;
@@ -2959,7 +2976,7 @@ CFG.team.forEach(h => {
             M(`<div class="flex items-start justify-between gap-2">
                 <div>
                     <h3 class="font-extrabold text-lg text-[#10231b]">${E((h.nom || '').toUpperCase())} ${E(h.prenom || '')}</h3>
-                    <div class="text-xs font-bold text-[#2d6a4f]">${E(h.role)} · ${h.present ? 'Présent aujourd’hui' : 'Absent aujourd’hui'}</div>
+                    <div class="text-xs font-bold text-[#2d6a4f]">${E(roleLabel)} · ${h.present ? 'Présent aujourd’hui' : 'Absent aujourd’hui'}</div>
                 </div>
                 <button class="btn ${h.present ? '' : 'btn-soft'} py-1.5 px-3 text-xs" onclick="tp('${h.id}');openHunterProfile('${h.id}')">${h.present ? 'Présent' : 'Absent'}</button>
             </div>
@@ -3071,7 +3088,7 @@ CFG.team.forEach(h => {
                 const ps = visiblePostes();
                 const n = ps.filter(p => b.as[p.id]).length;
                 const freeCount = Math.max(0, ps.length - n);
-                const tr = s.hunters.filter(h => h.present && h.role != 'Posté');
+                const tr = s.hunters.filter(h => h.present && normalizeRoleLabel(h.role) != 'Posté');
                 const trList = visibleTrackers();
                 const upcomingHunt = getUpcomingHuntDays(D, 6);
                 const zOpts = `<option value="">— Choisir une zone —</option>` + s.zones.map(z => `<option value="${E(z.id)}" ${z.id == b.zoneId ? 'selected' : ''}>${E(z.nom)}</option>`).join('');
@@ -3166,7 +3183,7 @@ CFG.team.forEach(h => {
                     return (x.prenom || '').localeCompare(y.prenom || '', 'fr', { sensitivity: 'base' });
                 });
                 const filteredHunters = q
-                    ? sortedHunters.filter(h => (`${h.nom || ''} ${h.prenom || ''} ${h.identifiant || ''} ${h.telephone || ''} ${h.permis || ''} ${h.email || ''} ${h.role || ''}`).toLowerCase().includes(q))
+                    ? sortedHunters.filter(h => (`${h.nom || ''} ${h.prenom || ''} ${h.identifiant || ''} ${h.telephone || ''} ${h.permis || ''} ${h.email || ''} ${normalizeRoleLabel(h.role)}`).toLowerCase().includes(q))
                     : sortedHunters;
                 $('v-equipe').innerHTML = `<form onsubmit="addH(event)" class="card space-y-2">
                     <div class="flex items-center justify-between gap-2">
@@ -3189,7 +3206,7 @@ CFG.team.forEach(h => {
                         <input id="hlogin" placeholder="Identifiant (auto)" autocapitalize="none" autocorrect="off" class="in" oninput="this.value=toCleanLogin(this.value)">
                         <input id="hpin" placeholder="PIN (auto)" maxlength="6" class="in">
                     </div>
-                    <select id="hr" class="in">${ROLES.map(r => `<option ${r == 'Chasseur & Posté' ? 'selected' : ''}>${E(r)}</option>`).join('')}</select>
+                    <select id="hr" class="in">${ROLES.map(r => `<option ${r == 'Traqueur et posté' ? 'selected' : ''}>${E(r)}</option>`).join('')}</select>
                     <textarea id="h-scan-raw" rows="2" class="hidden in text-xs"></textarea>
                     <button class="btn w-full">Ajouter (absent par défaut)</button>
                 </form>
@@ -3206,6 +3223,7 @@ CFG.team.forEach(h => {
                     </div>
                 </div>`
                     + (filteredHunters.length ? filteredHunters.map(h => {
+                        const roleLabel = normalizeRoleLabel(h.role);
                         const pid = Object.keys(a).find(k => a[k] == h.id) || '';
                         const pObj = pid ? s.postes.find(x => x.id == pid) : null;
                         const seasonList = getHunterSeasonKills(h);
@@ -3220,7 +3238,7 @@ CFG.team.forEach(h => {
                                 <div class="flex-1 min-w-0">
                                     <div class="flex flex-wrap items-center gap-1.5">
                                         <b>${E((h.nom || '').toUpperCase())} ${E(h.prenom || '')}</b>
-                                        <span class="text-xs text-slate-500">· ${E(h.role)}</span>
+                                        <span class="text-xs text-slate-500">· ${E(roleLabel)}</span>
                                         <span class="text-xs font-extrabold text-[#163829] bg-[#eef4f0] px-2 py-0.5 rounded-lg">${batCount} battue(s)</span>
                                         <span class="text-xs font-extrabold text-[#9a5b13] bg-amber-50 px-2 py-0.5 rounded-lg">${seasonList.length} gibier(s)</span>
                                     </div>
@@ -3451,9 +3469,13 @@ CFG.team.forEach(h => {
                             <label>Téléphone (SMS / WhatsApp)</label>
                             <input id="acc-tel" type="tel" class="in" placeholder="06 00 00 00 00" value="${E(curAcc.telephone || '')}">
                         </div>
+                        <div class="p-2.5 rounded-xl bg-[#f4f8f5] border border-[#dce6df] text-xs">
+                            <span class="font-bold text-slate-600">Mot de passe actuel visible :</span>
+                            <b class="text-[#10231b] ml-1">${E(curAcc.plainPass || DEFAULT_BOOTSTRAP_PASS)}</b>
+                        </div>
                         <div class="grid grid-cols-2 gap-2">
-                            <div><label>Personnaliser mon mot de passe</label><input id="acc-new-pass" type="password" autocomplete="new-password" placeholder="Laisser vide si inchangé" class="in"></div>
-                            <div><label>Confirmer mot de passe</label><input id="acc-conf-pass" type="password" autocomplete="new-password" placeholder="Répéter le mot de passe" class="in"></div>
+                            <div><label>Personnaliser mon mot de passe</label><input id="acc-new-pass" type="text" autocomplete="new-password" placeholder="Laisser vide si inchangé" class="in"></div>
+                            <div><label>Confirmer mot de passe</label><input id="acc-conf-pass" type="text" autocomplete="new-password" placeholder="Répéter le mot de passe" class="in"></div>
                         </div>
                         <button type="submit" class="btn w-full">Enregistrer mon compte</button>
                     </form>
@@ -3466,11 +3488,12 @@ CFG.team.forEach(h => {
                                 const isEditing = a.id === editingAdminId;
                                 const hasBio = !!(bioMap[a.id] && bioMap[a.id].credentialId);
                                 const hasPhone = !!normalizePhone(a.telephone);
+                                const visiblePass = a.plainPass || DEFAULT_BOOTSTRAP_PASS;
                                 return `<div class="p-2.5 rounded-xl bg-[#f4f8f5] border ${isEditing ? 'border-[#1b4332]' : 'border-[#dce6df]'} text-xs space-y-1.5">
                                     <div class="flex items-center justify-between gap-2">
                                         <div class="min-w-0">
                                             <div class="font-extrabold text-[#10231b]">${E(a.prenom)} ${E(a.nom)} ${isMe ? '<span class="text-[#2d6a4f]">(vous)</span>' : ''}</div>
-                                            <div class="text-slate-600">ID : <b>${E(a.identifiant)}</b> · ${E(a.email || 'sans mail')}${hasPhone ? ` · <b>${E(a.telephone)}</b>` : ' · <span class="text-slate-400">sans tél.</span>'}</div>
+                                            <div class="text-slate-600">ID : <b>${E(a.identifiant)}</b> · Mot de passe : <b class="text-[#10231b]">${E(visiblePass)}</b> · ${E(a.email || 'sans mail')}${hasPhone ? ` · <b>${E(a.telephone)}</b>` : ''}</div>
                                             <div class="text-[11px] ${hasBio ? 'text-[#1b4332] font-bold' : 'text-slate-500'}">${hasBio ? `Face ID / Empreinte activé sur ce téléphone (${E(bioMap[a.id].enrolledAt || '')})` : 'Face ID / Empreinte non activé sur ce téléphone'}</div>
                                         </div>
                                         <div class="flex items-center gap-1 shrink-0">
@@ -3540,7 +3563,7 @@ CFG.team.forEach(h => {
                 permis: $('hperm').value.trim(),
                 email: $('hmail').value.trim(),
                 adresse: $('hadr').value.trim(),
-                role: $('hr').value,
+                role: normalizeRoleLabel($('hr').value),
                 permisPhoto: PH || '',
                 present: false
             });
@@ -3552,6 +3575,7 @@ CFG.team.forEach(h => {
         function editH(id) {
             const h = H(id);
             if (!h) return;
+            const curRole = normalizeRoleLabel(h.role);
             PH = h.permisPhoto || '';
             const seasonCount = getHunterSeasonKills(h).length;
             M(`<div class="flex items-center justify-between gap-2">
@@ -3578,7 +3602,7 @@ CFG.team.forEach(h => {
                 <div><label>Adresse mail (facultatif)</label><input id="eh-mail" type="email" class="in" value="${E(h.email || '')}"></div>
                 <div><label>Adresse</label><input id="eh-adr" class="in" value="${E(h.adresse || '')}"></div>
             </div>
-            <div><label>Rôle (selon jours de chasse)</label><select id="eh-r" class="in">${ROLES.map(r => `<option ${h.role == r ? 'selected' : ''}>${E(r)}</option>`).join('')}</select></div>
+            <div><label>Rôle (selon jours de chasse)</label><select id="eh-r" class="in">${ROLES.map(r => `<option ${curRole == r ? 'selected' : ''}>${E(r)}</option>`).join('')}</select></div>
             <textarea id="eh-scan-raw" rows="2" class="hidden in text-xs mt-1"></textarea>
             <div class="flex gap-2 pt-2">
                 <button class="btn btn-soft ml-auto" onclick="PH='';closeM()">Annuler</button>
@@ -3598,7 +3622,7 @@ CFG.team.forEach(h => {
             h.permis = $('eh-perm').value.trim();
             h.email = $('eh-mail').value.trim();
             h.adresse = $('eh-adr').value.trim();
-            h.role = $('eh-r').value;
+            h.role = normalizeRoleLabel($('eh-r').value);
             h.permisPhoto = PH;
             PH = '';
             closeM();
