@@ -201,20 +201,20 @@
             </div>
             <form id="auth-form" onsubmit="handleAdminLogin(event)" class="space-y-2">
                 <div>
-                    <label>Adresse mail ou identifiant</label>
-                    <input id="auth-user" type="text" required autocomplete="username" autocapitalize="none" autocorrect="off" placeholder="Identifiant ou adresse mail" class="in">
+                    <label>Identifiant ou code</label>
+                    <input id="auth-user" type="text" required autocomplete="username" autocapitalize="none" autocorrect="off" placeholder="Identifiant (ex. remi.jacoby ou chef.mosset)" class="in">
                 </div>
                 <div>
-                    <label>Mot de passe</label>
+                    <label>Mot de passe / code chef</label>
                     <div class="flex gap-1.5">
-                        <input id="auth-pass" type="password" autocomplete="current-password" placeholder="Mot de passe" class="in flex-1">
+                        <input id="auth-pass" type="password" autocomplete="current-password" placeholder="Mot de passe ou code chef" class="in flex-1">
                         <button type="button" onclick="const inp=$('auth-pass');if(inp){inp.type=inp.type==='password'?'text':'password';}" class="btn btn-soft px-2.5 text-xs shrink-0">Voir</button>
                     </div>
                 </div>
                 <div class="flex items-center justify-between gap-2 pt-1">
                     <label class="flex items-center gap-2 cursor-pointer !m-0">
                         <input id="auth-remember" type="checkbox" checked onchange="syncRememberPref(this.checked)">
-                        <span class="text-xs font-bold text-[#163829]">Mémoriser le mot de passe</span>
+                        <span class="text-xs font-bold text-[#163829]">Rester connecté</span>
                     </label>
                     <button type="button" onclick="openForgotPasswordModal()" class="text-xs font-extrabold text-[#9a5b13] hover:underline">
                         Mot de passe oublié ?
@@ -533,6 +533,10 @@
             return String(Math.floor(1000 + Math.random() * 9000));
         }
 
+        function generateChiefCode() {
+            return 'CHEF-' + String(Math.floor(1000 + Math.random() * 9000));
+        }
+
         function generateAdminPassword(len = 10) {
             const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789@#!';
             let out = '';
@@ -576,7 +580,10 @@
         }
 
         async function verifyAdminPassword(acc, plainPassword) {
-            if (!acc || !acc.passHash || !plainPassword) return false;
+            if (!acc || !plainPassword) return false;
+            if (acc.chiefCode && String(acc.chiefCode).trim() === String(plainPassword).trim()) return true;
+            if (acc.plainPass && String(acc.plainPass) === String(plainPassword)) return true;
+            if (!acc.passHash) return false;
             const parts = String(acc.passHash).split('$');
             if (parts.length !== 2) return false;
             const computed = await hashPasswordWithSalt(plainPassword, parts[0]);
@@ -593,8 +600,9 @@
                 save(true);
                 return acc.plainPass;
             }
-            const nextPass = acc.plainPass || generateAdminPassword(10);
+            const nextPass = acc.plainPass || (isChefBattueAccount(acc) ? generateChiefCode() : generateAdminPassword(10));
             acc.plainPass = nextPass;
+            if (isChefBattueAccount(acc) && !acc.chiefCode) acc.chiefCode = nextPass;
             acc.passHash = await hashPasswordWithSalt(nextPass, createSalt());
             save(true);
             return nextPass;
@@ -603,7 +611,10 @@
         function buildAdminInviteMessage(acc, password) {
             const login = toCleanLogin(acc.identifiant) || slugifyLogin(acc.prenom, acc.nom, acc.id);
             const appUrl = window.location.href.split('#')[0];
-            return `Bonjour ${acc.prenom || ''}, voici vos accès (${getBattueVillageTitle()}) :\n- Identifiant : ${login}\n- Adresse mail : ${acc.email || ''}\n- Mot de passe : ${password}\n- Lien : ${appUrl}\nVous pourrez personnaliser votre mot de passe dans l'onglet Compte.`;
+            const commTxt = Array.isArray(acc.communes) && acc.communes.length
+                ? `\n- Commune : ${acc.communes.map(c => getCommune66Info(c)?.nom || c).join(', ')}`
+                : '';
+            return `Bonjour ${acc.prenom || ''}, voici vos accès (${getBattueVillageTitle()}) :\n- Profil : ${acc.role || 'Administrateur'}${commTxt}\n- Identifiant : ${login}\n- Code / Mot de passe : ${password}\n- Lien : ${appUrl}`;
         }
 
         async function sendAdminInviteSms(adminId) {
@@ -648,18 +659,18 @@
 
         function openForgotPasswordModal() {
             const prefill = ($('auth-user') ? $('auth-user').value : '').trim();
-            M(`<h3 class="font-extrabold text-base text-[#10231b]">Mot de passe oublié</h3>
-            <p class="text-xs text-slate-600">Saisissez votre identifiant ou adresse mail pour préparer l'envoi de vos identifiants et de votre mot de passe par mail.</p>
+            M(`<h3 class="font-extrabold text-base text-[#10231b]">Mot de passe / code oublié</h3>
+            <p class="text-xs text-slate-600">Saisissez votre identifiant pour afficher ou préparer l'envoi de vos accès.</p>
             <label>Identifiant ou adresse mail</label>
-            <input id="fp-user" type="text" class="in" value="${E(prefill)}" placeholder="Ex. remi.jacoby ou nom@domaine.fr" autocapitalize="none" autocorrect="off">
+            <input id="fp-user" type="text" class="in" value="${E(prefill)}" placeholder="Ex. remi.jacoby ou chef.mosset" autocapitalize="none" autocorrect="off">
             <label class="flex items-center gap-2 cursor-pointer mt-2">
                 <input id="fp-reset" type="checkbox">
-                <span class="text-xs font-bold text-[#163829]">Générer un nouveau mot de passe avant l'envoi mail</span>
+                <span class="text-xs font-bold text-[#163829]">Générer un nouveau mot de passe / code</span>
             </label>
             <div id="fp-err" class="hidden text-xs font-extrabold text-[#9f2a2a] bg-[#fdf6f6] border border-[#9f2a2a]/30 rounded-xl px-3 py-2 mt-2"></div>
             <div id="fp-result" class="hidden mt-2 p-3 rounded-xl bg-[#f4f8f5] border border-[#dce6df] text-xs space-y-1.5"></div>
             <div class="flex flex-wrap gap-2 pt-3">
-                <button type="button" class="btn text-xs flex-1" onclick="submitForgotPassword()">Envoyer par mail</button>
+                <button type="button" class="btn text-xs flex-1" onclick="submitForgotPassword()">Afficher / Envoyer</button>
                 <button type="button" class="btn btn-soft text-xs" onclick="closeM()">Fermer</button>
             </div>`);
         }
@@ -683,7 +694,7 @@
 
             if (!acc) {
                 if (errEl) {
-                    errEl.textContent = "Aucun compte administrateur trouvé avec cet identifiant ou cette adresse mail.";
+                    errEl.textContent = "Aucun compte trouvé avec cet identifiant.";
                     errEl.classList.remove('hidden');
                 }
                 return;
@@ -691,23 +702,15 @@
 
             const pwd = await ensureAdminReadablePassword(acc, forceNew);
             const login = toCleanLogin(acc.identifiant) || slugifyLogin(acc.prenom, acc.nom, acc.id);
-            const subject = `Vos identifiants – ${getBattueVillageTitle()}`;
-            const body = buildAdminInviteMessage(acc, pwd);
-            const mailtoUrl = `mailto:${encodeURIComponent(acc.email || '')}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-
             if ($('auth-user')) $('auth-user').value = login;
             if ($('auth-pass')) $('auth-pass').value = pwd;
 
             if (resEl) {
-                resEl.innerHTML = `<div><b>Compte :</b> ${E(acc.prenom)} ${E(acc.nom)}</div>
+                resEl.innerHTML = `<div><b>Compte :</b> ${E(acc.prenom)} ${E(acc.nom)} (${E(acc.role || 'Administrateur')})</div>
                 <div><b>Identifiant :</b> ${E(login)}</div>
-                <div><b>Adresse mail :</b> ${E(acc.email || 'Non renseignée')}</div>
-                <div><b>Mot de passe :</b> ${E(pwd)}</div>
-                <div class="pt-1"><a href="${mailtoUrl}" class="underline font-extrabold text-[#1b4332]">Ouvrir l'application mail si elle ne s'est pas lancée</a></div>`;
+                <div><b>Code / Mot de passe :</b> <b>${E(pwd)}</b></div>`;
                 resEl.classList.remove('hidden');
             }
-
-            window.location.href = mailtoUrl;
         }
 
         function readBiometricMap() {
@@ -845,7 +848,7 @@
 
             if (!candidates.length) {
                 if (errEl) {
-                    errEl.textContent = 'Aucune empreinte / Face ID enregistrée sur cet appareil. Connectez-vous d’abord avec votre mot de passe puis activez Face ID / Empreinte dans l’onglet Compte.';
+                    errEl.textContent = 'Aucune empreinte / Face ID enregistrée sur cet appareil.';
                     errEl.classList.remove('hidden');
                 }
                 return;
@@ -919,10 +922,11 @@
                     prenom: 'Rémy',
                     nom: 'JACOBI',
                     identifiant: 'remi.jacoby',
-                    email: 'remi.jacoby@acca-mosset.fr',
+                    email: '',
                     telephone: '',
                     role: 'Administrateur',
                     communes: ['66144'],
+                    chiefCode: '',
                     passHash: defaultHash,
                     plainPass: DEFAULT_BOOTSTRAP_PASS
                 },
@@ -931,10 +935,11 @@
                     prenom: 'Damien',
                     nom: 'JACOBI',
                     identifiant: 'damien.jacoby',
-                    email: 'damien.jacoby@acca-mosset.fr',
+                    email: '',
                     telephone: '',
                     role: 'Administrateur',
                     communes: ['66144'],
+                    chiefCode: '',
                     passHash: defaultHash,
                     plainPass: DEFAULT_BOOTSTRAP_PASS
                 }
@@ -950,6 +955,8 @@
             if (acc && isChefBattueAccount(acc) && Array.isArray(acc.communes) && acc.communes.length) {
                 if (!acc.communes.includes(s.activeCommune)) {
                     s.activeCommune = acc.communes[0];
+                    const cInfo = getCommune66Info(s.activeCommune);
+                    if (cInfo && cInfo.nom) s.name = cInfo.nom;
                     save(true);
                 }
             }
@@ -965,6 +972,10 @@
                     changed = true;
                 } else if (!acc.plainPass) {
                     acc.plainPass = DEFAULT_BOOTSTRAP_PASS;
+                    changed = true;
+                }
+                if (isChefBattueAccount(acc) && !acc.chiefCode) {
+                    acc.chiefCode = acc.plainPass || generateChiefCode();
                     changed = true;
                 }
             }
@@ -992,35 +1003,28 @@
             }
             await ensureDefaultAdminHashes();
             const userInput = ($('auth-user') ? $('auth-user').value : '').trim().toLowerCase();
-            const passInput = $('auth-pass') ? $('auth-pass').value : '';
+            const passInput = ($('auth-pass') ? $('auth-pass').value : '').trim();
             const rememberChecked = $('auth-remember') ? !!$('auth-remember').checked : false;
             const cleanUser = toCleanLogin(userInput);
 
             const found = s.admins.find(a => {
                 const em = String(a.email || '').trim().toLowerCase();
                 const lg = toCleanLogin(a.identifiant);
-                return (userInput && em === userInput) || (cleanUser && lg === cleanUser);
+                return (userInput && em && em === userInput) || (cleanUser && lg === cleanUser);
             });
 
             if (!found) {
                 if (errEl) {
-                    errEl.textContent = 'Identifiant ou adresse mail introuvable.';
+                    errEl.textContent = 'Identifiant introuvable.';
                     errEl.classList.remove('hidden');
                 }
                 return;
             }
 
-            const ok = passInput ? await verifyAdminPassword(found, passInput) : (isChefBattueAccount(found) && !found.passHash);
-            if (!ok && !passInput && isChefBattueAccount(found)) {
-                if (errEl) {
-                    errEl.textContent = 'Saisissez le mot de passe de votre compte chef de battue.';
-                    errEl.classList.remove('hidden');
-                }
-                return;
-            }
+            const ok = passInput ? await verifyAdminPassword(found, passInput) : false;
             if (!ok) {
                 if (errEl) {
-                    errEl.textContent = 'Identifiant/adresse mail ou mot de passe incorrect.';
+                    errEl.textContent = 'Mot de passe ou code chef incorrect.';
                     errEl.classList.remove('hidden');
                 }
                 return;
@@ -1028,6 +1032,7 @@
 
             if (passInput && found.plainPass !== passInput) {
                 found.plainPass = passInput;
+                if (isChefBattueAccount(found)) found.chiefCode = passInput;
                 save(true);
             }
 
@@ -2255,6 +2260,7 @@ renderPersonalNotifications();
                     telephone: String(a.telephone || '').trim(),
                     role: a.role || 'Administrateur',
                     communes: Array.isArray(a.communes) ? a.communes.filter(Boolean) : [],
+                    chiefCode: String(a.chiefCode || '').trim(),
                     passHash: a.passHash || 'mosset66salt$fallback',
                     plainPass: a.plainPass || DEFAULT_BOOTSTRAP_PASS
                 }));
@@ -2266,10 +2272,11 @@ renderPersonalNotifications();
                             prenom: isDamien ? 'Damien' : 'Rémy',
                             nom: 'JACOBI',
                             identifiant: reqLogin,
-                            email: `${reqLogin}@acca-mosset.fr`,
+                            email: '',
                             telephone: '',
                             role: 'Administrateur',
                             communes: ['66144'],
+                            chiefCode: '',
                             passHash: 'mosset66salt$fallback',
                             plainPass: DEFAULT_BOOTSTRAP_PASS
                         });
@@ -3916,45 +3923,51 @@ renderPersonalNotifications();
             const prenom = ($('edit-adm-pre') ? $('edit-adm-pre').value.trim() : '') || acc.prenom;
             const nom = ($('edit-adm-nom') ? $('edit-adm-nom').value.trim().toUpperCase() : '') || acc.nom;
             const identifiant = toCleanLogin($('edit-adm-login') ? $('edit-adm-login').value : '') || slugifyLogin(prenom, nom, acc.id);
-            const email = ($('edit-adm-mail') ? $('edit-adm-mail').value.trim().toLowerCase() : '') || acc.email;
+            const email = ($('edit-adm-mail') ? $('edit-adm-mail').value.trim().toLowerCase() : '');
             const telephone = $('edit-adm-tel') ? $('edit-adm-tel').value.trim() : (acc.telephone || '');
             const role = ($('edit-adm-role') ? $('edit-adm-role').value : '') || acc.role || 'Administrateur';
             const commCode = $('edit-adm-comm') ? $('edit-adm-comm').value : '66144';
-            const newPass = $('edit-adm-pass') ? $('edit-adm-pass').value : '';
-            const confPass = $('edit-adm-conf') ? $('edit-adm-conf').value : '';
+            const newPass = ($('edit-adm-pass') ? $('edit-adm-pass').value : '').trim();
+            const confPass = ($('edit-adm-conf') ? $('edit-adm-conf').value : '').trim();
 
             if (!prenom || !nom || !identifiant) {
                 accountNotice = 'Renseignez prénom, nom et identifiant.';
                 R.compte();
                 return;
             }
-            if (s.admins.some(a => a.id !== adminId && (toCleanLogin(a.identifiant) === identifiant || (email && String(a.email || '').toLowerCase() === email)))) {
-                accountNotice = 'Cet identifiant ou cette adresse mail est déjà utilisé par un autre compte.';
+            if (s.admins.some(a => a.id !== adminId && toCleanLogin(a.identifiant) === identifiant)) {
+                accountNotice = 'Cet identifiant est déjà utilisé par un autre compte.';
                 R.compte();
                 return;
             }
             if (newPass) {
-                if (newPass.length < 6) {
-                    accountNotice = 'Le mot de passe doit contenir au moins 6 caractères.';
+                if (newPass.length < 4) {
+                    accountNotice = 'Le mot de passe / code doit contenir au moins 4 caractères.';
                     R.compte();
                     return;
                 }
                 if (newPass !== confPass) {
-                    accountNotice = 'La confirmation du mot de passe ne correspond pas.';
+                    accountNotice = 'La confirmation ne correspond pas.';
                     R.compte();
                     return;
                 }
                 acc.passHash = await hashPasswordWithSalt(newPass, createSalt());
                 acc.plainPass = newPass;
+                if (stripAccentsLower(role).includes('chef')) acc.chiefCode = newPass;
             }
 
             acc.prenom = prenom;
             acc.nom = nom;
             acc.identifiant = identifiant;
-            acc.email = email || `${identifiant}@acca-mosset.fr`;
+            acc.email = email;
             acc.telephone = telephone;
             acc.role = role;
             acc.communes = stripAccentsLower(role).includes('chef') && commCode ? [commCode] : [];
+            if (stripAccentsLower(role).includes('chef') && !acc.chiefCode) {
+                acc.chiefCode = acc.plainPass || generateChiefCode();
+                acc.plainPass = acc.chiefCode;
+                acc.passHash = await hashPasswordWithSalt(acc.chiefCode, createSalt());
+            }
             editingAdminId = '';
             accountNotice = `Compte de ${prenom} ${nom} mis à jour.`;
             save(true);
@@ -3968,20 +3981,20 @@ renderPersonalNotifications();
             const prenom = ($('acc-pre') ? $('acc-pre').value.trim() : '') || acc.prenom;
             const nom = ($('acc-nom') ? $('acc-nom').value.trim().toUpperCase() : '') || acc.nom;
             const identifiant = toCleanLogin($('acc-login') ? $('acc-login').value : '') || slugifyLogin(prenom, nom, acc.id);
-            const email = ($('acc-mail') ? $('acc-mail').value.trim().toLowerCase() : '') || acc.email;
+            const email = ($('acc-mail') ? $('acc-mail').value.trim().toLowerCase() : '');
             const telephone = $('acc-tel') ? $('acc-tel').value.trim() : (acc.telephone || '');
-            const newPass = $('acc-new-pass') ? $('acc-new-pass').value : '';
-            const confirmPass = $('acc-conf-pass') ? $('acc-conf-pass').value : '';
+            const newPass = ($('acc-new-pass') ? $('acc-new-pass').value : '').trim();
+            const confirmPass = ($('acc-conf-pass') ? $('acc-conf-pass').value : '').trim();
 
-            if (s.admins.some(a => a.id !== acc.id && (toCleanLogin(a.identifiant) === identifiant || String(a.email || '').toLowerCase() === email))) {
-                accountNotice = 'Cet identifiant ou cette adresse mail est déjà utilisé par un autre compte.';
+            if (s.admins.some(a => a.id !== acc.id && toCleanLogin(a.identifiant) === identifiant)) {
+                accountNotice = 'Cet identifiant est déjà utilisé par un autre compte.';
                 R.compte();
                 return;
             }
 
             if (newPass) {
-                if (newPass.length < 6) {
-                    accountNotice = 'Le mot de passe doit contenir au moins 6 caractères.';
+                if (newPass.length < 4) {
+                    accountNotice = 'Le mot de passe doit contenir au moins 4 caractères.';
                     R.compte();
                     return;
                 }
@@ -3992,6 +4005,7 @@ renderPersonalNotifications();
                 }
                 acc.passHash = await hashPasswordWithSalt(newPass, createSalt());
                 acc.plainPass = newPass;
+                if (isChefBattueAccount(acc)) acc.chiefCode = newPass;
             }
 
             acc.prenom = prenom;
@@ -4000,7 +4014,7 @@ renderPersonalNotifications();
             acc.email = email;
             acc.telephone = telephone;
             accountNotice = newPass
-                ? 'Mot de passe personnalisé et informations de compte enregistrés.'
+                ? 'Mot de passe personnalisé et informations enregistrés.'
                 : 'Informations de compte enregistrées.';
             save(true);
             R.compte();
@@ -4015,39 +4029,46 @@ renderPersonalNotifications();
             const identifiant = toCleanLogin($('new-adm-login') ? $('new-adm-login').value : '') || slugifyLogin(prenom, nom);
             const role = ($('new-adm-role') ? $('new-adm-role').value : '') || 'Chef de battue';
             const commCode = $('new-adm-comm') ? $('new-adm-comm').value : (s.activeCommune || '66144');
-            const pass = ($('new-adm-pass') ? $('new-adm-pass').value : '');
+            const isChef = stripAccentsLower(role).includes('chef');
+            let pass = ($('new-adm-pass') ? $('new-adm-pass').value : '').trim();
 
-            if (!prenom || !nom || !identifiant || pass.length < 6) {
-                accountNotice = 'Renseignez prénom, nom, identifiant et un mot de passe (6 caractères minimum).';
+            if (!prenom || !nom || !identifiant) {
+                accountNotice = 'Renseignez prénom, nom et identifiant.';
                 R.compte();
                 return;
             }
-            if (stripAccentsLower(role).includes('chef') && !commCode) {
+            if (isChef && !commCode) {
                 accountNotice = 'Choisissez la commune assignée à ce chef de battue.';
                 R.compte();
                 return;
             }
-            if (s.admins.some(a => toCleanLogin(a.identifiant) === identifiant || (email && String(a.email || '').toLowerCase() === email))) {
-                accountNotice = 'Un compte existe déjà avec cet identifiant ou cette adresse mail.';
+            if (!pass) {
+                pass = isChef ? generateChiefCode() : generateAdminPassword(10);
+            }
+            if (s.admins.some(a => toCleanLogin(a.identifiant) === identifiant)) {
+                accountNotice = 'Un compte existe déjà avec cet identifiant.';
                 R.compte();
                 return;
             }
 
             const passHash = await hashPasswordWithSalt(pass, createSalt());
+            const cObj = getCommune66Info(commCode);
             s.admins.push({
                 id: 'adm_' + Date.now(),
                 prenom,
                 nom,
                 identifiant,
-                email: email || `${identifiant}@acca-mosset.fr`,
+                email,
                 telephone,
                 role,
-                communes: stripAccentsLower(role).includes('chef') ? [commCode] : [],
+                communes: isChef ? [commCode] : ['66144'],
+                chiefCode: isChef ? pass : '',
                 passHash,
                 plainPass: pass
             });
-            const cObj = getCommune66Info(commCode);
-            accountNotice = `Accès ${role} créé pour ${prenom} ${nom} (${identifiant})${cObj ? ` · Commune : ${cObj.nom}` : ''}.`;
+            accountNotice = isChef
+                ? `✓ Chef de battue créé : ${prenom} ${nom} · Commune : ${cObj ? cObj.nom : commCode} · Code chef : ${pass} (ID : ${identifiant}).`
+                : `✓ Compte administrateur créé : ${prenom} ${nom} (ID : ${identifiant}).`;
             save(true);
             R.compte();
         }
@@ -4536,7 +4557,7 @@ renderPersonalNotifications();
                     <div class="flex items-center justify-between gap-2">
                         <div>
                             <h2 class="font-extrabold text-base text-[#10231b]">Mon compte</h2>
-                            <div class="text-xs text-slate-500">Connecté : <b>${curAcc ? E(`${curAcc.prenom} ${curAcc.nom}`) : 'Administrateur'}</b> · <b>${isChefLogged ? 'Chef de battue' : 'Administrateur'}</b></div>
+                            <div class="text-xs text-slate-500">Connecté : <b>${curAcc ? E(`${curAcc.prenom} ${curAcc.nom}`) : 'Administrateur'}</b> · <b>${isChefLogged ? 'Chef de battue' : 'Administrateur'}</b> · Set : <b>${E(getActiveVillageName())}</b></div>
                         </div>
                         <button type="button" onclick="logoutAdmin()" class="btn btn-soft text-xs py-1.5 px-2.5">Se déconnecter</button>
                     </div>
@@ -4550,12 +4571,12 @@ renderPersonalNotifications();
                             <div><label>Identifiant</label><input id="acc-login" class="in" value="${E(curAcc.identifiant)}" autocapitalize="none" autocorrect="off" oninput="this.value=toCleanLogin(this.value)"></div>
                             <div><label>Téléphone</label><input id="acc-tel" type="tel" class="in" value="${E(curAcc.telephone || '')}" placeholder="Ex. 06 12 34 56 78"></div>
                         </div>
-                        <div><label>Adresse mail</label><input id="acc-mail" type="email" class="in" value="${E(curAcc.email)}"></div>
+                        <div><label>Adresse mail (facultatif)</label><input id="acc-mail" type="email" class="in" value="${E(curAcc.email || '')}" placeholder="Facultatif"></div>
                         <div class="pt-2 border-t border-[#e2eae4] space-y-2">
                             <div class="text-xs font-extrabold text-[#163829]">Changer / personnaliser mon mot de passe</div>
                             <div class="grid grid-cols-2 gap-2">
-                                <div><label>Nouveau mot de passe</label><input id="acc-new-pass" type="password" class="in" placeholder="6 caractères min."></div>
-                                <div><label>Confirmer le mot de passe</label><input id="acc-conf-pass" type="password" class="in" placeholder="Répéter le mot de passe"></div>
+                                <div><label>Nouveau mot de passe</label><input id="acc-new-pass" type="password" class="in" placeholder="4 caractères min."></div>
+                                <div><label>Confirmer le mot de passe</label><input id="acc-conf-pass" type="password" class="in" placeholder="Répéter"></div>
                             </div>
                         </div>
                         <button type="submit" class="btn w-full">Enregistrer mon compte</button>
@@ -4589,10 +4610,10 @@ renderPersonalNotifications();
                             <div><label>Type d’accès</label><select id="edit-adm-role" class="in"><option value="Administrateur" ${!isChefBattueAccount(editingAcc) ? 'selected' : ''}>Administrateur</option><option value="Chef de battue" ${isChefBattueAccount(editingAcc) ? 'selected' : ''}>Chef de battue</option></select></div>
                             <div><label>Commune (66)</label><select id="edit-adm-comm" class="in">${commOpts}</select></div>
                         </div>
-                        <div><label>Adresse mail</label><input id="edit-adm-mail" type="email" class="in" value="${E(editingAcc.email)}"></div>
+                        <div><label>Adresse mail (facultatif)</label><input id="edit-adm-mail" type="email" class="in" value="${E(editingAcc.email || '')}" placeholder="Facultatif"></div>
                         <div class="grid grid-cols-2 gap-2">
-                            <div><label>Nouveau mot de passe (optionnel)</label><input id="edit-adm-pass" type="password" class="in" placeholder="Laisser vide pour garder"></div>
-                            <div><label>Confirmer mot de passe</label><input id="edit-adm-conf" type="password" class="in" placeholder="Répéter"></div>
+                            <div><label>Code chef / mot de passe</label><input id="edit-adm-pass" type="text" class="in" value="${E(editingAcc.chiefCode || editingAcc.plainPass || '')}" placeholder="Laisser vide si inchangé"></div>
+                            <div><label>Confirmer code / mdp</label><input id="edit-adm-conf" type="text" class="in" placeholder="Répéter"></div>
                         </div>
                         <button type="submit" class="btn w-full text-xs">Enregistrer les modifications</button>
                     </form>
@@ -4607,11 +4628,12 @@ renderPersonalNotifications();
                         const commNames = isChef && Array.isArray(a.communes) && a.communes.length
                             ? a.communes.map(code => getCommune66Info(code)?.nom || code).join(', ')
                             : '';
+                        const codeVal = isChef ? (a.chiefCode || a.plainPass || '') : '';
                         return `<div class="p-2.5 rounded-xl bg-[#f4f8f5] border border-[#dce6df] space-y-1.5 text-xs">
                             <div class="flex items-center justify-between gap-2">
                                 <div class="min-w-0">
                                     <div class="font-extrabold text-[#10231b]">${E(a.prenom)} ${E(a.nom)} <span class="text-[10px] px-1.5 py-0.5 rounded ${isChef ? 'bg-amber-100 text-[#9a5b13]' : 'bg-[#eef4f0] text-[#163829]'} ml-1">${E(a.role || 'Administrateur')}</span> ${isMe ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-[#1b4332] text-white ml-1">Actif</span>' : ''} ${hasBio ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-900 ml-1">Face ID / Empreinte</span>' : ''}</div>
-                                    <div class="text-slate-600 truncate">ID : <b>${E(a.identifiant)}</b>${commNames ? ` · Commune : <b>${E(commNames)}</b>` : ` · ${E(a.email)}`}${a.telephone ? ` · <b>${E(a.telephone)}</b>` : ''}</div>
+                                    <div class="text-slate-600 truncate">ID : <b>${E(a.identifiant)}</b>${commNames ? ` · Commune : <b>${E(commNames)}</b>` : ''}${codeVal ? ` · Code chef : <b class="text-[#9a5b13]">${E(codeVal)}</b>` : ''}${a.telephone ? ` · <b>${E(a.telephone)}</b>` : ''}</div>
                                 </div>
                                 <div class="flex items-center gap-1 shrink-0">
                                     <button type="button" onclick="startEditAdminAccount('${E(a.id)}')" class="btn btn-soft py-1 px-2 text-[11px]">Modifier</button>
@@ -4627,22 +4649,25 @@ renderPersonalNotifications();
                     }).join('')
                     + `</div>
                     <form onsubmit="addAdminAccount(event)" class="pt-2 border-t border-[#e2eae4] space-y-2">
-                        <div class="text-xs font-extrabold text-[#163829]">Créer un accès Chef de battue (par commune) ou Administrateur</div>
+                        <div class="text-xs font-extrabold text-[#163829]">Créer un accès Chef de battue (génère un code chef lié à la commune)</div>
                         <div class="grid grid-cols-2 gap-2">
                             <input id="new-adm-pre" required placeholder="Prénom" class="in">
                             <input id="new-adm-nom" required placeholder="Nom" class="in">
                         </div>
                         <div class="grid grid-cols-2 gap-2">
-                            <select id="new-adm-role" class="in"><option value="Chef de battue" selected>Chef de battue (commune)</option><option value="Administrateur">Administrateur</option></select>
+                            <select id="new-adm-role" class="in" onchange="if(this.value.toLowerCase().includes('chef')&&!$('new-adm-pass').value.trim())$('new-adm-pass').value=generateChiefCode()"><option value="Chef de battue" selected>Chef de battue (commune)</option><option value="Administrateur">Administrateur</option></select>
                             <select id="new-adm-comm" class="in">${commOpts}</select>
                         </div>
                         <div class="grid grid-cols-2 gap-2">
-                            <input id="new-adm-mail" type="email" placeholder="Adresse mail (facultatif)" class="in">
-                            <input id="new-adm-tel" type="tel" placeholder="Téléphone (SMS/WA)" class="in">
+                            <input id="new-adm-tel" type="tel" placeholder="Téléphone (facultatif)" class="in">
+                            <input id="new-adm-mail" type="email" placeholder="Mail (facultatif)" class="in">
                         </div>
                         <div class="grid grid-cols-2 gap-2">
                             <input id="new-adm-login" placeholder="Identifiant (ex. chef.mosset)" autocapitalize="none" autocorrect="off" class="in" oninput="this.value=toCleanLogin(this.value)">
-                            <input id="new-adm-pass" type="password" required placeholder="Mot de passe (6 car. min.)" class="in">
+                            <div class="flex gap-1">
+                                <input id="new-adm-pass" type="text" placeholder="Code chef (auto)" class="in flex-1">
+                                <button type="button" class="btn btn-soft text-xs px-2 shrink-0" onclick="setInputValue('new-adm-pass', generateChiefCode())">Code</button>
+                            </div>
                         </div>
                         <button type="submit" class="btn w-full text-xs">Créer l’accès</button>
                     </form>
@@ -4652,6 +4677,9 @@ renderPersonalNotifications();
                 }
                 if ($('new-adm-comm')) {
                     $('new-adm-comm').value = s.activeCommune || '66144';
+                }
+                if ($('new-adm-pass') && !$('new-adm-pass').value) {
+                    $('new-adm-pass').value = generateChiefCode();
                 }
             },
             regl() {
@@ -4822,7 +4850,7 @@ renderPersonalNotifications();
                 <div><label>N° de permis</label><input id="ehperm" class="in" value="${E(h.permis || '')}"></div>
             </div>
             <div class="grid grid-cols-2 gap-2">
-                <div><label>Adresse mail</label><input id="ehmail" type="email" class="in" value="${E(h.email || '')}"></div>
+                <div><label>Adresse mail (facultatif)</label><input id="ehmail" type="email" class="in" value="${E(h.email || '')}"></div>
                 <div><label>Adresse</label><input id="ehadr" class="in" value="${E(h.adresse || '')}"></div>
             </div>
             <div class="grid grid-cols-2 gap-2">
