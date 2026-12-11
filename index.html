@@ -6,8 +6,8 @@
     <meta name="theme-color" content="#0f2e24">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="ACCA Mosset">
-    <title>ACCA Mosset – Battues</title>
+    <meta name="apple-mobile-web-app-title" content="Battue – Mosset">
+    <title>Battue – Mosset</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -195,8 +195,8 @@
                     <span>🐗</span>
                 </div>
                 <div>
-                    <div class="font-extrabold text-lg text-[#10231b] leading-tight">ACCA MOSSET – ADMIN</div>
-                    <div class="text-xs font-bold text-[#2d6a4f]">Connexion sécurisée administrateur / chef de battue</div>
+                    <div id="login-brand-title" class="font-extrabold text-lg text-[#10231b] leading-tight">Battue – Mosset</div>
+                    <div class="text-xs font-bold text-[#2d6a4f]">Connexion administrateur / chef de battue</div>
                 </div>
             </div>
             <form id="auth-form" onsubmit="handleAdminLogin(event)" class="space-y-2">
@@ -236,13 +236,13 @@
                 <span>🐗</span>
             </div>
             <div class="min-w-0">
-                <h1 id="ttl" class="font-extrabold text-lg sm:text-2xl leading-tight tracking-tight truncate">ACCA MOSSET</h1>
+                <h1 id="ttl" class="font-extrabold text-lg sm:text-2xl leading-tight tracking-tight truncate">Battue – Mosset</h1>
                 <div id="dt-hunt-pill" class="text-[11px] font-bold text-emerald-100/90 truncate"></div>
             </div>
         </div>
         <div class="flex items-center gap-1.5 shrink-0">
             <select id="commune-top-sel" title="Commune des Pyrénées-Orientales" class="top-ctrl max-w-[155px]" onchange="selectCommune66(this.value, true)">
-                <option value="" class="text-slate-900">Commune (66)</option>
+                <option value="66144" class="text-slate-900" selected>Mosset</option>
             </select>
             <button type="button" onclick="openHunterAppPreview()" class="hidden sm:inline-block top-ctrl !bg-amber-600/80 !border-amber-200/40">App Chasseur</button>
             <input type="date" id="dt" class="top-ctrl w-[124px] sm:w-auto" style="color-scheme:dark">
@@ -270,7 +270,7 @@
                 </select>
                 <select id="map-commune-sel" onchange="selectCommune66(this.value, true)" class="in !py-2 !px-2.5 !text-xs font-extrabold" style="width:auto;max-width:185px"></select>
                 <select id="map-zone-sel" onchange="selectDayZone(this.value)" class="in !py-2 !px-2.5 !text-xs font-extrabold" style="width:auto;max-width:155px"></select>
-                <button id="btn-mosset" class="btn !py-2 !px-2.5 !text-xs" onclick="toggleMosset()">Mosset</button>
+                <button id="btn-mosset" class="btn !py-2 !px-2.5 !text-xs" onclick="toggleMosset()">Contour</button>
                 <button class="btn !py-2 !px-2.5 !text-xs" onclick="setMode('post')">+ Poste</button>
                 <button class="btn !py-2 !px-2.5 !text-xs" onclick="startPlaceTracker()">+ Traqueur</button>
                 <button class="btn !py-2 !px-2.5 !text-xs" onclick="setMode('zone')">+ Zone</button>
@@ -331,7 +331,7 @@
         const DEFAULT_BOOTSTRAP_PASS = 'Moset66..';
         const DEFAULT_HUNTER_APP_URL = 'https://acca-mosset-chasseurs.vercel.app/';
         const DEFAULT_HUNTER_SMS_TEMPLATE =
-            "Bonjour {prenom}, voici vos accès pour l'application Chasseurs {acca} :\n- Identifiant : {identifiant}\n- Code PIN : {pin}\n- Lien : {url}";
+            "Bonjour {prenom}, voici vos accès pour l'application Chasseurs ({village}) :\n- Identifiant : {identifiant}\n- Code PIN : {pin}\n- Lien : {url}";
 
         let COMMUNES_66 = [
             { code: '66144', nom: 'Mosset', cp: '66500', lat: 42.675, lng: 2.314 },
@@ -359,14 +359,38 @@
                         }))
                         .sort((a, b) => a.nom.localeCompare(b.nom, 'fr', { sensitivity: 'base' }));
                     populateCommune66Selects();
+                    applyHeaderVillageTitle();
                 }
             } catch (e) {}
         }
 
+        const stripAccentsLower = v => String(v || '')
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .toLowerCase();
+
         function getCommune66Info(val) {
-            if (!val) return null;
-            const q = stripAccentsLower(val).trim();
-            return COMMUNES_66.find(c => stripAccentsLower(c.code).trim() === q || stripAccentsLower(c.nom).trim() === q) || null;
+            const target = val || '66144';
+            const q = stripAccentsLower(target).trim();
+            return COMMUNES_66.find(c => stripAccentsLower(c.code).trim() === q || stripAccentsLower(c.nom).trim() === q)
+                || COMMUNES_66.find(c => c.code === '66144')
+                || { code: '66144', nom: 'Mosset', cp: '66500', lat: 42.675, lng: 2.314 };
+        }
+
+        function getActiveVillageName() {
+            const info = getCommune66Info(s ? s.activeCommune : '66144');
+            return (info && info.nom) ? info.nom : 'Mosset';
+        }
+
+        function getBattueVillageTitle() {
+            return `Battue – ${getActiveVillageName()}`;
+        }
+
+        function applyHeaderVillageTitle() {
+            const titleStr = getBattueVillageTitle();
+            document.title = titleStr;
+            if ($('ttl')) $('ttl').textContent = titleStr;
+            if ($('login-brand-title')) $('login-brand-title').textContent = titleStr;
         }
 
         let fbApplying = false;
@@ -398,8 +422,8 @@
             if (!isSecure || typeof document === 'undefined') return;
             const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="40" fill="#0f2e24"/><rect x="16" y="16" width="160" height="160" rx="28" fill="#1b4332"/><text x="96" y="122" font-size="92" text-anchor="middle">🐗</text></svg>`;
             const manifest = {
-                name: 'ACCA Mosset – Battues',
-                short_name: 'ACCA Mosset',
+                name: getBattueVillageTitle(),
+                short_name: getBattueVillageTitle(),
                 start_url: location.href.split('#')[0],
                 scope: './',
                 display: 'standalone',
@@ -491,11 +515,6 @@
         let editingAdminId = '';
         let accountNotice = '';
 
-        const stripAccentsLower = v => String(v || '')
-            .normalize('NFD')
-            .replace(/[\u0300-\u036f]/g, '')
-            .toLowerCase();
-
         function toCleanLogin(v) {
             return stripAccentsLower(v)
                 .replace(/[^a-z0-9.]+/g, '.')
@@ -584,7 +603,7 @@
         function buildAdminInviteMessage(acc, password) {
             const login = toCleanLogin(acc.identifiant) || slugifyLogin(acc.prenom, acc.nom, acc.id);
             const appUrl = window.location.href.split('#')[0];
-            return `Bonjour ${acc.prenom || ''}, voici vos accès administrateur ${s.name || 'ACCA Mosset'} :\n- Identifiant : ${login}\n- Adresse mail : ${acc.email || ''}\n- Mot de passe : ${password}\n- Lien : ${appUrl}\nVous pourrez personnaliser votre mot de passe dans l'onglet Compte.`;
+            return `Bonjour ${acc.prenom || ''}, voici vos accès (${getBattueVillageTitle()}) :\n- Identifiant : ${login}\n- Adresse mail : ${acc.email || ''}\n- Mot de passe : ${password}\n- Lien : ${appUrl}\nVous pourrez personnaliser votre mot de passe dans l'onglet Compte.`;
         }
 
         async function sendAdminInviteSms(adminId) {
@@ -621,7 +640,7 @@
             const acc = s.admins.find(a => a.id === adminId);
             if (!acc) return;
             const pwd = await ensureAdminReadablePassword(acc, false);
-            const subject = `Accès administrateur – ${s.name || 'ACCA Mosset'}`;
+            const subject = `Accès – ${getBattueVillageTitle()}`;
             const body = buildAdminInviteMessage(acc, pwd);
             const toAddr = encodeURIComponent(acc.email || '');
             window.location.href = `mailto:${toAddr}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
@@ -672,7 +691,7 @@
 
             const pwd = await ensureAdminReadablePassword(acc, forceNew);
             const login = toCleanLogin(acc.identifiant) || slugifyLogin(acc.prenom, acc.nom, acc.id);
-            const subject = `Vos identifiants administrateur – ${s.name || 'ACCA Mosset'}`;
+            const subject = `Vos identifiants – ${getBattueVillageTitle()}`;
             const body = buildAdminInviteMessage(acc, pwd);
             const mailtoUrl = `mailto:${encodeURIComponent(acc.email || '')}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 
@@ -752,7 +771,7 @@
                     : undefined;
                 const publicKey = {
                     challenge: randomChallengeBytes(32),
-                    rp: rpId ? { name: s.name || 'ACCA Mosset', id: rpId } : { name: s.name || 'ACCA Mosset' },
+                    rp: rpId ? { name: getBattueVillageTitle(), id: rpId } : { name: getBattueVillageTitle() },
                     user: {
                         id: userIdBytes,
                         name: acc.identifiant || acc.email || acc.id,
@@ -903,7 +922,7 @@
                     email: 'remi.jacoby@acca-mosset.fr',
                     telephone: '',
                     role: 'Administrateur',
-                    communes: [],
+                    communes: ['66144'],
                     passHash: defaultHash,
                     plainPass: DEFAULT_BOOTSTRAP_PASS
                 },
@@ -915,7 +934,7 @@
                     email: 'damien.jacoby@acca-mosset.fr',
                     telephone: '',
                     role: 'Administrateur',
-                    communes: [],
+                    communes: ['66144'],
                     passHash: defaultHash,
                     plainPass: DEFAULT_BOOTSTRAP_PASS
                 }
@@ -1046,16 +1065,19 @@
                 ? COMMUNES_66.filter(c => curAcc.communes.includes(c.code))
                 : COMMUNES_66;
 
-            const html = `<option value="">— Commune (66) —</option>` + list.map(c =>
-                `<option value="${E(c.code)}" ${c.code === s.activeCommune ? 'selected' : ''}>${E(c.nom)}${c.cp ? ' (' + E(c.cp) + ')' : ''}</option>`
+            const activeCode = s.activeCommune || '66144';
+            const html = list.map(c =>
+                `<option value="${E(c.code)}" ${c.code === activeCode ? 'selected' : ''}>${E(c.nom)}${c.cp ? ' (' + E(c.cp) + ')' : ''}</option>`
             ).join('');
 
             if ($('commune-top-sel')) {
                 $('commune-top-sel').innerHTML = html;
+                $('commune-top-sel').value = activeCode;
                 $('commune-top-sel').disabled = Boolean(restricted && list.length <= 1);
             }
             if ($('map-commune-sel')) {
                 $('map-commune-sel').innerHTML = html;
+                $('map-commune-sel').value = activeCode;
                 $('map-commune-sel').disabled = Boolean(restricted && list.length <= 1);
             }
         }
@@ -1069,7 +1091,12 @@
                 return;
             }
             s.activeCommune = code;
+            const cInfo = getCommune66Info(code);
+            if (cInfo && cInfo.nom) {
+                s.name = cInfo.nom;
+            }
             save(true);
+            applyHeaderVillageTitle();
             populateCommune66Selects();
             updateHeaderDateHighlight();
             zones();
@@ -1282,6 +1309,7 @@
             const login = toCleanLogin(h.identifiant) || slugifyLogin(h.prenom, h.nom, h.id);
             const pin = String(h.pin || '').trim();
             const hunterAppUrl = getHunterAppUrl();
+            const village = getActiveVillageName();
             const tpl = String(customTemplate || getHunterSmsTemplate());
             return tpl
                 .replace(/\{prenom\}/gi, h.prenom || '')
@@ -1289,7 +1317,8 @@
                 .replace(/\{identifiant\}/gi, login)
                 .replace(/\{pin\}/gi, pin)
                 .replace(/\{url\}/gi, hunterAppUrl)
-                .replace(/\{acca\}/gi, s.name || 'ACCA Mosset');
+                .replace(/\{village\}/gi, village)
+                .replace(/\{acca\}/gi, getBattueVillageTitle());
         }
 
         function insertSmsVariable(varToken, textareaId = 'sms-tpl-input') {
@@ -1406,7 +1435,7 @@
             const b = day(dateIso, sessKey);
             const z = s.zones.find(x => x.id == b.zoneId);
             const commInfo = getCommune66Info(s.activeCommune);
-            const zoneName = z ? z.nom : (b.secteur || (commInfo ? commInfo.nom : 'Zone du jour'));
+            const zoneName = z ? z.nom : (b.secteur || (commInfo ? commInfo.nom : 'Mosset'));
             const safety = b.consignes || 'Tir fichant 30° - gilet fluo - arme déchargée hors poste';
             const asMap = b.as || {};
             const trackerIds = new Set((b.trackers || []).map(t => t.hunterId).filter(Boolean));
@@ -1447,7 +1476,7 @@
             const b = day();
             const z = s.zones.find(x => x.id == b.zoneId);
             const commInfo = getCommune66Info(s.activeCommune);
-            const zoneName = z ? z.nom : (b.secteur || (commInfo ? commInfo.nom : 'Secteur du jour'));
+            const zoneName = z ? z.nom : (b.secteur || (commInfo ? commInfo.nom : 'Mosset'));
 
             const alertObj = {
                 id: 'col_' + Date.now(),
@@ -1455,6 +1484,8 @@
                 dateFr: fd(D),
                 session: SESS,
                 sessionLabel: sessLabel(SESS),
+                commune: s.activeCommune || '66144',
+                village: getActiveVillageName(),
                 zone: zoneName,
                 message: msg,
                 sentAt: new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
@@ -1488,8 +1519,8 @@
             const b = day();
             const z = s.zones.find(x => x.id == b.zoneId);
             const commInfo = getCommune66Info(s.activeCommune);
-            const zoneName = z ? z.nom : (b.secteur || (commInfo ? commInfo.nom : 'Secteur du jour'));
-            return `⚠️ RAPPEL CONSIGNES DE SÉCURITÉ – ${s.name} (${fd(D)} · ${sessLabel(SESS)})\nZone / Secteur : ${zoneName}\nConsignes : ${b.consignes || 'Tir fichant 30° - gilet fluo - arme déchargée hors poste'}`;
+            const zoneName = z ? z.nom : (b.secteur || (commInfo ? commInfo.nom : 'Mosset'));
+            return `⚠️ RAPPEL CONSIGNES DE SÉCURITÉ – ${getBattueVillageTitle()} (${fd(D)} · ${sessLabel(SESS)})\nZone / Secteur : ${zoneName}\nConsignes : ${b.consignes || 'Tir fichant 30° - gilet fluo - arme déchargée hors poste'}`;
         }
 
         function openCollectiveSafetyModal() {
@@ -1589,7 +1620,8 @@
             const b = day();
             const z = s.zones.find(x => x.id == b.zoneId);
             const commInfo = getCommune66Info(s.activeCommune);
-            const zoneLabel = z ? z.nom : (b.secteur || (commInfo ? commInfo.nom : 'Zone en cours'));
+            const villageName = getActiveVillageName();
+            const zoneLabel = z ? z.nom : (b.secteur || (commInfo ? commInfo.nom : 'Mosset'));
             const safetyText = b.consignes || 'Tir fichant 30° - gilet fluo - arme déchargée hors poste';
             const latestCollective = (s.hunterAlerts && s.hunterAlerts[0]) ? s.hunterAlerts[0] : null;
             const teamData = s.hunters.map(h => {
@@ -1613,7 +1645,8 @@
             });
             const postsData = s.postes.map(p => ({ id: p.id, label: `${p.numero} ${p.nom}`.trim() }));
             const payload = JSON.stringify({
-                accaName: s.name || 'ACCA MOSSET',
+                titleLabel: `Battue – ${villageName}`,
+                villageName,
                 date: D,
                 dateFr: fd(D),
                 sessionLabel: sessLabel(SESS),
@@ -1629,7 +1662,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>App Chasseur – ${E(s.name)}</title>
+<title>${E(getBattueVillageTitle())}</title>
 <style>
 body{font-family:system-ui,-apple-system,sans-serif;margin:0;background:#eaf0ec;color:#10231b;padding:12px}
 .hdr{background:linear-gradient(135deg,#0f2e24,#2d6a4f);color:#fff;padding:14px;border-radius:18px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:10px}
@@ -1712,7 +1745,7 @@ const DISMISSED_ALERT_KEY = 'acca_mosset_hunter_dismissed_alerts';
 const READ_NOTIFS_KEY = 'acca_mosset_hunter_read_notifs';
 const DELETED_NOTIFS_KEY = 'acca_mosset_hunter_deleted_notifs';
 
-document.getElementById('app-title').textContent = CFG.accaName + ' – Espace Chasseur';
+document.getElementById('app-title').textContent = CFG.titleLabel;
 document.getElementById('app-sub').textContent = CFG.dateFr + ' · ' + CFG.sessionLabel + ' · ' + CFG.zoneLabel;
 document.getElementById('safety-box').textContent = CFG.safetyText;
 
@@ -2061,7 +2094,7 @@ renderPersonalNotifications();
             if (!pill) return;
             const info = getHuntDayInfo(D);
             const cInfo = getCommune66Info(s.activeCommune);
-            const cLbl = cInfo ? ` · ${cInfo.nom}` : '';
+            const cLbl = cInfo ? ` · ${cInfo.nom} (${cInfo.cp})` : '';
             const sLbl = s.seasonLabel ? ` · ${s.seasonLabel}` : '';
             pill.textContent = `${info.label} · ${sessLabel(SESS)}${cLbl}${sLbl}`;
         }
@@ -2136,7 +2169,7 @@ renderPersonalNotifications();
         const DEF = () => {
             const defSeason = getDefaultSeasonConfig(now);
             return {
-                name: 'ACCA MOSSET',
+                name: 'Mosset',
                 activeCommune: '66144',
                 seasonLabel: defSeason.label,
                 season: defSeason.start,
@@ -2195,6 +2228,10 @@ renderPersonalNotifications();
             const def = DEF();
             const base = (raw && typeof raw === 'object') ? { ...def, ...raw } : def;
             if (!base.activeCommune) base.activeCommune = '66144';
+            const cInfo = getCommune66Info(base.activeCommune);
+            if (!base.name || stripAccentsLower(base.name) === 'acca mosset') {
+                base.name = cInfo ? cInfo.nom : 'Mosset';
+            }
             if (!base.seasonLabel) base.seasonLabel = def.seasonLabel;
             if (!base.season) base.season = def.season;
             if (!base.seasonEnd) base.seasonEnd = def.seasonEnd;
@@ -2232,7 +2269,7 @@ renderPersonalNotifications();
                             email: `${reqLogin}@acca-mosset.fr`,
                             telephone: '',
                             role: 'Administrateur',
-                            communes: [],
+                            communes: ['66144'],
                             passHash: 'mosset66salt$fallback',
                             plainPass: DEFAULT_BOOTSTRAP_PASS
                         });
@@ -2470,7 +2507,7 @@ renderPersonalNotifications();
                 }
                 fbApplying = true;
                 const prevZoneId = day().zoneId || '';
-                const prevCommune = s.activeCommune;
+                const prevCommune = s.activeCommune || '66144';
                 s = normalizeState(remote);
                 if (!remote.activeCommune && prevCommune) s.activeCommune = prevCommune;
                 mergePendingHunterKills();
@@ -2496,6 +2533,7 @@ renderPersonalNotifications();
                 try { localStorage.setItem(K, JSON.stringify(s)); } catch (e) {}
                 setFbBadge('● En ligne', false);
                 syncAuthGateUi();
+                applyHeaderVillageTitle();
                 populateCommune66Selects();
                 syncMossetLayer();
                 zones();
@@ -2628,7 +2666,7 @@ renderPersonalNotifications();
             b.savedAt = `${fd(D)} à ${timeStr}`;
             syncBattuePersonalNotifications(D, SESS);
             save(true);
-            const zoneText = z ? z.nom : (b.secteur || 'Sans zone');
+            const zoneText = z ? z.nom : (b.secteur || getActiveVillageName());
             battueSaveBanner = `Battue du ${fd(D)} (${sessLabel(SESS)}) enregistrée à ${timeStr} · ${zoneText} · ${occupiedCount}/${ps.length} poste(s) occupé(s) (postes libres autorisés, modifiable à tout moment).`;
             render();
         }
@@ -2822,19 +2860,19 @@ renderPersonalNotifications();
 
         function render() {
             if ($('ses-sel')) $('ses-sel').value = SESS;
+            applyHeaderVillageTitle();
             updateHeaderDateHighlight();
             updateOfflineBanner();
             populateCommune66Selects();
             syncMapZoneSelect();
             if (R[tab]) R[tab]();
-            $('ttl').textContent = s.name;
             markers();
         }
 
         function initMap() {
             if (typeof L === 'undefined') return;
-            const startComm = getCommune66Info(s.activeCommune) || { lat: 42.675, lng: 2.314 };
-            map = L.map('map', { zoomControl: false }).setView([startComm.lat, startComm.lng], 12);
+            const startComm = getCommune66Info(s.activeCommune || '66144');
+            map = L.map('map', { zoomControl: false }).setView([startComm.lat, startComm.lng], 13);
             L.control.zoom({ position: 'bottomright' }).addTo(map);
             const g = l => L.tileLayer('https://mt1.google.com/vt/lyrs=' + l + '&x={x}&y={y}&z={z}', { maxZoom: 20, attribution: '© Google' });
             BL = {
@@ -2976,7 +3014,7 @@ renderPersonalNotifications();
             if (mosPoly && map) map.removeLayer(mosPoly);
             const b = $('bn');
             b.classList.remove('hidden');
-            b.innerHTML = `<div class="font-bold mb-1">Contour Mosset : glissez les points, touchez pour ajouter, cliquez un point pour retirer</div>
+            b.innerHTML = `<div class="font-bold mb-1">Contour : glissez les points, touchez pour ajouter, cliquez un point pour retirer</div>
             <div class="flex flex-wrap gap-1">
                 <button onclick="draft.pop();drawMossetDraft()" class="bg-white/15 px-2 py-1 rounded-lg">↩︎</button>
                 <button onclick="draft=MOS.map(p=>[...p]);drawMossetDraft()" class="bg-white/15 px-2 py-1 rounded-lg">Défaut</button>
@@ -3881,7 +3919,7 @@ renderPersonalNotifications();
             const email = ($('edit-adm-mail') ? $('edit-adm-mail').value.trim().toLowerCase() : '') || acc.email;
             const telephone = $('edit-adm-tel') ? $('edit-adm-tel').value.trim() : (acc.telephone || '');
             const role = ($('edit-adm-role') ? $('edit-adm-role').value : '') || acc.role || 'Administrateur';
-            const commCode = $('edit-adm-comm') ? $('edit-adm-comm').value : '';
+            const commCode = $('edit-adm-comm') ? $('edit-adm-comm').value : '66144';
             const newPass = $('edit-adm-pass') ? $('edit-adm-pass').value : '';
             const confPass = $('edit-adm-conf') ? $('edit-adm-conf').value : '';
 
@@ -4086,8 +4124,8 @@ renderPersonalNotifications();
             zones() {
                 const curZ = day().zoneId || '';
                 const zOpts = `<option value="">— Choisir une zone —</option>` + s.zones.map(z => `<option value="${E(z.id)}" ${z.id == curZ ? 'selected' : ''}>${E(z.nom)}</option>`).join('');
-                const commListHtml = `<option value="">— Choisir commune (66) —</option>` + COMMUNES_66.map(c =>
-                    `<option value="${E(c.code)}" ${c.code === s.activeCommune ? 'selected' : ''}>${E(c.nom)}${c.cp ? ' (' + E(c.cp) + ')' : ''}</option>`
+                const commListHtml = COMMUNES_66.map(c =>
+                    `<option value="${E(c.code)}" ${c.code === (s.activeCommune || '66144') ? 'selected' : ''}>${E(c.nom)}${c.cp ? ' (' + E(c.cp) + ')' : ''}</option>`
                 ).join('');
                 $('v-zones').innerHTML = `<div class="card space-y-2">
                     <div class="flex items-center justify-between gap-2">
@@ -4105,9 +4143,9 @@ renderPersonalNotifications();
                     <label class="flex items-center gap-2 cursor-pointer mt-1"><input type="checkbox" ${s.showAllZones ? 'checked' : ''} onchange="s.showAllZones=this.checked;save();zones();render()"><span>Afficher toutes les zones sur la carte</span></label>
                 </div>
                 <div class="card space-y-2">
-                    <div class="flex items-center justify-between"><b>Contour Mosset</b><button class="btn text-xs" onclick="startEditMosset()">Modifier tracé</button></div>
+                    <div class="flex items-center justify-between"><b>Contour de secteur</b><button class="btn text-xs" onclick="startEditMosset()">Modifier tracé</button></div>
                     <div class="flex gap-2">
-                        <button class="btn btn-soft flex-1 text-xs" onclick="go('carte');setTimeout(()=>{if(map&&mosPoly){map.invalidateSize();map.fitBounds(mosPoly.getBounds(),{padding:[20,20]})}},100)">Voir carte</button>
+                        <button class="btn btn-soft flex-1 text-xs" onclick="go('carte');focusCommune66OnMap(s.activeCommune||'66144')">Voir carte</button>
                         <button class="btn btn-soft flex-1 text-xs" onclick="s.showMosset=!s.showMosset;syncMossetLayer();save();render()">${s.showMosset ? 'Masquer' : 'Afficher'}</button>
                     </div>
                 </div>
@@ -4176,7 +4214,7 @@ renderPersonalNotifications();
                     : '<div class="card text-center text-slate-500 py-5">Aucun poste dans cette zone.</div>';
                 $('v-battue').innerHTML = `<div class="flex items-center justify-between gap-2 flex-wrap">
                     <div class="date-overlap-badge">
-                        <h2 class="font-extrabold text-sm sm:text-base">${E(s.name)} – Battue du jour (${fd(D)})</h2>
+                        <h2 class="font-extrabold text-sm sm:text-base">${E(getBattueVillageTitle())} (${fd(D)})</h2>
                         <div class="date-overlap-pills np">
                             <button type="button" onclick="setSession('1', true)" class="${SESS == '1' ? 'bg-[#1b4332] text-white' : 'text-[#163829]'}">Matin</button>
                             <button type="button" onclick="setSession('2', true)" class="${SESS == '2' ? 'bg-[#1b4332] text-white' : 'text-[#163829]'}">Après-midi</button>
@@ -4206,7 +4244,7 @@ renderPersonalNotifications();
                 </div>
                 <div class="card np space-y-2">
                     <div class="flex items-center justify-between gap-2 flex-wrap">
-                        <b class="text-xs text-[#163829]">Battue du jour – ${sessLabel(SESS)} (${fd(D)})</b>
+                        <b class="text-xs text-[#163829]">${E(getBattueVillageTitle())} – ${sessLabel(SESS)} (${fd(D)})</b>
                         <span class="text-[11px] font-bold text-slate-500">${b.savedAt ? `Enregistrée : ${E(b.savedAt)}` : 'Non enregistrée'}</span>
                     </div>
                     <select class="in font-bold" onchange="selectDayZone(this.value)">${zOpts}</select>
@@ -4490,8 +4528,8 @@ renderPersonalNotifications();
                 const bioSupported = isBiometricSupported();
                 const curBio = curAcc ? bioMap[curAcc.id] : null;
                 const editingAcc = editingAdminId ? s.admins.find(a => a.id === editingAdminId) : null;
-                const commOpts = `<option value="">— Choisir commune (66) —</option>` + COMMUNES_66.map(c =>
-                    `<option value="${E(c.code)}">${E(c.nom)}${c.cp ? ' (' + E(c.cp) + ')' : ''}</option>`
+                const commOpts = COMMUNES_66.map(c =>
+                    `<option value="${E(c.code)}" ${c.code === (s.activeCommune || '66144') ? 'selected' : ''}>${E(c.nom)}${c.cp ? ' (' + E(c.cp) + ')' : ''}</option>`
                 ).join('');
 
                 $('v-compte').innerHTML = `<div class="card space-y-2">
@@ -4621,7 +4659,8 @@ renderPersonalNotifications();
                 const end = s.seasonEnd || '2027-02-28';
                 const sampleSms = buildSampleHunterSms(getHunterSmsTemplate());
                 $('v-regl').innerHTML = `<div class="card space-y-2">
-                    <label>Nom de l’association</label><input class="in" value="${E(s.name)}" onchange="s.name=this.value.trim()||'ACCA MOSSET';save();render()">
+                    <label>Commune active (66)</label>
+                    <select class="in font-bold" onchange="selectCommune66(this.value, true)">${COMMUNES_66.map(c => `<option value="${E(c.code)}" ${c.code === (s.activeCommune || '66144') ? 'selected' : ''}>${E(c.nom)}${c.cp ? ' (' + E(c.cp) + ')' : ''}</option>`).join('')}</select>
                     <div class="grid grid-cols-2 gap-2">
                         <div><label>Saison (libellé)</label><input class="in" value="${E(s.seasonLabel || '2026-2027')}" onchange="s.seasonLabel=this.value.trim()||'2026-2027';save();render()"></div>
                         <div><label>Seuil alerte bagues</label><input type="number" min="0" class="in" value="${E(s.bagAlertThreshold ?? 2)}" onchange="const n=parseInt(this.value,10);s.bagAlertThreshold=Number.isFinite(n)&&n>=0?n:2;save();render()"></div>
@@ -4641,7 +4680,7 @@ renderPersonalNotifications();
                     <input id="sms-url-input" type="url" class="in text-xs" value="${E(getHunterAppUrl())}" oninput="saveSmsTemplateFromSettings(false)">
                     <label>Cliquer pour insérer une variable</label>
                     <div class="flex flex-wrap gap-1">
-                        ${['{prenom}', '{nom}', '{identifiant}', '{pin}', '{url}', '{acca}'].map(tok => `<button type="button" class="btn btn-soft py-1 px-2 text-[11px]" onclick="insertSmsVariable('${tok}')">${tok}</button>`).join('')}
+                        ${['{prenom}', '{nom}', '{identifiant}', '{pin}', '{url}', '{village}'].map(tok => `<button type="button" class="btn btn-soft py-1 px-2 text-[11px]" onclick="insertSmsVariable('${tok}')">${tok}</button>`).join('')}
                     </div>
                     <textarea id="sms-tpl-input" rows="5" class="in text-xs" oninput="saveSmsTemplateFromSettings(false)">${E(getHunterSmsTemplate())}</textarea>
                     <div class="p-2.5 rounded-xl bg-[#f4f8f5] border border-[#dce6df] space-y-1">
@@ -4667,7 +4706,7 @@ renderPersonalNotifications();
                         <button class="btn flex-1 text-xs" onclick="forceSyncNow()">Synchroniser (${isOnlineNow() ? 'En ligne' : 'Hors ligne'})</button>
                         <button class="btn btn-soft flex-1 text-xs" onclick="toggleOnlineMode()">${manualOfflineMode ? 'Repasser en ligne' : 'Mode hors ligne'}</button>
                     </div>
-                    <button class="btn btn-soft w-full" onclick="const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(s,null,2)],{type:'application/json'}));a.download='acca-mosset-'+D+'.json';a.click()">Exporter sauvegarde (.json)</button>
+                    <button class="btn btn-soft w-full" onclick="const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(s,null,2)],{type:'application/json'}));a.download='battue-'+getActiveVillageName().toLowerCase()+'-'+D+'.json';a.click()">Exporter sauvegarde (.json)</button>
                     <label class="btn btn-soft w-full text-center cursor-pointer">Importer sauvegarde (.json)<input type="file" accept="application/json" class="hidden" onchange="const f=this.files[0];if(!f)return;const r=new FileReader();r.onload=e=>{try{const parsed=JSON.parse(e.target.result);if(!parsed||typeof parsed!=='object')return alert('Sauvegarde invalide.');s=normalizeState(parsed);setPendingFlag(true);save(true);render();zones();alert('Sauvegarde importée.');}catch(err){alert('Fichier JSON invalide.');}};r.readAsText(f)"></label>
                     <button class="btn btn-danger w-full" onclick="if(confirm('Effacer toutes les données locales et distantes ?')){s=DEF();setPendingFlag(false);save(true);render();zones()}">Réinitialiser toutes les données</button>
                 </div>`;
@@ -4861,10 +4900,11 @@ renderPersonalNotifications();
         $('dt').value = D;
         if ($('ses-sel')) $('ses-sel').value = SESS;
         $('dt').onchange = e => applyDateChange(e.target.value);
-        injectWebManifest();
-        initMap();
+        applyHeaderVillageTitle();
         populateCommune66Selects();
         loadAllCommunes66();
+        injectWebManifest();
+        initMap();
         go('carte');
         syncAuthGateUi();
         ensureDefaultAdminHashes();
