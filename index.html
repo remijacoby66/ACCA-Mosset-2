@@ -241,8 +241,9 @@
             </div>
         </div>
         <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" id="install-app-btn" onclick="triggerInstallApp()" title="Installer l'application sur le téléphone" class="top-ctrl !bg-emerald-500/30 !border-emerald-200/50">Installer</button>
             <button type="button" onclick="openHunterAppPreview()" class="hidden sm:inline-block top-ctrl !bg-amber-600/80 !border-amber-200/40">App Chasseur</button>
-            <button type="button" id="fb-badge" onclick="forceSyncNow()" title="État de synchronisation / Cliquer pour synchroniser" class="top-ctrl">● Direct</button>
+            <button type="button" id="fb-badge" onclick="toggleOnlineMode()" title="Mode en ligne / hors ligne – Cliquer pour basculer" class="top-ctrl">● En ligne</button>
             <input type="date" id="dt" class="top-ctrl w-[124px] sm:w-auto" style="color-scheme:dark">
             <select id="ses-sel" title="Moment de la journée" class="top-ctrl" onchange="setSession(this.value, true)">
                 <option value="1" class="text-slate-900">Matin</option>
@@ -254,7 +255,7 @@
 
     <div id="offline-banner" class="hidden mx-2 mt-1.5 px-3 py-1.5 rounded-2xl bg-amber-100 border border-amber-300 text-amber-950 text-xs font-extrabold flex items-center justify-between gap-2 shrink-0 np">
         <span id="offline-banner-txt">Mode hors ligne : modifications enregistrées sur l'appareil et synchronisées au retour du réseau.</span>
-        <button type="button" onclick="forceSyncNow()" class="px-2 py-0.5 rounded-lg bg-amber-900 text-white text-[11px] shrink-0">Réessayer</button>
+        <button type="button" onclick="goOnlineAndSync()" class="px-2 py-0.5 rounded-lg bg-amber-900 text-white text-[11px] shrink-0">Passer en ligne</button>
     </div>
 
     <main class="flex-1 relative overflow-hidden min-h-0">
@@ -324,11 +325,18 @@
         const AUTH_SESSION_KEY = 'acca_mosset_admin_auth_v1';
         const SAVED_CREDS_KEY = 'acca_mosset_admin_saved_creds_v1';
         const BIOMETRIC_CREDS_KEY = 'acca_mosset_admin_biometrics_v1';
+        const MANUAL_OFFLINE_KEY = 'acca_mosset_v3_manual_offline';
         const DEFAULT_BOOTSTRAP_PASS = 'Moset66..';
 
         let fbApplying = false;
         let initialRemoteDone = false;
         let fbConnected = false;
+        let deferredInstallPrompt = null;
+        let manualOfflineMode = false;
+        try {
+            manualOfflineMode = localStorage.getItem(MANUAL_OFFLINE_KEY) === '1';
+        } catch (e) {}
+
         let pendingCloudPush = false;
         try {
             pendingCloudPush = localStorage.getItem(PENDING_PUSH_KEY) === '1';
@@ -343,18 +351,119 @@
             "'": '&#39;'
         }[c]));
 
-        const isOnlineNow = () => (typeof navigator === 'undefined' ? true : navigator.onLine !== false);
+        const isOnlineNow = () => !manualOfflineMode && (typeof navigator === 'undefined' ? true : navigator.onLine !== false);
+
+        function injectWebManifest() {
+            const isSecure = window.isSecureContext || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+            if (!isSecure || typeof document === 'undefined') return;
+            const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="40" fill="#0f2e24"/><rect x="16" y="16" width="160" height="160" rx="28" fill="#1b4332"/><text x="96" y="122" font-size="92" text-anchor="middle">🐗</text></svg>`;
+            const manifest = {
+                name: 'ACCA Mosset – Battues',
+                short_name: 'ACCA Mosset',
+                start_url: location.href.split('#')[0],
+                scope: './',
+                display: 'standalone',
+                background_color: '#eaf0ec',
+                theme_color: '#0f2e24',
+                icons: [
+                    {
+                        src: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgIcon),
+                        sizes: '192x192',
+                        type: 'image/svg+xml',
+                        purpose: 'any maskable'
+                    }
+                ]
+            };
+            try {
+                const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+                const url = URL.createObjectURL(blob);
+                let link = document.querySelector('link[rel="manifest"]');
+                if (!link) {
+                    link = document.createElement('link');
+                    link.rel = 'manifest';
+                    document.head.appendChild(link);
+                }
+                link.href = url;
+            } catch (e) {}
+        }
+
+        window.addEventListener('beforeinstallprompt', e => {
+            e.preventDefault();
+            deferredInstallPrompt = e;
+            const btn = $('install-app-btn');
+            if (btn) btn.classList.remove('hidden');
+        });
+
+        window.addEventListener('appinstalled', () => {
+            deferredInstallPrompt = null;
+            const btn = $('install-app-btn');
+            if (btn) btn.textContent = 'Installée';
+        });
+
+        async function triggerInstallApp() {
+            if (deferredInstallPrompt) {
+                try {
+                    deferredInstallPrompt.prompt();
+                    await deferredInstallPrompt.userChoice;
+                } catch (e) {}
+                deferredInstallPrompt = null;
+                return;
+            }
+            const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent);
+            M(`<h3 class="font-extrabold text-base text-[#10231b]">Installer ACCA Mosset sur le téléphone</h3>
+            <p class="text-xs text-slate-600 mt-1">${isIos
+                ? "Sur iPhone/iPad (Safari) : touchez le bouton <b>Partager</b> en bas puis choisissez <b>Sur l'écran d'accueil</b>."
+                : "Sur Android/Chrome : ouvrez le menu <b>⋮</b> du navigateur puis sélectionnez <b>Installer l'application</b> ou <b>Ajouter à l'écran d'accueil</b> (nécessite une adresse HTTPS ou fichier local hébergé)."
+            }</p>
+            <div class="flex gap-2 pt-3">
+                <button type="button" class="btn btn-soft text-xs ml-auto" onclick="closeM()">Fermer</button>
+            </div>`);
+        }
+
+        function setManualOffline(off) {
+            manualOfflineMode = !!off;
+            try {
+                if (manualOfflineMode) localStorage.setItem(MANUAL_OFFLINE_KEY, '1');
+                else localStorage.removeItem(MANUAL_OFFLINE_KEY);
+            } catch (e) {}
+            if (manualOfflineMode) {
+                try { db.goOffline(); } catch (e) {}
+                setFbBadge('Hors-ligne', false);
+            } else {
+                try { db.goOnline(); } catch (e) {}
+                mergePendingHunterKills();
+                if (pendingCloudPush) save(true);
+                else setFbBadge('● En ligne', false);
+            }
+        }
+
+        function toggleOnlineMode() {
+            if (manualOfflineMode) {
+                setManualOffline(false);
+            } else if (navigator.onLine === false) {
+                setFbBadge('Hors-ligne', false);
+                updateOfflineBanner();
+            } else {
+                setManualOffline(true);
+            }
+        }
+
+        function goOnlineAndSync() {
+            setManualOffline(false);
+        }
 
         function updateOfflineBanner() {
             const banner = $('offline-banner');
             const txt = $('offline-banner-txt');
             if (!banner || !txt) return;
-            const online = isOnlineNow();
-            if (!online) {
-                txt.textContent = 'Mode hors ligne : modifications sauvegardées sur cet appareil et synchronisées dès le retour du réseau.';
+            if (manualOfflineMode) {
+                txt.textContent = 'Mode hors ligne activé : travail en local, synchronisation coupée.';
+                banner.classList.remove('hidden');
+            } else if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+                txt.textContent = 'Réseau coupé : modifications enregistrées sur l’appareil et synchronisées au retour du réseau.';
                 banner.classList.remove('hidden');
             } else if (pendingCloudPush) {
-                txt.textContent = 'Modifications locales en attente de synchronisation Firebase.';
+                txt.textContent = 'Modifications locales en attente de synchronisation.';
                 banner.classList.remove('hidden');
             } else {
                 banner.classList.add('hidden');
@@ -364,7 +473,8 @@
         const setFbBadge = (txt, err) => {
             const b = $('fb-badge');
             if (!b) return;
-            b.textContent = txt;
+            const displayTxt = manualOfflineMode ? '○ Hors-ligne' : (err ? txt : (txt === '● Direct' ? '● En ligne' : txt));
+            b.textContent = displayTxt;
             b.className = 'top-ctrl ' + (err ? '!bg-[#9f2a2a]/85 !border-white/40' : (!isOnlineNow() || pendingCloudPush ? '!bg-amber-700/85 !border-amber-200/40' : ''));
             updateOfflineBanner();
         };
@@ -1165,6 +1275,63 @@
             </div>`);
         }
 
+        function openGuestModal() {
+            M(`<h3 class="font-extrabold text-base text-[#10231b]">+ Ajouter un invité</h3>
+            <p class="text-xs text-slate-500">L'invité sera ajouté au listing et marqué <b>Présent</b> pour le ${fd(D)} (${sessLabel(SESS)}).</p>
+            <div class="grid grid-cols-2 gap-2 mt-1">
+                <div><label>Nom</label><input id="inv-n" class="in" placeholder="Nom"></div>
+                <div><label>Prénom</label><input id="inv-p" class="in" placeholder="Prénom"></div>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+                <div><label>N° de permis</label><input id="inv-perm" class="in" placeholder="N° de permis"></div>
+                <div><label>Téléphone</label><input id="inv-tel" type="tel" class="in" placeholder="Téléphone"></div>
+            </div>
+            <div><label>Adresse</label><input id="inv-adr" class="in" placeholder="Adresse complète"></div>
+            <div><label>Rôle</label><select id="inv-r" class="in">${ROLES.map(r => `<option ${r == 'Posté' ? 'selected' : ''}>${E(r)}</option>`).join('')}</select></div>
+            <div id="inv-err" class="hidden text-xs font-extrabold text-[#9f2a2a] mt-1"></div>
+            <div class="flex gap-2 pt-3">
+                <button type="button" class="btn btn-soft ml-auto" onclick="closeM()">Annuler</button>
+                <button type="button" class="btn" onclick="saveGuestHunter()">Ajouter l'invité</button>
+            </div>`);
+        }
+
+        function saveGuestHunter() {
+            const nom = ($('inv-n') ? $('inv-n').value.trim() : '');
+            const prenom = ($('inv-p') ? $('inv-p').value.trim() : '');
+            const permis = ($('inv-perm') ? $('inv-perm').value.trim() : '');
+            const adresse = ($('inv-adr') ? $('inv-adr').value.trim() : '');
+            const telephone = ($('inv-tel') ? $('inv-tel').value.trim() : '');
+            const role = normalizeRoleLabel($('inv-r') ? $('inv-r').value : 'Posté');
+            const errEl = $('inv-err');
+            if (!nom || !prenom) {
+                if (errEl) {
+                    errEl.textContent = 'Renseignez au moins le nom et le prénom de l’invité.';
+                    errEl.classList.remove('hidden');
+                }
+                return;
+            }
+            const id = 'inv_' + Date.now();
+            s.hunters.push({
+                id,
+                nom,
+                prenom,
+                telephone,
+                inviteSentAt: '',
+                identifiant: slugifyLogin(prenom, nom, id),
+                pin: randomPin4(),
+                permis,
+                email: '',
+                adresse,
+                role,
+                permisPhoto: '',
+                present: true
+            });
+            battueSaveBanner = '';
+            closeM();
+            save();
+            render();
+        }
+
         function getHunterAppHtml() {
             const b = day();
             const z = s.zones.find(x => x.id == b.zoneId);
@@ -1793,7 +1960,7 @@ CFG.team.forEach(h => {
                 fbRef.set(s)
                     .then(() => {
                         setPendingFlag(false);
-                        setFbBadge('● Direct', false);
+                        setFbBadge('● En ligne', false);
                     })
                     .catch(() => {
                         setFbBadge('Hors-ligne', false);
@@ -1802,7 +1969,11 @@ CFG.team.forEach(h => {
         };
 
         function forceSyncNow() {
-            if (!isOnlineNow()) {
+            if (manualOfflineMode) {
+                setManualOffline(false);
+                return;
+            }
+            if (typeof navigator !== 'undefined' && navigator.onLine === false) {
                 setFbBadge('Hors-ligne', false);
                 return;
             }
@@ -1827,7 +1998,7 @@ CFG.team.forEach(h => {
                 if (pendingCloudPush && !fbApplying) {
                     save(true);
                 } else {
-                    setFbBadge('● Direct', false);
+                    setFbBadge('● En ligne', false);
                 }
             } else if (pendingCloudPush) {
                 setFbBadge('En attente', false);
@@ -1835,6 +2006,7 @@ CFG.team.forEach(h => {
         });
 
         fbRef.on('value', snap => {
+            if (manualOfflineMode) return;
             const remote = snap.val();
             if (remote && typeof remote === 'object') {
                 if (pendingCloudPush && !initialRemoteDone) {
@@ -1863,7 +2035,7 @@ CFG.team.forEach(h => {
                     }
                 }
                 try { localStorage.setItem(K, JSON.stringify(s)); } catch (e) {}
-                setFbBadge('● Direct', false);
+                setFbBadge('● En ligne', false);
                 syncAuthGateUi();
                 syncMossetLayer();
                 zones();
@@ -1878,7 +2050,7 @@ CFG.team.forEach(h => {
                 if (pendingCloudPush) {
                     save(true);
                 } else {
-                    setFbBadge(isOnlineNow() ? '● Direct' : 'Hors-ligne', false);
+                    setFbBadge(isOnlineNow() ? '● En ligne' : 'Hors-ligne', false);
                 }
             }
         }, () => {
@@ -1886,12 +2058,16 @@ CFG.team.forEach(h => {
         });
 
         window.addEventListener('online', () => {
+            if (manualOfflineMode) {
+                setFbBadge('Hors-ligne', false);
+                return;
+            }
             try { db.goOnline(); } catch (e) {}
             mergePendingHunterKills();
             if (pendingCloudPush) {
                 save(true);
             } else {
-                setFbBadge('● Direct', false);
+                setFbBadge('● En ligne', false);
             }
         });
         window.addEventListener('offline', () => {
@@ -3248,12 +3424,13 @@ CFG.team.forEach(h => {
                     : '<div class="card text-center text-slate-500 py-5">Aucun poste dans cette zone.</div>';
                 $('v-battue').innerHTML = `<div class="flex items-center justify-between gap-2 flex-wrap">
                     <div class="date-overlap-badge">
-                        <h2 class="font-extrabold text-sm sm:text-base">${E(s.name)} – ${fd(D)}</h2>
+                        <h2 class="font-extrabold text-sm sm:text-base">${E(s.name)} – Battue du jour (${fd(D)})</h2>
                         <div class="date-overlap-pills np">
                             <button type="button" onclick="setSession('1', true)" class="${SESS == '1' ? 'bg-[#1b4332] text-white' : 'text-[#163829]'}">Matin</button>
                             <button type="button" onclick="setSession('2', true)" class="${SESS == '2' ? 'bg-[#1b4332] text-white' : 'text-[#163829]'}">Après-midi</button>
                         </div>
                     </div>
+                    <button type="button" class="btn btn-accent text-xs py-1.5 px-3 np" onclick="openGuestModal()">+ Invité</button>
                 </div>
                 <div class="card np py-2 px-3">
                     <div class="flex gap-1.5 overflow-x-auto">
@@ -3275,10 +3452,9 @@ CFG.team.forEach(h => {
                         <button type="button" class="btn btn-soft text-xs py-1.5 px-2.5" onclick="openHunterAppPreview()">App Chasseur</button>
                     </div>
                 </div>
-                <p class="hidden print:block">Moment : <b>${sessLabel(SESS)}</b> · Secteur : <b>${E(b.secteur)}</b><br>Consignes : <b>${E(b.consignes)}</b></p>
                 <div class="card np space-y-2">
                     <div class="flex items-center justify-between gap-2 flex-wrap">
-                        <b class="text-xs text-[#163829]">Battue – ${sessLabel(SESS)} (${fd(D)})</b>
+                        <b class="text-xs text-[#163829]">Battue du jour – ${sessLabel(SESS)} (${fd(D)})</b>
                         <span class="text-[11px] font-bold text-slate-500">${b.savedAt ? `Enregistrée : ${E(b.savedAt)}` : 'Non enregistrée'}</span>
                     </div>
                     <select class="in font-bold" onchange="selectDayZone(this.value)">${zOpts}</select>
@@ -3361,19 +3537,19 @@ CFG.team.forEach(h => {
                     <textarea id="h-scan-raw" rows="2" class="hidden in text-xs"></textarea>
                     <button class="btn w-full">Ajouter (absent par défaut)</button>
                 </form>
-                <div class="card space-y-2">
+                <div class="card !p-2.5 space-y-1.5">
                     <div class="flex items-center justify-between gap-2">
-                        <b>Listing (${s.hunters.length})</b>
-                        <span class="text-xs font-bold text-slate-500">${presentCount} présent(s) · ${fd(D)}</span>
+                        <b class="text-xs">Listing (${s.hunters.length})</b>
+                        <span class="text-[11px] font-bold text-slate-500">${presentCount} présent(s) · ${fd(D)}</span>
                     </div>
-                    <input id="eq-search" type="search" value="${E(eqFilter)}" oninput="eqFilter=this.value;R.equipe();setTimeout(()=>{const el=$('eq-search');if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length);}},0)" placeholder="Rechercher..." class="in">
-                    <div class="flex gap-1.5">
-                        <button class="btn btn-soft flex-1 text-xs py-1.5" onclick="allP(0)">Tous absents</button>
-                        <button class="btn btn-soft flex-1 text-xs py-1.5" onclick="allP(1)">Tous présents</button>
-                        <button class="btn btn-soft text-xs py-1.5 px-2.5" onclick="openContactSuggestionsModal()">Import</button>
+                    <input id="eq-search" type="search" value="${E(eqFilter)}" oninput="eqFilter=this.value;R.equipe();setTimeout(()=>{const el=$('eq-search');if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length);}},0)" placeholder="Rechercher..." class="in !py-1.5 !px-2.5 !text-xs">
+                    <div class="flex gap-1">
+                        <button class="btn btn-soft flex-1 text-[11px] py-1" onclick="allP(0)">Tous absents</button>
+                        <button class="btn btn-soft flex-1 text-[11px] py-1" onclick="allP(1)">Tous présents</button>
+                        <button class="btn btn-soft text-[11px] py-1 px-2" onclick="openContactSuggestionsModal()">Import</button>
                     </div>
                 </div>`
-                    + (filteredHunters.length ? filteredHunters.map(h => {
+                    + (filteredHunters.length ? `<div class="space-y-1.5">` + filteredHunters.map(h => {
                         const roleLabel = normalizeRoleLabel(h.role);
                         const pid = Object.keys(a).find(k => a[k] == h.id) || '';
                         const pObj = pid ? s.postes.find(x => x.id == pid) : null;
@@ -3384,39 +3560,37 @@ CFG.team.forEach(h => {
                         const hasPermis = !!String(h.permis || '').trim();
                         const isMissing = !hasPhone || !hasPermis;
                         const alreadySent = !!h.inviteSentAt;
-                        return `<div class="card cursor-pointer ${isMissing ? '!border-[#9f2a2a] !bg-[#fdf6f6]' : ''}" onclick="openHunterProfile('${E(h.id)}')">
-                            <div class="flex items-start justify-between gap-2">
-                                <div class="flex-1 min-w-0">
-                                    <div class="flex flex-wrap items-center gap-1.5">
-                                        <b>${E((h.nom || '').toUpperCase())} ${E(h.prenom || '')}</b>
-                                        <span class="text-xs text-slate-500">· ${E(roleLabel)}</span>
-                                        <span class="text-xs font-extrabold text-[#163829] bg-[#eef4f0] px-2 py-0.5 rounded-lg">${batCount} battue(s)</span>
-                                        <span class="text-xs font-extrabold text-[#9a5b13] bg-amber-50 px-2 py-0.5 rounded-lg">${seasonList.length} gibier(s)</span>
+                        return `<div class="card !p-2 !rounded-2xl cursor-pointer text-xs ${isMissing ? '!border-[#9f2a2a] !bg-[#fdf6f6]' : ''}" onclick="openHunterProfile('${E(h.id)}')">
+                            <div class="flex items-center justify-between gap-1.5">
+                                <div class="min-w-0 flex-1">
+                                    <div class="flex flex-wrap items-center gap-1 leading-tight">
+                                        <b class="text-xs">${E((h.nom || '').toUpperCase())} ${E(h.prenom || '')}</b>
+                                        <span class="text-[11px] text-slate-500">· ${E(roleLabel)}</span>
+                                        <span class="text-[10px] font-extrabold text-[#163829] bg-[#eef4f0] px-1.5 py-0.5 rounded">${batCount} battue(s)</span>
+                                        <span class="text-[10px] font-extrabold text-[#9a5b13] bg-amber-50 px-1.5 py-0.5 rounded">${seasonList.length} gibier(s)</span>
                                     </div>
-                                    ${seasonBreakdown ? `<div class="text-[11px] text-slate-600 mt-0.5">${E(seasonBreakdown)}</div>` : ''}
-                                    <div class="text-xs text-slate-600 mt-1">
+                                    ${seasonBreakdown ? `<div class="text-[10px] text-slate-600 truncate mt-0.5">${E(seasonBreakdown)}</div>` : ''}
+                                    <div class="text-[11px] text-slate-600 truncate mt-0.5">
                                         <span class="${hasPhone ? '' : 'text-[#9f2a2a] font-extrabold'}">Tél : ${hasPhone ? E(h.telephone) : 'manquant'}</span>
                                         · <span class="${hasPermis ? '' : 'text-[#9f2a2a] font-extrabold'}">Permis : ${hasPermis ? E(h.permis) : 'manquant'}</span>
                                     </div>
-                                    <div class="text-[11px] text-slate-500 mt-0.5">ID : <b>${E(h.identifiant)}</b> · PIN : <b>${E(h.pin)}</b>${h.email ? ` · ${E(h.email)}` : ''}${pObj ? ` · <b>${E(pObj.numero)}</b>` : ''}</div>
+                                    <div class="text-[10px] text-slate-500 truncate">ID : <b>${E(h.identifiant)}</b> · PIN : <b>${E(h.pin)}</b>${h.email ? ` · ${E(h.email)}` : ''}${pObj ? ` · <b>${E(pObj.numero)}</b>` : ''}</div>
                                 </div>
-                                <div class="flex flex-col items-end gap-1 shrink-0" onclick="event.stopPropagation()">
-                                    <button class="btn ${h.present ? '' : 'btn-soft'} py-1.5 px-2.5 text-xs" onclick="tp('${E(h.id)}')">${h.present ? 'Présent' : 'Absent'}</button>
-                                    <div class="flex gap-1">
-                                        <button class="btn btn-soft py-1 px-2 text-xs" onclick="editH('${E(h.id)}')">Modifier</button>
-                                        <button class="btn btn-soft py-1 px-2 text-xs" onclick="delH('${E(h.id)}')">Suppr.</button>
-                                    </div>
+                                <div class="flex items-center gap-1 shrink-0" onclick="event.stopPropagation()">
+                                    <button class="btn ${h.present ? '' : 'btn-soft'} py-1 px-2 text-[11px]" onclick="tp('${E(h.id)}')">${h.present ? 'Présent' : 'Absent'}</button>
+                                    <button class="btn btn-soft py-1 px-1.5 text-[11px]" onclick="editH('${E(h.id)}')">Modif.</button>
+                                    <button class="btn btn-soft py-1 px-1.5 text-[11px]" onclick="delH('${E(h.id)}')">✕</button>
                                 </div>
                             </div>
-                            ${hasPhone ? `<div class="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between gap-2 text-xs" onclick="event.stopPropagation()">
-                                <span class="text-slate-500">${alreadySent ? `Envoyé (${E(h.inviteSentAt)})` : 'Accès non envoyé'}</span>
-                                <div class="flex gap-1">
-                                    <button type="button" class="btn btn-soft py-1 px-2 text-[11px]" onclick="sendHunterInviteSms('${E(h.id)}', ${alreadySent})">SMS</button>
-                                    <button type="button" class="btn btn-soft py-1 px-2 text-[11px]" onclick="sendHunterInviteWhatsapp('${E(h.id)}', ${alreadySent})">WhatsApp</button>
+                            ${hasPhone ? `<div class="mt-1.5 pt-1 border-t border-slate-100 flex items-center justify-between gap-2 text-[10px]" onclick="event.stopPropagation()">
+                                <span class="text-slate-500 truncate">${alreadySent ? `Envoyé (${E(h.inviteSentAt)})` : 'Accès non envoyé'}</span>
+                                <div class="flex gap-1 shrink-0">
+                                    <button type="button" class="btn btn-soft py-0.5 px-1.5 text-[10px]" onclick="sendHunterInviteSms('${E(h.id)}', ${alreadySent})">SMS</button>
+                                    <button type="button" class="btn btn-soft py-0.5 px-1.5 text-[10px]" onclick="sendHunterInviteWhatsapp('${E(h.id)}', ${alreadySent})">WhatsApp</button>
                                 </div>
                             </div>` : ''}
                         </div>`;
-                    }).join('') : `<p class="text-center text-slate-500 p-4">Aucun chasseur.</p>`);
+                    }).join('') + `</div>` : `<p class="text-center text-slate-500 p-4">Aucun chasseur.</p>`);
             },
             gibier() {
                 const o = gs == 'O';
@@ -3690,7 +3864,7 @@ CFG.team.forEach(h => {
             regl() {
                 $('v-regl').innerHTML = `<div class="card"><label>Nom de l’ACCA</label><input class="in" value="${E(s.name)}" oninput="s.name=this.value;save();$('ttl').textContent=s.name"><label>Saison (ex. 2026-2027)</label><input class="in" value="${E(s.seasonLabel || '')}" oninput="s.seasonLabel=this.value;save();updateHeaderDateHighlight()"><div class="grid grid-cols-2 gap-2"><div><label>Début de saison</label><input type="date" class="in" value="${E(s.season)}" onchange="s.season=this.value;save();render()"></div><div><label>Fin de saison</label><input type="date" class="in" value="${E(s.seasonEnd || '2027-02-28')}" onchange="s.seasonEnd=this.value;save();render()"></div></div><label>Seuil d’alerte bagues restantes</label><input type="number" min="0" class="in" value="${E(s.bagAlertThreshold ?? 2)}" onchange="s.bagAlertThreshold=Math.max(0,parseInt(this.value,10)||0);save();render()"><label class="flex items-center gap-2 mt-3 cursor-pointer"><input type="checkbox" ${s.showMosset ? 'checked' : ''} onchange="s.showMosset=this.checked;syncMossetLayer();save()"><span>Afficher le contour de Mosset sur la carte</span></label><label class="flex items-center gap-2 mt-2 cursor-pointer"><input type="checkbox" ${s.hideUntilZoneSelected ? 'checked' : ''} onchange="s.hideUntilZoneSelected=this.checked;save();render()"><span>Masquer les postes sans zone sélectionnée</span></label><label class="flex items-center gap-2 mt-2 cursor-pointer"><input type="checkbox" ${s.filterBySelectedZone ? 'checked' : ''} onchange="s.filterBySelectedZone=this.checked;save();render()"><span>Filtrer les postes sur la zone choisie</span></label><label class="flex items-center gap-2 mt-2 cursor-pointer"><input type="checkbox" ${s.showAllZones ? 'checked' : ''} onchange="s.showAllZones=this.checked;save();zones();render()"><span>Afficher toutes les zones sur la carte</span></label></div>
                 <div class="card space-y-2"><b>Application Chasseur</b><p class="text-xs text-slate-500">Consignes de sécurité, déclaration de prélèvement, liste de l’équipe et fiches profil avec historique.</p><div class="flex gap-2"><button type="button" class="btn flex-1 text-xs" onclick="openHunterAppPreview()">Ouvrir aperçu</button><button type="button" class="btn btn-soft flex-1 text-xs" onclick="downloadHunterAppFile()">Télécharger chasseurs.html</button></div></div>
-                <div class="card space-y-2"><b>Sauvegarde &amp; Hors-ligne</b><p class="text-xs text-slate-500">Données enregistrées sur l’appareil, synchronisées avec Firebase et mises en cache pour le mode hors-ligne (en HTTPS).</p><button class="btn w-full" onclick="forceSyncNow()">Synchroniser maintenant</button><button class="btn btn-soft w-full" onclick="backup()">Sauvegarder (.json)</button><label class="btn btn-soft block text-center cursor-pointer">Restaurer (.json)<input type="file" accept=".json" class="hidden" onchange="restore(this)"></label></div>
+                <div class="card space-y-2"><b>Installation &amp; Mode en ligne / Hors ligne</b><p class="text-xs text-slate-500">Données enregistrées sur l’appareil, synchronisées avec Firebase et mises en cache pour le mode hors-ligne (en HTTPS).</p><button class="btn w-full" onclick="triggerInstallApp()">Installer l'application sur le téléphone</button><button class="btn btn-soft w-full" onclick="toggleOnlineMode()">${manualOfflineMode ? 'Repasser en mode en ligne' : 'Passer en mode hors ligne'}</button><button class="btn btn-soft w-full" onclick="forceSyncNow()">Synchroniser maintenant</button><button class="btn btn-soft w-full" onclick="backup()">Sauvegarder (.json)</button><label class="btn btn-soft block text-center cursor-pointer">Restaurer (.json)<input type="file" accept=".json" class="hidden" onchange="restore(this)"></label></div>
                 <button class="btn btn-danger w-full" onclick="if(confirm('Tout effacer sur cet appareil ?')){localStorage.removeItem(K);localStorage.removeItem(PENDING_PUSH_KEY);location.reload()}">Tout réinitialiser</button>`;
             }
         };
@@ -3863,98 +4037,71 @@ CFG.team.forEach(h => {
 
         function backup() {
             const a = document.createElement('a');
-            a.href = URL.createObjectURL(new Blob([JSON.stringify(s)], { type: 'application/json' }));
-            a.download = 'ACCA_Mosset_' + D + '.json';
+            a.href = URL.createObjectURL(new Blob([JSON.stringify(s, null, 2)], { type: 'application/json' }));
+            a.download = 'acca_mosset_' + D + '.json';
             a.click();
         }
 
-        function restore(i) {
-            const f = i.files[0];
+        function restore(inp) {
+            const f = inp.files[0];
             if (!f) return;
             const r = new FileReader();
             r.onload = e => {
                 try {
-                    const d = JSON.parse(e.target.result);
-                    if (!Array.isArray(d.postes) || !Array.isArray(d.hunters)) throw 0;
-                    s = normalizeState(d);
-                    save(true);
-                    location.reload();
-                } catch (x) {
+                    s = normalizeState(JSON.parse(e.target.result));
+                    clearInitialZoneSelection(true);
+                    save();
+                    syncMossetLayer();
+                    zones();
+                    render();
+                    alert('Sauvegarde restaurée.');
+                } catch (err) {
                     alert('Fichier invalide.');
                 }
             };
             r.readAsText(f);
         }
 
-        async function registerOfflineWorker() {
-            const isSecure = window.isSecureContext || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
-            if (!('serviceWorker' in navigator) || !isSecure) return;
-            const swCode = `
-                const CACHE_NAME = 'acca-mosset-admin-v2';
-                self.addEventListener('install', event => {
-                    event.waitUntil(
-                        caches.open(CACHE_NAME).then(cache => cache.addAll([self.registration.scope])).catch(() => {})
-                    );
-                    self.skipWaiting();
-                });
-                self.addEventListener('activate', event => {
-                    event.waitUntil(
-                        caches.keys().then(keys => Promise.all(
-                            keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k))
-                        )).then(() => self.clients.claim())
-                    );
-                });
-                self.addEventListener('fetch', event => {
-                    if (event.request.method !== 'GET') return;
-                    const url = new URL(event.request.url);
-                    if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
-                    if (url.hostname.includes('firebaseio.com') || url.hostname.includes('firebasedatabase.app')) return;
-                    event.respondWith(
-                        caches.match(event.request).then(cached => {
-                            const networkFetch = fetch(event.request).then(response => {
-                                if (response && response.status === 200 && response.type !== 'opaque') {
-                                    const copy = response.clone();
-                                    caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy)).catch(() => {});
-                                }
-                                return response;
-                            }).catch(() => {
-                                if (cached) return cached;
-                                if (event.request.mode === 'navigate') return caches.match(self.registration.scope);
-                                return new Response('', { status: 503, statusText: 'Offline' });
-                            });
-                            return cached || networkFetch;
-                        })
-                    );
-                });
-            `;
+        $('dt').value = D;
+        $('dt').onchange = e => applyDateChange(e.target.value);
+        if ($('ses-sel')) $('ses-sel').value = SESS;
+
+        injectWebManifest();
+        if (!isOnlineNow()) {
+            try { db.goOffline(); } catch (e) {}
+            setFbBadge('Hors-ligne', false);
+        } else {
+            setFbBadge(pendingCloudPush ? 'En attente' : '● En ligne', false);
+        }
+
+        if ('serviceWorker' in navigator && (window.isSecureContext || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+            const swCode = `const CACHE='acca-mosset-v3-cache';
+self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll([self.location.href])).catch(()=>{}));self.skipWaiting();});
+self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))));self.clients.claim();});
+self.addEventListener('fetch',e=>{
+  if(e.request.method!=='GET')return;
+  const u=new URL(e.request.url);
+  if(u.hostname.includes('firebaseio.com')||u.hostname.includes('googleapis.com')||u.hostname.includes('gstatic.com')&&u.pathname.includes('database'))return;
+  e.respondWith(caches.match(e.request).then(cached=>{
+    const net=fetch(e.request).then(res=>{
+      if(res&&res.status===200&&res.type!=='opaque'){
+        const copy=res.clone();
+        caches.open(CACHE).then(c=>c.put(e.request,copy)).catch(()=>{});
+      }
+      return res;
+    }).catch(()=>cached);
+    return cached||net;
+  }));
+});`;
             try {
-                const swResp = await fetch('./sw.js', { cache: 'no-store' });
-                if (swResp && swResp.ok) {
-                    await navigator.serviceWorker.register('./sw.js');
-                    return;
-                }
-            } catch (e) {}
-            try {
-                const blob = new Blob([swCode], { type: 'application/javascript' });
-                const swUrl = URL.createObjectURL(blob);
-                await navigator.serviceWorker.register(swUrl);
+                const swUrl = URL.createObjectURL(new Blob([swCode], { type: 'application/javascript' }));
+                navigator.serviceWorker.register(swUrl).catch(() => {});
             } catch (e) {}
         }
 
-        ensureDefaultAdminHashes();
         syncAuthGateUi();
-        $('dt').value = D;
-        updateHeaderDateHighlight();
-        updateOfflineBanner();
-        $('dt').onchange = e => { if (e.target.value) applyDateChange(e.target.value); };
-        if (!isOnlineNow()) {
-            setFbBadge('Hors-ligne', false);
-        } else if (pendingCloudPush) {
-            setFbBadge('En attente', false);
-        }
-        registerOfflineWorker();
-        initMap();
         go('carte');
+        initMap();
     </script>
 </body>
 </html>
