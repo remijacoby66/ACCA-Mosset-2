@@ -208,8 +208,16 @@
                     <label>Mot de passe</label>
                     <input id="auth-pass" type="password" required autocomplete="current-password" placeholder="Mot de passe" class="in">
                 </div>
+                <label class="flex items-center gap-2 cursor-pointer pt-1 !m-0">
+                    <input id="auth-remember" type="checkbox" checked onchange="syncRememberPref(this.checked)">
+                    <span class="text-xs font-bold text-[#163829]">Mémoriser le mot de passe</span>
+                </label>
                 <div id="auth-err" class="hidden text-xs font-extrabold text-[#9f2a2a] bg-[#fdf6f6] border border-[#9f2a2a]/30 rounded-xl px-3 py-2"></div>
                 <button type="submit" class="btn w-full mt-2">Se connecter</button>
+                <button id="auth-bio-btn" type="button" onclick="handleBiometricLogin()" class="btn btn-soft w-full text-xs flex items-center justify-center gap-2">
+                    <span>🔐</span>
+                    <span>Connexion Face ID / Empreinte</span>
+                </button>
             </form>
         </div>
     </div>
@@ -307,6 +315,8 @@
 
         const K = 'acca_mosset_v3';
         const AUTH_SESSION_KEY = 'acca_mosset_admin_auth_v1';
+        const SAVED_CREDS_KEY = 'acca_mosset_admin_saved_creds_v1';
+        const BIOMETRIC_CREDS_KEY = 'acca_mosset_admin_biometrics_v1';
         const DEFAULT_BOOTSTRAP_PASS = 'Moset66..';
         const $ = i => document.getElementById(i);
         const E = t => String(t ?? '').replace(/[&<>"']/g, c => ({
@@ -382,6 +392,205 @@
             return computed === acc.passHash;
         }
 
+        function readBiometricMap() {
+            try {
+                const raw = JSON.parse(localStorage.getItem(BIOMETRIC_CREDS_KEY) || '{}');
+                return (raw && typeof raw === 'object') ? raw : {};
+            } catch (e) {
+                return {};
+            }
+        }
+
+        function writeBiometricMap(mapObj) {
+            try {
+                localStorage.setItem(BIOMETRIC_CREDS_KEY, JSON.stringify(mapObj || {}));
+            } catch (e) {}
+        }
+
+        function isBiometricSupported() {
+            const isSecure = window.isSecureContext || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+            return !!(isSecure && window.PublicKeyCredential && navigator.credentials && typeof navigator.credentials.create === 'function' && typeof navigator.credentials.get === 'function');
+        }
+
+        function randomChallengeBytes(len = 32) {
+            const arr = new Uint8Array(len);
+            if (window.crypto && window.crypto.getRandomValues) {
+                window.crypto.getRandomValues(arr);
+            } else {
+                for (let i = 0; i < len; i++) arr[i] = Math.floor(Math.random() * 256);
+            }
+            return arr;
+        }
+
+        function bytesToBase64Url(buf) {
+            const bytes = new Uint8Array(buf);
+            let bin = '';
+            for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+            return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+        }
+
+        function base64UrlToBytes(b64url) {
+            const b64 = String(b64url || '').replace(/-/g, '+').replace(/_/g, '/');
+            const pad = '='.repeat((4 - (b64.length % 4)) % 4);
+            const bin = atob(b64 + pad);
+            const arr = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+            return arr;
+        }
+
+        async function enrollAdminBiometric(adminId) {
+            const acc = s.admins.find(a => a.id === adminId);
+            if (!acc) return;
+            if (!isBiometricSupported()) {
+                accountNotice = 'Face ID / Empreinte non disponible sur ce navigateur ou cette connexion (HTTPS requis).';
+                R.compte();
+                return;
+            }
+            try {
+                const userIdBytes = new TextEncoder().encode(String(acc.id).slice(0, 60));
+                const rpId = (location.hostname && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1')
+                    ? location.hostname
+                    : undefined;
+                const publicKey = {
+                    challenge: randomChallengeBytes(32),
+                    rp: rpId ? { name: s.name || 'ACCA Mosset', id: rpId } : { name: s.name || 'ACCA Mosset' },
+                    user: {
+                        id: userIdBytes,
+                        name: acc.identifiant || acc.email || acc.id,
+                        displayName: `${acc.prenom || ''} ${acc.nom || ''}`.trim() || 'Administrateur'
+                    },
+                    pubKeyCredParams: [
+                        { type: 'public-key', alg: -7 },
+                        { type: 'public-key', alg: -257 }
+                    ],
+                    authenticatorSelection: {
+                        authenticatorAttachment: 'platform',
+                        userVerification: 'required',
+                        residentKey: 'preferred'
+                    },
+                    timeout: 60000,
+                    attestation: 'none'
+                };
+                const cred = await navigator.credentials.create({ publicKey });
+                if (!cred || !cred.rawId) throw new Error('Création annulée');
+                const bioMap = readBiometricMap();
+                bioMap[acc.id] = {
+                    credentialId: bytesToBase64Url(cred.rawId),
+                    identifiant: acc.identifiant,
+                    enrolledAt: new Date().toLocaleString('fr-FR')
+                };
+                writeBiometricMap(bioMap);
+                accountNotice = `Face ID / Empreinte activé sur ce téléphone pour ${acc.prenom} ${acc.nom}.`;
+            } catch (err) {
+                accountNotice = `Activation Face ID / Empreinte annulée ou non prise en charge.`;
+            }
+            R.compte();
+        }
+
+        function revokeAdminBiometric(adminId) {
+            const acc = s.admins.find(a => a.id === adminId);
+            const bioMap = readBiometricMap();
+            delete bioMap[adminId];
+            writeBiometricMap(bioMap);
+            accountNotice = `Face ID / Empreinte désactivé sur ce téléphone${acc ? ` pour ${acc.prenom} ${acc.nom}` : ''}.`;
+            R.compte();
+        }
+
+        async function handleBiometricLogin() {
+            const errEl = $('auth-err');
+            if (errEl) {
+                errEl.classList.add('hidden');
+                errEl.textContent = '';
+            }
+            if (!isBiometricSupported()) {
+                if (errEl) {
+                    errEl.textContent = 'Face ID / Empreinte non disponible sur ce navigateur (HTTPS requis).';
+                    errEl.classList.remove('hidden');
+                }
+                return;
+            }
+            const bioMap = readBiometricMap();
+            const typedUser = ($('auth-user') ? $('auth-user').value : '').trim().toLowerCase();
+            const cleanTyped = toCleanLogin(typedUser);
+            let candidates = Object.entries(bioMap)
+                .map(([adminId, info]) => ({ adminId, info, acc: s.admins.find(a => a.id === adminId) }))
+                .filter(x => x.acc && x.info && x.info.credentialId);
+
+            if (typedUser || cleanTyped) {
+                const filtered = candidates.filter(x => {
+                    const em = String(x.acc.email || '').toLowerCase();
+                    const lg = toCleanLogin(x.acc.identifiant);
+                    return (typedUser && em === typedUser) || (cleanTyped && lg === cleanTyped);
+                });
+                if (filtered.length) candidates = filtered;
+            }
+
+            if (!candidates.length) {
+                if (errEl) {
+                    errEl.textContent = 'Aucune empreinte / Face ID enregistrée sur cet appareil. Connectez-vous d’abord avec votre mot de passe puis activez Face ID / Empreinte dans l’onglet Compte.';
+                    errEl.classList.remove('hidden');
+                }
+                return;
+            }
+
+            try {
+                const allowCredentials = candidates.map(c => ({
+                    type: 'public-key',
+                    id: base64UrlToBytes(c.info.credentialId)
+                }));
+                const rpId = (location.hostname && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1')
+                    ? location.hostname
+                    : undefined;
+                const assertion = await navigator.credentials.get({
+                    publicKey: {
+                        challenge: randomChallengeBytes(32),
+                        rpId,
+                        allowCredentials,
+                        userVerification: 'required',
+                        timeout: 60000
+                    }
+                });
+                if (!assertion || !assertion.rawId) throw new Error('Authentification annulée');
+                const matchedCredB64 = bytesToBase64Url(assertion.rawId);
+                const matched = candidates.find(c => c.info.credentialId === matchedCredB64) || candidates[0];
+                activeAdminId = matched.acc.id;
+                try {
+                    localStorage.setItem(AUTH_SESSION_KEY, matched.acc.id);
+                } catch (err) {}
+                if ($('auth-user')) $('auth-user').value = matched.acc.identifiant || '';
+                syncAuthGateUi();
+                render();
+                if (map && tab == 'carte') setTimeout(() => map.invalidateSize(), 120);
+            } catch (err) {
+                if (errEl) {
+                    errEl.textContent = 'Vérification Face ID / Empreinte annulée ou échouée.';
+                    errEl.classList.remove('hidden');
+                }
+            }
+        }
+
+        function syncRememberPref(checked) {
+            try {
+                if (!checked) localStorage.removeItem(SAVED_CREDS_KEY);
+            } catch (e) {}
+        }
+
+        function applySavedLoginFormPrefill() {
+            const remBox = $('auth-remember');
+            const userEl = $('auth-user');
+            const passEl = $('auth-pass');
+            try {
+                const saved = JSON.parse(localStorage.getItem(SAVED_CREDS_KEY) || 'null');
+                if (saved && saved.user) {
+                    if (userEl && !userEl.value) userEl.value = saved.user;
+                    if (passEl && saved.pass) passEl.value = saved.pass;
+                    if (remBox) remBox.checked = true;
+                    return;
+                }
+            } catch (e) {}
+            if (remBox) remBox.checked = true;
+        }
+
         function defaultAdminsList() {
             const defaultHash = 'mosset66salt$fallback';
             return [
@@ -426,6 +635,7 @@
                 gate.classList.add('hidden');
             } else {
                 gate.classList.remove('hidden');
+                applySavedLoginFormPrefill();
             }
         }
 
@@ -439,6 +649,7 @@
             await ensureDefaultAdminHashes();
             const userInput = ($('auth-user') ? $('auth-user').value : '').trim().toLowerCase();
             const passInput = $('auth-pass') ? $('auth-pass').value : '';
+            const rememberChecked = $('auth-remember') ? !!$('auth-remember').checked : false;
             const cleanUser = toCleanLogin(userInput);
 
             const found = s.admins.find(a => {
@@ -458,9 +669,14 @@
 
             activeAdminId = found.id;
             try {
-                sessionStorage.setItem(AUTH_SESSION_KEY, found.id);
+                localStorage.setItem(AUTH_SESSION_KEY, found.id);
+                if (rememberChecked) {
+                    localStorage.setItem(SAVED_CREDS_KEY, JSON.stringify({ user: userInput, pass: passInput }));
+                } else {
+                    localStorage.removeItem(SAVED_CREDS_KEY);
+                }
             } catch (err) {}
-            if ($('auth-pass')) $('auth-pass').value = '';
+            if (!rememberChecked && $('auth-pass')) $('auth-pass').value = '';
             syncAuthGateUi();
             render();
             if (map && tab == 'carte') setTimeout(() => map.invalidateSize(), 120);
@@ -470,7 +686,7 @@
             activeAdminId = '';
             editingAdminId = '';
             try {
-                sessionStorage.removeItem(AUTH_SESSION_KEY);
+                localStorage.removeItem(AUTH_SESSION_KEY);
             } catch (e) {}
             syncAuthGateUi();
             if ($('auth-user')) $('auth-user').focus();
@@ -1272,7 +1488,7 @@ CFG.team.forEach(h => {
         s = normalizeState(s);
 
         try {
-            const savedAuthId = sessionStorage.getItem(AUTH_SESSION_KEY) || '';
+            const savedAuthId = localStorage.getItem(AUTH_SESSION_KEY) || '';
             if (savedAuthId && s.admins.some(a => a.id === savedAuthId)) {
                 activeAdminId = savedAuthId;
             }
@@ -1336,7 +1552,7 @@ CFG.team.forEach(h => {
                 s = normalizeState(remote);
                 if (activeAdminId && !s.admins.some(a => a.id === activeAdminId)) {
                     activeAdminId = '';
-                    try { sessionStorage.removeItem(AUTH_SESSION_KEY); } catch (e) {}
+                    try { localStorage.removeItem(AUTH_SESSION_KEY); } catch (e) {}
                 }
                 if (!initialRemoteDone) {
                     initialRemoteDone = true;
@@ -2546,6 +2762,7 @@ CFG.team.forEach(h => {
             const target = s.admins.find(a => a.id === adminId);
             if (!target || !confirm(`Supprimer le compte admin de ${target.prenom} ${target.nom} ?`)) return;
             if (editingAdminId === adminId) editingAdminId = '';
+            revokeAdminBiometric(adminId);
             s.admins = s.admins.filter(a => a.id !== adminId);
             accountNotice = `Compte de ${target.prenom} ${target.nom} supprimé.`;
             save(true);
@@ -2998,6 +3215,8 @@ CFG.team.forEach(h => {
             compte() {
                 const curAcc = s.admins.find(a => a.id === activeAdminId) || s.admins[0];
                 const targetEditAcc = editingAdminId ? s.admins.find(a => a.id === editingAdminId) : null;
+                const bioMap = readBiometricMap();
+                const bioSupported = isBiometricSupported();
                 const noticeHtml = accountNotice
                     ? `<div class="card !border-[#1b4332]/40 !bg-[#eef7f1] text-xs font-extrabold text-[#163829]">${E(accountNotice)}</div>`
                     : '';
@@ -3055,14 +3274,24 @@ CFG.team.forEach(h => {
                             ${s.admins.map(a => {
                                 const isMe = a.id === activeAdminId;
                                 const isEditing = a.id === editingAdminId;
-                                return `<div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-[#f4f8f5] border ${isEditing ? 'border-[#1b4332]' : 'border-[#dce6df]'} text-xs">
-                                    <div class="min-w-0">
-                                        <div class="font-extrabold text-[#10231b]">${E(a.prenom)} ${E(a.nom)} ${isMe ? '<span class="text-[#2d6a4f]">(vous)</span>' : ''}</div>
-                                        <div class="text-slate-600">ID : <b>${E(a.identifiant)}</b> · ${E(a.email)}</div>
+                                const hasBio = !!(bioMap[a.id] && bioMap[a.id].credentialId);
+                                return `<div class="p-2.5 rounded-xl bg-[#f4f8f5] border ${isEditing ? 'border-[#1b4332]' : 'border-[#dce6df]'} text-xs space-y-1.5">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <div class="min-w-0">
+                                            <div class="font-extrabold text-[#10231b]">${E(a.prenom)} ${E(a.nom)} ${isMe ? '<span class="text-[#2d6a4f]">(vous)</span>' : ''}</div>
+                                            <div class="text-slate-600">ID : <b>${E(a.identifiant)}</b> · ${E(a.email)}</div>
+                                            <div class="text-[11px] ${hasBio ? 'text-[#1b4332] font-bold' : 'text-slate-500'}">${hasBio ? `Face ID / Empreinte activé sur ce téléphone (${E(bioMap[a.id].enrolledAt || '')})` : 'Face ID / Empreinte non activé sur ce téléphone'}</div>
+                                        </div>
+                                        <div class="flex items-center gap-1 shrink-0">
+                                            <button type="button" class="btn btn-soft text-[11px] py-1 px-2" onclick="startEditAdminAccount('${a.id}')">Modifier</button>
+                                            ${!isMe && s.admins.length > 1 ? `<button type="button" class="btn btn-danger text-[11px] py-1 px-2" onclick="removeAdminAccount('${a.id}')">Suppr.</button>` : ''}
+                                        </div>
                                     </div>
-                                    <div class="flex items-center gap-1 shrink-0">
-                                        <button type="button" class="btn btn-soft text-[11px] py-1 px-2" onclick="startEditAdminAccount('${a.id}')">Modifier</button>
-                                        ${!isMe && s.admins.length > 1 ? `<button type="button" class="btn btn-danger text-[11px] py-1 px-2" onclick="removeAdminAccount('${a.id}')">Suppr.</button>` : ''}
+                                    <div class="flex flex-wrap gap-1.5 pt-1 border-t border-[#e2eae4]">
+                                        ${bioSupported
+                                            ? `<button type="button" class="btn ${hasBio ? 'btn-soft' : ''} text-[11px] py-1 px-2.5" onclick="enrollAdminBiometric('${a.id}')">${hasBio ? 'Renouveler Face ID / Empreinte' : 'Activer Face ID / Empreinte'}</button>`
+                                            : `<span class="text-[11px] text-slate-400">Biométrie non disponible ici (HTTPS requis)</span>`}
+                                        ${hasBio ? `<button type="button" class="btn btn-soft text-[11px] py-1 px-2" onclick="revokeAdminBiometric('${a.id}')">Désactiver</button>` : ''}
                                     </div>
                                 </div>`;
                             }).join('')}
