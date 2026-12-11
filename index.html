@@ -292,6 +292,7 @@
 
         const getTimeBasedSession = (refDate = new Date()) => (refDate.getHours() >= 12 ? '2' : '1');
         let manualSessionLock = false;
+        let battueSaveBanner = '';
 
         const stripAccentsLower = v => String(v || '')
             .normalize('NFD')
@@ -1058,6 +1059,7 @@ CFG.team.forEach(h => {
                         if (!sess || typeof sess !== 'object') return;
                         if (!sess.as || typeof sess.as !== 'object') sess.as = {};
                         if (!Array.isArray(sess.trackers)) sess.trackers = [];
+                        if (sess.savedAt == null) sess.savedAt = '';
                     });
                 }
             });
@@ -1172,8 +1174,8 @@ CFG.team.forEach(h => {
                 s.battues[d] = {
                     activeSession: defaultSess,
                     sessions: {
-                        '1': { zoneId: '', secteur: '', consignes: 'Tir fichant 30° - gilet fluo - arme déchargée hors poste', as: {}, trackers: [] },
-                        '2': { zoneId: '', secteur: '', consignes: 'Tir fichant 30° - gilet fluo - arme déchargée hors poste', as: {}, trackers: [] }
+                        '1': { zoneId: '', secteur: '', consignes: 'Tir fichant 30° - gilet fluo - arme déchargée hors poste', as: {}, trackers: [], savedAt: '' },
+                        '2': { zoneId: '', secteur: '', consignes: 'Tir fichant 30° - gilet fluo - arme déchargée hors poste', as: {}, trackers: [], savedAt: '' }
                     }
                 };
             }
@@ -1185,21 +1187,25 @@ CFG.team.forEach(h => {
                         secteur: rec.secteur || '',
                         consignes: rec.consignes || 'Tir fichant 30° - gilet fluo - arme déchargée hors poste',
                         as: rec.as && typeof rec.as === 'object' ? rec.as : {},
-                        trackers: Array.isArray(rec.trackers) ? rec.trackers : []
+                        trackers: Array.isArray(rec.trackers) ? rec.trackers : [],
+                        savedAt: rec.savedAt || ''
                     },
                     '2': {
                         zoneId: '',
                         secteur: '',
                         consignes: 'Tir fichant 30° - gilet fluo - arme déchargée hors poste',
                         as: {},
-                        trackers: []
+                        trackers: [],
+                        savedAt: ''
                     }
                 };
             }
-            if (!rec.sessions['1']) rec.sessions['1'] = { zoneId: '', secteur: '', consignes: 'Tir fichant 30° - gilet fluo - arme déchargée hors poste', as: {}, trackers: [] };
-            if (!rec.sessions['2']) rec.sessions['2'] = { zoneId: '', secteur: '', consignes: 'Tir fichant 30° - gilet fluo - arme déchargée hors poste', as: {}, trackers: [] };
+            if (!rec.sessions['1']) rec.sessions['1'] = { zoneId: '', secteur: '', consignes: 'Tir fichant 30° - gilet fluo - arme déchargée hors poste', as: {}, trackers: [], savedAt: '' };
+            if (!rec.sessions['2']) rec.sessions['2'] = { zoneId: '', secteur: '', consignes: 'Tir fichant 30° - gilet fluo - arme déchargée hors poste', as: {}, trackers: [], savedAt: '' };
             if (!Array.isArray(rec.sessions['1'].trackers)) rec.sessions['1'].trackers = [];
             if (!Array.isArray(rec.sessions['2'].trackers)) rec.sessions['2'].trackers = [];
+            if (rec.sessions['1'].savedAt == null) rec.sessions['1'].savedAt = '';
+            if (rec.sessions['2'].savedAt == null) rec.sessions['2'].savedAt = '';
             if (!rec.activeSession) rec.activeSession = defaultSess;
             return rec;
         }
@@ -1207,9 +1213,32 @@ CFG.team.forEach(h => {
         const day = (d = D, sess = SESS) => ensureDayRecord(d).sessions[sess];
         const sessLabel = (sn = SESS) => sn == '2' ? 'Après-midi' : 'Matin';
 
+        function recordBattueSession(forceSession = '') {
+            const targetSess = (forceSession == '1' || forceSession == '2') ? forceSession : SESS;
+            if (targetSess != SESS) {
+                SESS = targetSess;
+                manualSessionLock = true;
+                if ($('ses-sel')) $('ses-sel').value = SESS;
+            }
+            const rec = ensureDayRecord(D);
+            rec.activeSession = SESS;
+            const b = day(D, SESS);
+            const z = s.zones.find(x => x.id == b.zoneId);
+            if (z && !b.secteur) b.secteur = z.nom;
+            const ps = visiblePostes();
+            const occupiedCount = ps.filter(p => b.as && b.as[p.id]).length;
+            const timeStr = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+            b.savedAt = `${fd(D)} à ${timeStr}`;
+            save(true);
+            const zoneText = z ? z.nom : (b.secteur || 'Sans zone');
+            battueSaveBanner = `Battue du ${fd(D)} (${sessLabel(SESS)}) enregistrée à ${timeStr} · ${zoneText} · ${occupiedCount}/${ps.length} poste(s) occupé(s) (postes libres autorisés, modifiable à tout moment).`;
+            render();
+        }
+
         function setSession(v, isManual = true) {
             SESS = v == '2' ? '2' : '1';
             if (isManual) manualSessionLock = true;
+            battueSaveBanner = '';
             const rec = ensureDayRecord(D);
             rec.activeSession = SESS;
             if ($('ses-sel')) $('ses-sel').value = SESS;
@@ -1220,6 +1249,7 @@ CFG.team.forEach(h => {
 
         function syncSessionWithClock() {
             manualSessionLock = false;
+            battueSaveBanner = '';
             const autoSess = getTimeBasedSession(new Date());
             setSession(autoSess, false);
         }
@@ -1245,6 +1275,7 @@ CFG.team.forEach(h => {
 
         function selectDayZone(zid) {
             day().zoneId = zid || '';
+            battueSaveBanner = '';
             if (zid && !day().secteur) {
                 const z = s.zones.find(x => x.id == zid);
                 if (z) day().secteur = z.nom;
@@ -1910,6 +1941,7 @@ CFG.team.forEach(h => {
             for (const k in a) if (a[k] == hid) delete a[k];
             if (hid) a[pid] = hid;
             else delete a[pid];
+            battueSaveBanner = '';
             save();
             if (!q) render();
         }
@@ -2083,6 +2115,7 @@ CFG.team.forEach(h => {
             if (!newIso) return;
             const prevDay = D;
             D = newIso;
+            battueSaveBanner = '';
             if ($('dt')) $('dt').value = D;
             if (newIso !== prevDay) {
                 resetHuntersAbsentForNewDay(D);
@@ -2152,9 +2185,10 @@ CFG.team.forEach(h => {
                 secteur: '',
                 consignes: 'Tir fichant 30° - gilet fluo - arme déchargée hors poste',
                 as: {},
-                trackers: []
+                trackers: [],
+                savedAt: ''
             };
-            const hasAnySessData = Object.values(rec.sessions).some(x => x && (x.secteur || Object.keys(x.as || {}).length || (x.trackers && x.trackers.length)));
+            const hasAnySessData = Object.values(rec.sessions).some(x => x && (x.secteur || Object.keys(x.as || {}).length || (x.trackers && x.trackers.length) || x.savedAt));
             const hasKills = s.kills.some(k => k.date == dateIso);
             if (!hasAnySessData && !hasKills) delete s.battues[dateIso];
             save();
@@ -2294,6 +2328,7 @@ CFG.team.forEach(h => {
                 const b = day();
                 const ps = visiblePostes();
                 const n = ps.filter(p => b.as[p.id]).length;
+                const freeCount = Math.max(0, ps.length - n);
                 const tr = s.hunters.filter(h => h.present && h.role != 'Posté');
                 const trList = visibleTrackers();
                 const upcomingHunt = getUpcomingHuntDays(D, 6);
@@ -2318,6 +2353,7 @@ CFG.team.forEach(h => {
                         }).join('')}
                     </div>
                 </div>
+                ${battueSaveBanner ? `<div class="card np !border-[#1b4332]/40 !bg-[#eef7f1] text-xs font-extrabold text-[#163829]">✓ ${E(battueSaveBanner)}</div>` : ''}
                 <div class="card np !border-[#9f2a2a]/40 !bg-[#fdf6f6] space-y-2">
                     <div class="flex items-center justify-between gap-2">
                         <span class="text-xs font-extrabold text-[#9f2a2a]">⚠️ Alerte &amp; rappel consignes de sécurité</span>
@@ -2330,9 +2366,22 @@ CFG.team.forEach(h => {
                     </div>
                 </div>
                 <p class="hidden print:block">Moment : <b>${sessLabel(SESS)}</b> · Secteur : <b>${E(b.secteur)}</b><br>Consignes : <b>${E(b.consignes)}</b></p>
-                <div class="np space-y-2"><select class="in font-bold" onchange="selectDayZone(this.value)">${zOpts}</select><input class="in" placeholder="Secteur / traque du jour" value="${E(b.secteur)}" oninput="day().secteur=this.value;save()"><input class="in" placeholder="Consignes et gibier autorisé" value="${E(b.consignes)}" oninput="day().consignes=this.value;save()">
-                <div class="flex gap-2"><button class="btn flex-1" onclick="startPlaceTracker()">+ Traqueur</button><button class="btn btn-soft" onclick="day().as={};save();render()">Vider</button><button class="btn btn-soft" onclick="window.print()">Imprimer</button></div></div>
-                <div class="text-xs font-bold text-[#163829]">${n} / ${ps.length} postes occupés · ${sessLabel(SESS)}</div>`
+                <div class="card np space-y-2">
+                    <div class="flex items-center justify-between gap-2 flex-wrap">
+                        <b class="text-xs text-[#163829]">Battue – ${sessLabel(SESS)} (${fd(D)})</b>
+                        <span class="text-[11px] font-bold text-slate-500">${b.savedAt ? `Enregistrée : ${E(b.savedAt)}` : 'Non enregistrée'}</span>
+                    </div>
+                    <select class="in font-bold" onchange="selectDayZone(this.value)">${zOpts}</select>
+                    <input class="in" placeholder="Secteur / traque du jour" value="${E(b.secteur)}" oninput="day().secteur=this.value;battueSaveBanner='';save()">
+                    <input class="in" placeholder="Consignes et gibier autorisé" value="${E(b.consignes)}" oninput="day().consignes=this.value;battueSaveBanner='';save()">
+                    <div class="flex flex-wrap gap-2 pt-1">
+                        <button type="button" class="btn flex-1 text-xs" onclick="recordBattueSession()">${b.savedAt ? 'Mettre à jour la battue' : 'Enregistrer la battue'} (${sessLabel(SESS)})</button>
+                        <button type="button" class="btn btn-soft text-xs" onclick="startPlaceTracker()">+ Traqueur</button>
+                        <button type="button" class="btn btn-soft text-xs" onclick="day().as={};battueSaveBanner='';save();render()">Vider</button>
+                        <button type="button" class="btn btn-soft text-xs" onclick="window.print()">Imprimer</button>
+                    </div>
+                </div>
+                <div class="text-xs font-bold text-[#163829]">${n} / ${ps.length} postes occupés · ${freeCount} poste(s) libre(s) · ${sessLabel(SESS)}</div>`
                     + (ps.length ? ps.map(p => {
                         const hid = b.as[p.id];
                         const hObj = H(hid);
@@ -2561,26 +2610,26 @@ CFG.team.forEach(h => {
 
                 const ds = Object.keys(s.battues).filter(d => {
                     const rec = ensureDayRecord(d);
-                    return Object.values(rec.sessions).some(sess => Object.keys(sess.as || {}).length || sess.secteur || (sess.trackers && sess.trackers.length)) || s.kills.some(k => k.date == d);
+                    return Object.values(rec.sessions).some(sess => Object.keys(sess.as || {}).length || sess.secteur || (sess.trackers && sess.trackers.length) || sess.savedAt) || s.kills.some(k => k.date == d);
                 }).concat(s.kills.map(k => k.date));
                 const uniq = [...new Set(ds)].sort().reverse();
                 $('v-histo').innerHTML = seasonBox
                     + `<h2 class="font-extrabold text-base pt-1">Historique des parties de chasse</h2>`
                     + (uniq.map(d => {
                         const rec = ensureDayRecord(d);
-                        const s1 = rec.sessions['1'] || { as: {}, secteur: '', consignes: '' };
-                        const s2 = rec.sessions['2'] || { as: {}, secteur: '', consignes: '' };
+                        const s1 = rec.sessions['1'] || { as: {}, secteur: '', consignes: '', savedAt: '' };
+                        const s2 = rec.sessions['2'] || { as: {}, secteur: '', consignes: '', savedAt: '' };
                         const totalAs = Object.keys(s1.as || {}).length + Object.keys(s2.as || {}).length;
                         const ks = s.kills.filter(k => k.date == d);
                         const renderSess = (lbl, sn, sess) => {
                             const entries = Object.entries(sess.as || {});
-                            const hasSess = !!(sess.secteur || entries.length || (sess.trackers && sess.trackers.length));
+                            const hasSess = !!(sess.secteur || entries.length || (sess.trackers && sess.trackers.length) || sess.savedAt);
                             if (!hasSess) return '';
                             return `<div class="mt-1.5 p-2.5 rounded-xl bg-[#f4f8f5] border border-[#dce6df] space-y-1">
                                 <div class="flex items-center justify-between gap-2">
-                                    <div class="font-bold">${lbl}${sess.secteur ? ' – ' + E(sess.secteur) : ''}</div>
+                                    <div class="font-bold">${lbl}${sess.secteur ? ' – ' + E(sess.secteur) : ''}${sess.savedAt ? ` <span class="font-normal text-[11px] text-emerald-800">(${E(sess.savedAt)})</span>` : ''}</div>
                                     <div class="flex gap-1 np">
-                                        <button class="btn btn-soft text-[11px] py-1 px-2" onclick="D='${d}';SESS='${sn}';manualSessionLock=true;$('dt').value=D;updateHeaderDateHighlight();go('battue')">Ouvrir</button>
+                                        <button class="btn btn-soft text-[11px] py-1 px-2" onclick="D='${d}';SESS='${sn}';manualSessionLock=true;battueSaveBanner='';$('dt').value=D;updateHeaderDateHighlight();go('battue')">Modifier</button>
                                         <button class="btn btn-danger text-[11px] py-1 px-2" onclick="deleteSessionHistory('${d}','${sn}')">Supprimer</button>
                                     </div>
                                 </div>
