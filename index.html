@@ -327,6 +327,9 @@
         const BIOMETRIC_CREDS_KEY = 'acca_mosset_admin_biometrics_v1';
         const MANUAL_OFFLINE_KEY = 'acca_mosset_v3_manual_offline';
         const DEFAULT_BOOTSTRAP_PASS = 'Moset66..';
+        const DEFAULT_HUNTER_APP_URL = 'https://acca-mosset-chasseurs.vercel.app/';
+        const DEFAULT_HUNTER_SMS_TEMPLATE =
+            "Bonjour {prenom}, voici vos accès pour l'application Chasseurs {acca} :\n- Identifiant : {identifiant}\n- Code PIN : {pin}\n- Lien : {url}";
 
         let fbApplying = false;
         let initialRemoteDone = false;
@@ -1182,11 +1185,82 @@
             openContactSuggestionsModal($('cs-raw') ? $('cs-raw').value : '');
         }
 
-        function buildHunterInviteMessage(h) {
+        function getHunterAppUrl() {
+            const configured = String(s.hunterAppUrl || '').trim();
+            return configured || DEFAULT_HUNTER_APP_URL;
+        }
+
+        function getHunterSmsTemplate() {
+            const tpl = String(s.hunterSmsTemplate || '').trim();
+            return tpl || DEFAULT_HUNTER_SMS_TEMPLATE;
+        }
+
+        function buildHunterInviteMessage(h, customTemplate = '') {
             const login = toCleanLogin(h.identifiant) || slugifyLogin(h.prenom, h.nom, h.id);
             const pin = String(h.pin || '').trim();
-            const hunterAppUrl = window.location.origin + '/chasseurs.html';
-            return `Bonjour ${h.prenom || ''}, voici vos accès pour l'application Chasseurs ${s.name || 'ACCA Mosset'} :\n- Identifiant : ${login}\n- Code PIN : ${pin}\n- Lien : ${hunterAppUrl}`;
+            const hunterAppUrl = getHunterAppUrl();
+            const tpl = String(customTemplate || getHunterSmsTemplate());
+            return tpl
+                .replace(/\{prenom\}/gi, h.prenom || '')
+                .replace(/\{nom\}/gi, h.nom || '')
+                .replace(/\{identifiant\}/gi, login)
+                .replace(/\{pin\}/gi, pin)
+                .replace(/\{url\}/gi, hunterAppUrl)
+                .replace(/\{acca\}/gi, s.name || 'ACCA Mosset');
+        }
+
+        function insertSmsVariable(varToken, textareaId = 'sms-tpl-input') {
+            const ta = $(textareaId);
+            if (!ta) return;
+            const start = ta.selectionStart ?? ta.value.length;
+            const end = ta.selectionEnd ?? ta.value.length;
+            ta.value = ta.value.slice(0, start) + varToken + ta.value.slice(end);
+            ta.focus();
+            const nextPos = start + varToken.length;
+            ta.setSelectionRange(nextPos, nextPos);
+            s.hunterSmsTemplate = ta.value;
+            save();
+            const prev = $('sms-tpl-preview');
+            if (prev) prev.textContent = buildSampleHunterSms(ta.value);
+        }
+
+        function buildSampleHunterSms(tpl) {
+            const sampleHunter = s.hunters[0] || {
+                id: 'demo',
+                prenom: 'Jean',
+                nom: 'DUPONT',
+                identifiant: 'jean.dupont',
+                pin: '4821'
+            };
+            return buildHunterInviteMessage(sampleHunter, tpl);
+        }
+
+        function saveSmsTemplateFromSettings(showToast = false) {
+            const ta = $('sms-tpl-input');
+            const urlInp = $('sms-url-input');
+            if (ta) {
+                s.hunterSmsTemplate = ta.value;
+            }
+            if (urlInp) {
+                s.hunterAppUrl = urlInp.value.trim() || DEFAULT_HUNTER_APP_URL;
+            }
+            save(true);
+            const prev = $('sms-tpl-preview');
+            if (prev) prev.textContent = buildSampleHunterSms(s.hunterSmsTemplate);
+            if (showToast) {
+                const st = $('sms-tpl-status');
+                if (st) {
+                    st.textContent = '✓ Modèle SMS et lien enregistrés pour tous les chasseurs.';
+                    setTimeout(() => { if (st) st.textContent = ''; }, 3500);
+                }
+            }
+        }
+
+        function resetSmsTemplateToDefault() {
+            s.hunterAppUrl = DEFAULT_HUNTER_APP_URL;
+            s.hunterSmsTemplate = DEFAULT_HUNTER_SMS_TEMPLATE;
+            save(true);
+            R.regl();
         }
 
         function sendHunterInviteSms(id, force = false) {
@@ -1706,6 +1780,8 @@ CFG.team.forEach(h => {
                 filterBySelectedZone: true,
                 hideUntilZoneSelected: true,
                 mossetPts: MOS.map(pt => [...pt]),
+                hunterAppUrl: DEFAULT_HUNTER_APP_URL,
+                hunterSmsTemplate: DEFAULT_HUNTER_SMS_TEMPLATE,
                 postes: [
                     P(1, 'Col de Jau', 42.6882, 2.3174),
                     P(2, 'Forêt de Cobazet', 42.6775, 2.3320),
@@ -1751,6 +1827,8 @@ CFG.team.forEach(h => {
             if (!base.season) base.season = def.season;
             if (!base.seasonEnd) base.seasonEnd = def.seasonEnd;
             base.seasonClosed = !!base.seasonClosed;
+            base.hunterAppUrl = String(base.hunterAppUrl || '').trim() || DEFAULT_HUNTER_APP_URL;
+            base.hunterSmsTemplate = String(base.hunterSmsTemplate || '').trim() || DEFAULT_HUNTER_SMS_TEMPLATE;
             const thr = parseInt(base.bagAlertThreshold, 10);
             base.bagAlertThreshold = Number.isFinite(thr) && thr >= 0 ? thr : 2;
             if (!Array.isArray(base.archivedSeasons)) base.archivedSeasons = [];
@@ -3557,6 +3635,7 @@ CFG.team.forEach(h => {
                         <button class="btn btn-soft flex-1 text-[11px] py-1" onclick="allP(0)">Tous absents</button>
                         <button class="btn btn-soft flex-1 text-[11px] py-1" onclick="allP(1)">Tous présents</button>
                         <button class="btn btn-soft text-[11px] py-1 px-2" onclick="openContactSuggestionsModal()">Import</button>
+                        <button class="btn btn-soft text-[11px] py-1 px-2" onclick="go('regl')">Modèle SMS</button>
                     </div>
                 </div>`
                     + (filteredHunters.length ? `<div class="space-y-1.5">` + filteredHunters.map(h => {
@@ -3903,7 +3982,33 @@ CFG.team.forEach(h => {
                 `;
             },
             regl() {
+                const curTpl = getHunterSmsTemplate();
+                const curUrl = getHunterAppUrl();
                 $('v-regl').innerHTML = `<div class="card"><label>Nom de l’ACCA</label><input class="in" value="${E(s.name)}" oninput="s.name=this.value;save();$('ttl').textContent=s.name"><label>Saison (ex. 2026-2027)</label><input class="in" value="${E(s.seasonLabel || '')}" oninput="s.seasonLabel=this.value;save();updateHeaderDateHighlight()"><div class="grid grid-cols-2 gap-2"><div><label>Début de saison</label><input type="date" class="in" value="${E(s.season)}" onchange="s.season=this.value;save();render()"></div><div><label>Fin de saison</label><input type="date" class="in" value="${E(s.seasonEnd || '2027-02-28')}" onchange="s.seasonEnd=this.value;save();render()"></div></div><label>Seuil d’alerte bagues restantes</label><input type="number" min="0" class="in" value="${E(s.bagAlertThreshold ?? 2)}" onchange="s.bagAlertThreshold=Math.max(0,parseInt(this.value,10)||0);save();render()"><label class="flex items-center gap-2 mt-3 cursor-pointer"><input type="checkbox" ${s.showMosset ? 'checked' : ''} onchange="s.showMosset=this.checked;syncMossetLayer();save()"><span>Afficher le contour de Mosset sur la carte</span></label><label class="flex items-center gap-2 mt-2 cursor-pointer"><input type="checkbox" ${s.hideUntilZoneSelected ? 'checked' : ''} onchange="s.hideUntilZoneSelected=this.checked;save();render()"><span>Masquer les postes sans zone sélectionnée</span></label><label class="flex items-center gap-2 mt-2 cursor-pointer"><input type="checkbox" ${s.filterBySelectedZone ? 'checked' : ''} onchange="s.filterBySelectedZone=this.checked;save();render()"><span>Filtrer les postes sur la zone choisie</span></label><label class="flex items-center gap-2 mt-2 cursor-pointer"><input type="checkbox" ${s.showAllZones ? 'checked' : ''} onchange="s.showAllZones=this.checked;save();zones();render()"><span>Afficher toutes les zones sur la carte</span></label></div>
+                <div class="card space-y-2">
+                    <b>Modèle SMS chasseurs (modifiable pour tous)</b>
+                    <p class="text-xs text-slate-500">Modifiez librement le texte envoyé par SMS / WhatsApp aux chasseurs. Le lien de l'application chasseur est déjà configuré.</p>
+                    <label>Adresse de l'application chasseur ({url})</label>
+                    <input id="sms-url-input" type="url" class="in text-xs font-bold" value="${E(curUrl)}" oninput="s.hunterAppUrl=this.value.trim()||DEFAULT_HUNTER_APP_URL;save();if($('sms-tpl-preview'))$('sms-tpl-preview').textContent=buildSampleHunterSms($('sms-tpl-input').value)">
+                    <label>Texte du message SMS</label>
+                    <textarea id="sms-tpl-input" rows="5" class="in text-xs" oninput="s.hunterSmsTemplate=this.value;save();if($('sms-tpl-preview'))$('sms-tpl-preview').textContent=buildSampleHunterSms(this.value)">${E(curTpl)}</textarea>
+                    <div class="flex flex-wrap gap-1">
+                        <button type="button" class="btn btn-soft text-[11px] py-1 px-2" onclick="insertSmsVariable('{prenom}')">+ Prénom</button>
+                        <button type="button" class="btn btn-soft text-[11px] py-1 px-2" onclick="insertSmsVariable('{nom}')">+ Nom</button>
+                        <button type="button" class="btn btn-soft text-[11px] py-1 px-2" onclick="insertSmsVariable('{identifiant}')">+ Identifiant</button>
+                        <button type="button" class="btn btn-soft text-[11px] py-1 px-2" onclick="insertSmsVariable('{pin}')">+ PIN</button>
+                        <button type="button" class="btn btn-soft text-[11px] py-1 px-2" onclick="insertSmsVariable('{url}')">+ Lien appli</button>
+                    </div>
+                    <div class="p-2.5 rounded-xl bg-[#f4f8f5] border border-[#dce6df] text-xs space-y-1">
+                        <div class="font-extrabold text-[#163829]">Aperçu du SMS :</div>
+                        <pre id="sms-tpl-preview" class="whitespace-pre-wrap font-sans text-[#10231b] m-0">${E(buildSampleHunterSms(curTpl))}</pre>
+                    </div>
+                    <div id="sms-tpl-status" class="text-xs font-extrabold text-[#1b4332]"></div>
+                    <div class="flex gap-2">
+                        <button type="button" class="btn flex-1 text-xs" onclick="saveSmsTemplateFromSettings(true)">Enregistrer le modèle</button>
+                        <button type="button" class="btn btn-soft text-xs" onclick="resetSmsTemplateToDefault()">Réinitialiser</button>
+                    </div>
+                </div>
                 <div class="card space-y-2"><b>Application Chasseur</b><p class="text-xs text-slate-500">Consignes de sécurité, déclaration de prélèvement, liste de l’équipe et fiches profil avec historique.</p><div class="flex gap-2"><button type="button" class="btn flex-1 text-xs" onclick="openHunterAppPreview()">Ouvrir aperçu</button><button type="button" class="btn btn-soft flex-1 text-xs" onclick="downloadHunterAppFile()">Télécharger chasseurs.html</button></div></div>
                 <div class="card space-y-2"><b>Installation &amp; Mode en ligne / Hors ligne</b><p class="text-xs text-slate-500">Données enregistrées sur l’appareil, synchronisées avec Firebase et mises en cache pour le mode hors-ligne (en HTTPS).</p><button class="btn w-full" onclick="triggerInstallApp()">Installer l'application sur le téléphone</button><button class="btn btn-soft w-full" onclick="toggleOnlineMode()">${manualOfflineMode ? 'Repasser en mode en ligne' : 'Passer en mode hors ligne'}</button><button class="btn btn-soft w-full" onclick="forceSyncNow()">Synchroniser maintenant</button><button class="btn btn-soft w-full" onclick="backup()">Sauvegarder (.json)</button><label class="btn btn-soft block text-center cursor-pointer">Restaurer (.json)<input type="file" accept=".json" class="hidden" onchange="restore(this)"></label></div>
                 <button class="btn btn-danger w-full" onclick="if(confirm('Tout effacer sur cet appareil ?')){localStorage.removeItem(K);localStorage.removeItem(PENDING_PUSH_KEY);location.reload()}">Tout réinitialiser</button>`;
@@ -4005,102 +4110,122 @@ CFG.team.forEach(h => {
         }
 
         function allP(v) {
-            s.hunters.forEach(h => h.present = !!v);
+            s.hunters.forEach(h => { h.present = !!v; });
             save();
             render();
         }
 
         function delH(id) {
             if (!confirm('Supprimer ce chasseur ?')) return;
-            s.hunters = s.hunters.filter(h => h.id != id);
+            s.hunters = s.hunters.filter(h => h && h.id != id);
             Object.values(s.battues).forEach(rec => {
                 if (!rec) return;
-                if (rec.as) { for (const k in rec.as) if (rec.as[k] == id) delete rec.as[k]; }
-                if (Array.isArray(rec.trackers)) rec.trackers = rec.trackers.filter(t => t.hunterId != id);
+                if (rec.as) for (const k in rec.as) if (rec.as[k] == id) delete rec.as[k];
+                if (rec.trackers) rec.trackers = rec.trackers.filter(t => t.hunterId != id);
                 if (rec.sessions) Object.values(rec.sessions).forEach(sess => {
                     if (!sess) return;
-                    if (sess.as) { for (const k in sess.as) if (sess.as[k] == id) delete sess.as[k]; }
-                    if (Array.isArray(sess.trackers)) sess.trackers = sess.trackers.filter(t => t.hunterId != id);
+                    if (sess.as) for (const k in sess.as) if (sess.as[k] == id) delete sess.as[k];
+                    if (sess.trackers) sess.trackers = sess.trackers.filter(t => t.hunterId != id);
                 });
             });
             save();
             render();
         }
 
-        const kcard = k => `<div class="flex gap-2 items-center bg-[#f4f8f5] border border-[#dce6df] rounded-xl p-1.5">${k.photo ? `<img src="${E(k.photo)}" onclick="big(this.src)" class="w-12 h-12 object-cover rounded-lg">` : '<div class="w-12 h-12 bg-white rounded-lg flex items-center justify-center text-xs font-bold text-slate-400">Gibier</div>'}<div class="flex-1 text-xs"><b>${E(k.sp)}</b>${k.sp != 'Sanglier' ? ` (${E(k.src == 'O' ? 'ONF' : 'ACCA')})${k.code ? ' · ' + E(k.code) : ''}${k.br ? ' n°' + E(k.br) : ''}` : ' · Hors ACCA/ONF'}<br>${fd(k.date)} · ${E(k.poste)} · ${E(k.tireur)}${k.w ? ' · ' + E(k.w) + ' kg' : ''}</div><button class="btn btn-soft py-1 px-2 text-xs" onclick="delK('${E(k.id)}')">Suppr.</button></div>`;
-
         function kform(prePid = '', preHid = '') {
             PH = '';
-            const resolvedHid = preHid || (prePid ? (day().as[prePid] || '') : '');
-            const pool = visiblePostes().length ? visiblePostes() : s.postes;
-            const postList = prePid && !pool.some(p => p.id == prePid) ? s.postes : pool;
-            M(`<h3 class="font-extrabold text-base">Prélèvement du ${fd(D)}</h3>
-            <label>Animal</label><select id="k-a" class="in" onchange="const isBoar=this.value=='0';$('k-bag-wrap').style.display=isBoar?'none':'block'">${ANI.map(([n, c], i) => `<option value="${i}">${E(n)}${c ? ' (' + E(c) + ')' : ' (sans bague · hors ACCA/ONF)'}</option>`).join('')}</select>
-            <div id="k-bag-wrap" style="display:none"><label>Bague</label><select id="k-s" class="in"><option value="A" ${gs == 'A' ? 'selected' : ''}>ACCA</option><option value="O" ${gs == 'O' ? 'selected' : ''}>ONF</option></select></div>
-            <label>Poste</label><select id="k-p" class="in" onchange="$('k-h').value=day().as[this.value]||''"><option value="">—</option>${postList.map(p => `<option value="${E(p.id)}" ${p.id == prePid ? 'selected' : ''}>${E(p.numero)} ${E(p.nom)}</option>`).join('')}</select>
-            <label>Tireur</label><select id="k-h" class="in"><option value="">—</option>${s.hunters.map(h => `<option value="${E(h.id)}" ${h.id == resolvedHid ? 'selected' : ''}>${E(hn(h))}</option>`).join('')}</select>
-            <div class="grid grid-cols-2 gap-2"><div><label>Poids (kg)</label><input id="k-w" type="number" class="in"></div><div><label>N° de bague</label><input id="k-b" class="in"></div></div>
-            <label>Photo</label><input type="file" accept="image/*" onchange="photo(this,'k-i')"><img id="k-i" class="hidden w-full h-40 object-cover rounded mt-1">
-            <div class="flex gap-2 pt-2"><button class="btn btn-soft ml-auto" onclick="closeM()">Annuler</button><button class="btn" onclick="saveKill()">Enregistrer</button></div>`);
+            const a = day().as || {};
+            const defPid = prePid || Object.keys(a).find(k => a[k]) || '';
+            const defHid = preHid || (defPid ? a[defPid] : '') || '';
+            const defSrc = gs == 'O' ? 'O' : 'A';
+            M(`<h3 class="font-extrabold text-base">Déclarer un prélèvement</h3>
+            <label>Espèce</label><select id="ks" class="in" onchange="syncKillCode()">${ANI.map(([n, c]) => `<option value="${E(n)}" data-c="${E(c)}">${E(n)}${c ? ` (${E(c)})` : ''}</option>`).join('')}</select>
+            <div id="k-src-wrap"><label>Attribution (hors Sanglier)</label><select id="ksrc" class="in"><option value="A" ${defSrc == 'A' ? 'selected' : ''}>ACCA</option><option value="O" ${defSrc == 'O' ? 'selected' : ''}>ONF</option></select></div>
+            <div id="k-code-wrap"><label>Code bracelet / espèce</label><select id="kc" class="in">${BR.map(([c, l]) => `<option value="${E(c)}">${E(c)} – ${E(l)}</option>`).join('')}</select></div>
+            <label>Chasseur (tireur)</label><select id="kh" class="in"><option value="">—</option>${s.hunters.map(h => `<option value="${E(h.id)}" ${h.id == defHid ? 'selected' : ''}>${E(hn(h))}</option>`).join('')}</select>
+            <label>Poste</label><select id="kp" class="in"><option value="">—</option>${s.postes.map(p => `<option value="${E(p.id)}" ${p.id == defPid ? 'selected' : ''}>${E(p.numero)} ${E(p.nom)}</option>`).join('')}</select>
+            <div class="grid grid-cols-2 gap-2"><div><label>N° bague</label><input id="kb" class="in"></div><div><label>Poids (kg)</label><input id="kw" type="number" step="0.1" class="in"></div></div>
+            <label>Photo</label><input type="file" accept="image/*" onchange="photo(this,'ki')"><img id="ki" onclick="big(this.src)" class="hidden w-full h-36 object-cover rounded mt-1">
+            <div class="flex gap-2 pt-2"><button class="btn btn-soft ml-auto" onclick="closeM()">Annuler</button><button class="btn btn-accent" onclick="saveK()">Enregistrer</button></div>`);
+            syncKillCode();
         }
 
-        function saveKill() {
-            const [n, c] = ANI[$('k-a').value];
-            const isBoar = n == 'Sanglier';
-            const pid = $('k-p').value;
-            const hid = $('k-h').value;
-            const p = s.postes.find(x => x.id == pid);
+        function syncKillCode() {
+            const sel = $('ks');
+            if (!sel) return;
+            const isBoar = sel.value == 'Sanglier';
+            const codeWrap = $('k-code-wrap');
+            const srcWrap = $('k-src-wrap');
+            if (codeWrap) codeWrap.classList.toggle('hidden', isBoar);
+            if (srcWrap) srcWrap.classList.toggle('hidden', isBoar);
+            const opt = sel.options[sel.selectedIndex];
+            const c = opt ? opt.getAttribute('data-c') : '';
+            if (c && $('kc')) $('kc').value = c;
+        }
+
+        function saveK() {
+            const sp = $('ks').value;
+            const isBoar = sp == 'Sanglier';
+            const hid = $('kh').value;
             const h = H(hid);
-            const t = !isBoar ? s.tags.find(x => x.c == c) : null;
-            const sr = isBoar ? '' : ($('k-s') ? $('k-s').value : gs);
-            const q = t ? t[sr == 'O' ? 'o' : 'q'] : 0;
-            if (!isBoar && t && q && q - s.kills.filter(x => x.code == c && x.src == sr && x.sp != 'Sanglier' && x.date >= s.season && x.date <= (s.seasonEnd || '2999-12-31')).length <= 0 && !confirm('Plus de bague disponible. Enregistrer quand même ?')) return;
+            const pid = $('kp').value;
+            const p = s.postes.find(x => x.id == pid);
+            if (isBoar) {
+                s.boarSeasonTotal = (Number(s.boarSeasonTotal) || 0) + 1;
+            }
             s.kills.push({
-                id: 'k' + Date.now(), date: D, session: SESS, src: sr, sp: n, code: c,
-                posteId: pid || '', hunterId: hid || '', poste: p ? p.numero + ' ' + p.nom : '',
-                tireur: hn(h), w: $('k-w').value, br: isBoar ? '' : $('k-b').value, photo: PH
+                id: 'k' + Date.now(),
+                date: D,
+                session: SESS,
+                src: isBoar ? 'S' : (($('ksrc') && $('ksrc').value) || 'A'),
+                sp,
+                code: isBoar ? '' : (($('kc') && $('kc').value) || ''),
+                hunterId: hid,
+                posteId: pid,
+                tireur: hn(h),
+                poste: p ? p.numero + ' ' + p.nom : '',
+                br: $('kb').value,
+                w: $('kw').value,
+                photo: PH
             });
-            if (isBoar && D >= s.season && D <= (s.seasonEnd || '2999-12-31')) s.boarSeasonTotal = (Number(s.boarSeasonTotal) || 0) + 1;
-            save();
             closeM();
+            save();
             render();
         }
 
+        const kcard = k => `<div class="card flex gap-2 items-center"><div class="flex-1 text-xs"><b>${E(k.sp)}</b> ${k.code ? `(${E(k.code)})` : ''} ${k.br ? 'n°' + E(k.br) : ''} · ${fd(k.date)} · ${E(sessLabel(k.session || '1'))}${k.tireur ? ' · ' + E(k.tireur) : ''}${k.poste ? ' · ' + E(k.poste) : ''}${k.w ? ' · ' + E(k.w) + ' kg' : ''}</div>${k.photo ? `<img src="${E(k.photo)}" onclick="big(this.src)" class="w-14 h-12 object-cover rounded shrink-0">` : ''}<button onclick="delK('${E(k.id)}')" class="text-slate-400 px-1 np">✕</button></div>`;
+
         function delK(id) {
-            if (confirm('Supprimer ce prélèvement ?')) {
-                const target = s.kills.find(k => k.id == id);
-                s.kills = s.kills.filter(k => k.id != id);
-                if (target && target.sp == 'Sanglier' && target.date >= s.season && target.date <= (s.seasonEnd || '2999-12-31')) {
-                    s.boarSeasonTotal = Math.max(0, (Number(s.boarSeasonTotal) || 0) - 1);
-                }
-                save();
-                render();
+            if (!confirm('Supprimer ?')) return;
+            const target = s.kills.find(x => x.id == id);
+            if (target && target.sp == 'Sanglier') {
+                s.boarSeasonTotal = Math.max(0, (Number(s.boarSeasonTotal) || 0) - 1);
             }
+            s.kills = s.kills.filter(x => x.id != id);
+            save();
+            render();
         }
 
         function backup() {
             const a = document.createElement('a');
             a.href = URL.createObjectURL(new Blob([JSON.stringify(s, null, 2)], { type: 'application/json' }));
-            a.download = 'acca_mosset_' + D + '.json';
+            a.download = `ACCA_Mosset_${D}.json`;
             a.click();
         }
 
-        function restore(i) {
-            const f = i.files[0];
+        function restore(inp) {
+            const f = inp.files[0];
             if (!f) return;
             const r = new FileReader();
             r.onload = e => {
                 try {
-                    const obj = JSON.parse(e.target.result);
-                    if (!obj || typeof obj !== 'object' || !Array.isArray(obj.postes)) return alert('Fichier de sauvegarde invalide.');
-                    s = normalizeState(obj);
+                    s = normalizeState(JSON.parse(e.target.result));
                     save();
-                    syncMossetLayer();
                     zones();
                     render();
-                    alert('Sauvegarde restaurée.');
+                    alert('Restauré.');
                 } catch (err) {
-                    alert('Fichier JSON invalide.');
+                    alert('Fichier invalide.');
                 }
             };
             r.readAsText(f);
@@ -4108,24 +4233,19 @@ CFG.team.forEach(h => {
 
         injectWebManifest();
         $('dt').value = D;
-        if ($('ses-sel')) $('ses-sel').value = SESS;
-        $('dt').onchange = () => {
-            applyDateChange($('dt').value);
+        $('dt').onchange = e => {
+            if (!e.target.value) return;
+            applyDateChange(e.target.value);
         };
-        if (manualOfflineMode) {
-            try { db.goOffline(); } catch (e) {}
-            setFbBadge('Hors-ligne', false);
-        } else if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-            setFbBadge('Hors-ligne', false);
-        } else if (pendingCloudPush) {
-            setFbBadge('En attente', false);
-        } else {
-            setFbBadge('● En ligne', false);
-        }
-        syncAuthGateUi();
-        ensureDefaultAdminHashes();
         initMap();
         go('carte');
+        applySavedLoginFormPrefill();
+        ensureDefaultAdminHashes();
+        syncAuthGateUi();
+        setFbBadge(isOnlineNow() ? (pendingCloudPush ? 'En attente' : '● En ligne') : 'Hors-ligne', false);
+        if (isOnlineNow() && pendingCloudPush) {
+            save(true);
+        }
     </script>
 </body>
 </html>
