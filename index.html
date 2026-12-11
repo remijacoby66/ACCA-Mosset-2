@@ -208,10 +208,15 @@
                     <label>Mot de passe</label>
                     <input id="auth-pass" type="password" required autocomplete="current-password" placeholder="Mot de passe" class="in">
                 </div>
-                <label class="flex items-center gap-2 cursor-pointer pt-1 !m-0">
-                    <input id="auth-remember" type="checkbox" checked onchange="syncRememberPref(this.checked)">
-                    <span class="text-xs font-bold text-[#163829]">Mémoriser le mot de passe</span>
-                </label>
+                <div class="flex items-center justify-between gap-2 pt-1">
+                    <label class="flex items-center gap-2 cursor-pointer !m-0">
+                        <input id="auth-remember" type="checkbox" checked onchange="syncRememberPref(this.checked)">
+                        <span class="text-xs font-bold text-[#163829]">Mémoriser le mot de passe</span>
+                    </label>
+                    <button type="button" onclick="openForgotPasswordModal()" class="text-xs font-extrabold text-[#9a5b13] hover:underline">
+                        Mot de passe oublié ?
+                    </button>
+                </div>
                 <div id="auth-err" class="hidden text-xs font-extrabold text-[#9f2a2a] bg-[#fdf6f6] border border-[#9f2a2a]/30 rounded-xl px-3 py-2"></div>
                 <button type="submit" class="btn w-full mt-2">Se connecter</button>
                 <button id="auth-bio-btn" type="button" onclick="handleBiometricLogin()" class="btn btn-soft w-full text-xs flex items-center justify-center gap-2">
@@ -275,11 +280,11 @@
 
     <nav id="nav" class="flex gap-1 np mx-2 mb-2 mt-1 p-1.5 rounded-3xl bg-white overflow-x-auto shrink-0 border border-[#e2eae4]" style="box-shadow:0 4px 18px rgba(15, 46, 36, 0.12);scrollbar-width:none"></nav>
 
-    <div id="modal" class="fixed inset-0 hidden bg-black/55 flex items-end justify-center" style="z-index:2000">
+    <div id="modal" class="fixed inset-0 hidden bg-black/55 flex items-end justify-center" style="z-index:5000">
         <div id="mc" class="bg-white w-full max-w-md overflow-y-auto rounded-t-2xl p-4 space-y-1" style="max-height:90dvh"></div>
     </div>
 
-    <div id="lb" onclick="this.classList.add('hidden')" class="fixed inset-0 hidden bg-black/90 flex items-center justify-center p-3" style="z-index:3000">
+    <div id="lb" onclick="this.classList.add('hidden')" class="fixed inset-0 hidden bg-black/90 flex items-center justify-center p-3" style="z-index:6000">
         <img id="lbi" class="max-w-full max-h-full">
     </div>
 
@@ -360,6 +365,24 @@
             return String(Math.floor(1000 + Math.random() * 9000));
         }
 
+        function generateAdminPassword(len = 10) {
+            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789@#!';
+            let out = '';
+            if (window.crypto && window.crypto.getRandomValues) {
+                const arr = new Uint32Array(len);
+                window.crypto.getRandomValues(arr);
+                for (let i = 0; i < len; i++) out += chars[arr[i] % chars.length];
+            } else {
+                for (let i = 0; i < len; i++) out += chars[Math.floor(Math.random() * chars.length)];
+            }
+            return out;
+        }
+
+        function setInputValue(id, val) {
+            const el = $(id);
+            if (el) el.value = val;
+        }
+
         async function hashPasswordWithSalt(password, salt) {
             const raw = `${salt}:${String(password || '')}`;
             if (window.crypto && window.crypto.subtle && typeof TextEncoder !== 'undefined') {
@@ -390,6 +413,133 @@
             if (parts.length !== 2) return false;
             const computed = await hashPasswordWithSalt(plainPassword, parts[0]);
             return computed === acc.passHash;
+        }
+
+        async function ensureAdminReadablePassword(acc, forceNew = false) {
+            if (!acc) return '';
+            if (!forceNew && acc.plainPass && await verifyAdminPassword(acc, acc.plainPass)) {
+                return acc.plainPass;
+            }
+            if (!forceNew && !acc.plainPass && await verifyAdminPassword(acc, DEFAULT_BOOTSTRAP_PASS)) {
+                acc.plainPass = DEFAULT_BOOTSTRAP_PASS;
+                save(true);
+                return acc.plainPass;
+            }
+            const nextPass = generateAdminPassword(10);
+            acc.plainPass = nextPass;
+            acc.passHash = await hashPasswordWithSalt(nextPass, createSalt());
+            save(true);
+            return nextPass;
+        }
+
+        function buildAdminInviteMessage(acc, password) {
+            const login = toCleanLogin(acc.identifiant) || slugifyLogin(acc.prenom, acc.nom, acc.id);
+            const appUrl = window.location.href.split('#')[0];
+            return `Bonjour ${acc.prenom || ''}, voici vos accès administrateur ${s.name || 'ACCA Mosset'} :\n- Identifiant : ${login}\n- Adresse mail : ${acc.email || ''}\n- Mot de passe : ${password}\n- Lien : ${appUrl}\nVous pourrez personnaliser votre mot de passe dans l'onglet Compte.`;
+        }
+
+        async function sendAdminInviteSms(adminId) {
+            const acc = s.admins.find(a => a.id === adminId);
+            if (!acc) return;
+            const phone = normalizePhone(acc.telephone);
+            if (!phone) {
+                accountNotice = `Ajoutez d'abord un numéro de téléphone pour ${acc.prenom} ${acc.nom}.`;
+                R.compte();
+                return;
+            }
+            const pwd = await ensureAdminReadablePassword(acc, false);
+            const msg = buildAdminInviteMessage(acc, pwd);
+            const sep = navigator.userAgent.includes('iPhone') || navigator.userAgent.includes('iPad') ? '&' : '?';
+            window.location.href = `sms:${encodeURIComponent(phone)}${sep}body=${encodeURIComponent(msg)}`;
+        }
+
+        async function sendAdminInviteWhatsapp(adminId) {
+            const acc = s.admins.find(a => a.id === adminId);
+            if (!acc) return;
+            const phone = normalizePhone(acc.telephone);
+            if (!phone) {
+                accountNotice = `Ajoutez d'abord un numéro de téléphone pour ${acc.prenom} ${acc.nom}.`;
+                R.compte();
+                return;
+            }
+            const pwd = await ensureAdminReadablePassword(acc, false);
+            const waDigits = phone.replace(/\D/g, '');
+            const msg = buildAdminInviteMessage(acc, pwd);
+            window.open(`https://wa.me/${waDigits}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
+        }
+
+        async function sendAdminInviteEmail(adminId) {
+            const acc = s.admins.find(a => a.id === adminId);
+            if (!acc) return;
+            const pwd = await ensureAdminReadablePassword(acc, false);
+            const subject = `Accès administrateur – ${s.name || 'ACCA Mosset'}`;
+            const body = buildAdminInviteMessage(acc, pwd);
+            const toAddr = encodeURIComponent(acc.email || '');
+            window.location.href = `mailto:${toAddr}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+        }
+
+        function openForgotPasswordModal() {
+            const prefill = ($('auth-user') ? $('auth-user').value : '').trim();
+            M(`<h3 class="font-extrabold text-base text-[#10231b]">Mot de passe oublié</h3>
+            <p class="text-xs text-slate-600">Saisissez votre identifiant ou adresse mail pour préparer l'envoi de vos identifiants et de votre mot de passe par mail.</p>
+            <label>Identifiant ou adresse mail</label>
+            <input id="fp-user" type="text" class="in" value="${E(prefill)}" placeholder="Ex. remi.jacoby ou nom@domaine.fr" autocapitalize="none" autocorrect="off">
+            <label class="flex items-center gap-2 cursor-pointer mt-2">
+                <input id="fp-reset" type="checkbox">
+                <span class="text-xs font-bold text-[#163829]">Générer un nouveau mot de passe avant l'envoi mail</span>
+            </label>
+            <div id="fp-err" class="hidden text-xs font-extrabold text-[#9f2a2a] bg-[#fdf6f6] border border-[#9f2a2a]/30 rounded-xl px-3 py-2 mt-2"></div>
+            <div id="fp-result" class="hidden mt-2 p-3 rounded-xl bg-[#f4f8f5] border border-[#dce6df] text-xs space-y-1.5"></div>
+            <div class="flex flex-wrap gap-2 pt-3">
+                <button type="button" class="btn text-xs flex-1" onclick="submitForgotPassword()">Envoyer par mail</button>
+                <button type="button" class="btn btn-soft text-xs" onclick="closeM()">Fermer</button>
+            </div>`);
+        }
+
+        async function submitForgotPassword() {
+            const errEl = $('fp-err');
+            const resEl = $('fp-result');
+            if (errEl) { errEl.classList.add('hidden'); errEl.textContent = ''; }
+            if (resEl) { resEl.classList.add('hidden'); resEl.innerHTML = ''; }
+
+            await ensureDefaultAdminHashes();
+            const rawInput = ($('fp-user') ? $('fp-user').value : '').trim().toLowerCase();
+            const cleanInput = toCleanLogin(rawInput);
+            const forceNew = $('fp-reset') ? !!$('fp-reset').checked : false;
+
+            const acc = s.admins.find(a => {
+                const em = String(a.email || '').trim().toLowerCase();
+                const lg = toCleanLogin(a.identifiant);
+                return (rawInput && em === rawInput) || (cleanInput && lg === cleanInput);
+            });
+
+            if (!acc) {
+                if (errEl) {
+                    errEl.textContent = "Aucun compte administrateur trouvé avec cet identifiant ou cette adresse mail.";
+                    errEl.classList.remove('hidden');
+                }
+                return;
+            }
+
+            const pwd = await ensureAdminReadablePassword(acc, forceNew);
+            const login = toCleanLogin(acc.identifiant) || slugifyLogin(acc.prenom, acc.nom, acc.id);
+            const subject = `Vos identifiants administrateur – ${s.name || 'ACCA Mosset'}`;
+            const body = buildAdminInviteMessage(acc, pwd);
+            const mailtoUrl = `mailto:${encodeURIComponent(acc.email || '')}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+
+            if ($('auth-user')) $('auth-user').value = login;
+            if ($('auth-pass')) $('auth-pass').value = pwd;
+
+            if (resEl) {
+                resEl.innerHTML = `<div><b>Compte :</b> ${E(acc.prenom)} ${E(acc.nom)}</div>
+                <div><b>Identifiant :</b> ${E(login)}</div>
+                <div><b>Adresse mail :</b> ${E(acc.email || 'Non renseignée')}</div>
+                <div><b>Mot de passe :</b> ${E(pwd)}</div>
+                <div class="pt-1"><a href="${mailtoUrl}" class="underline font-extrabold text-[#1b4332]">Ouvrir l'application mail si elle ne s'est pas lancée</a></div>`;
+                resEl.classList.remove('hidden');
+            }
+
+            window.location.href = mailtoUrl;
         }
 
         function readBiometricMap() {
@@ -600,8 +750,10 @@
                     nom: 'JACOBI',
                     identifiant: 'remi.jacoby',
                     email: 'remi.jacoby@acca-mosset.fr',
+                    telephone: '',
                     role: 'Administrateur',
-                    passHash: defaultHash
+                    passHash: defaultHash,
+                    plainPass: DEFAULT_BOOTSTRAP_PASS
                 },
                 {
                     id: 'adm_damien_jacoby',
@@ -609,8 +761,10 @@
                     nom: 'JACOBI',
                     identifiant: 'damien.jacoby',
                     email: 'damien.jacoby@acca-mosset.fr',
+                    telephone: '',
                     role: 'Administrateur',
-                    passHash: defaultHash
+                    passHash: defaultHash,
+                    plainPass: DEFAULT_BOOTSTRAP_PASS
                 }
             ];
         }
@@ -621,6 +775,7 @@
                 if (!acc.passHash || acc.passHash.endsWith('$fallback')) {
                     const salt = acc.passHash && acc.passHash.includes('$') ? acc.passHash.split('$')[0] : createSalt();
                     acc.passHash = await hashPasswordWithSalt(DEFAULT_BOOTSTRAP_PASS, salt);
+                    if (!acc.plainPass) acc.plainPass = DEFAULT_BOOTSTRAP_PASS;
                     changed = true;
                 }
             }
@@ -665,6 +820,11 @@
                     errEl.classList.remove('hidden');
                 }
                 return;
+            }
+
+            if (found.plainPass !== passInput) {
+                found.plainPass = passInput;
+                save(true);
             }
 
             activeAdminId = found.id;
@@ -1384,8 +1544,10 @@ CFG.team.forEach(h => {
                     nom: String(a.nom || '').trim().toUpperCase(),
                     identifiant: toCleanLogin(a.identifiant) || slugifyLogin(a.prenom, a.nom, a.id),
                     email: String(a.email || '').trim().toLowerCase(),
+                    telephone: String(a.telephone || '').trim(),
                     role: a.role || 'Administrateur',
-                    passHash: a.passHash || 'mosset66salt$fallback'
+                    passHash: a.passHash || 'mosset66salt$fallback',
+                    plainPass: a.plainPass || ''
                 }));
                 ['remi.jacoby', 'damien.jacoby'].forEach(reqLogin => {
                     if (!base.admins.some(a => toCleanLogin(a.identifiant) === reqLogin)) {
@@ -1396,8 +1558,10 @@ CFG.team.forEach(h => {
                             nom: 'JACOBI',
                             identifiant: reqLogin,
                             email: `${reqLogin}@acca-mosset.fr`,
+                            telephone: '',
                             role: 'Administrateur',
-                            passHash: 'mosset66salt$fallback'
+                            passHash: 'mosset66salt$fallback',
+                            plainPass: DEFAULT_BOOTSTRAP_PASS
                         });
                     }
                 });
@@ -2637,6 +2801,7 @@ CFG.team.forEach(h => {
             const nom = ($('edit-adm-nom') ? $('edit-adm-nom').value.trim().toUpperCase() : '') || acc.nom;
             const identifiant = toCleanLogin($('edit-adm-login') ? $('edit-adm-login').value : '') || slugifyLogin(prenom, nom, acc.id);
             const email = ($('edit-adm-mail') ? $('edit-adm-mail').value.trim().toLowerCase() : '') || acc.email;
+            const telephone = $('edit-adm-tel') ? $('edit-adm-tel').value.trim() : (acc.telephone || '');
             const newPass = $('edit-adm-pass') ? $('edit-adm-pass').value : '';
             const confPass = $('edit-adm-conf') ? $('edit-adm-conf').value : '';
 
@@ -2652,7 +2817,7 @@ CFG.team.forEach(h => {
             }
             if (newPass) {
                 if (newPass.length < 6) {
-                    accountNotice = 'Le nouveau mot de passe doit contenir au moins 6 caractères.';
+                    accountNotice = 'Le mot de passe doit contenir au moins 6 caractères.';
                     R.compte();
                     return;
                 }
@@ -2662,12 +2827,14 @@ CFG.team.forEach(h => {
                     return;
                 }
                 acc.passHash = await hashPasswordWithSalt(newPass, createSalt());
+                acc.plainPass = newPass;
             }
 
             acc.prenom = prenom;
             acc.nom = nom;
             acc.identifiant = identifiant;
             acc.email = email;
+            acc.telephone = telephone;
             editingAdminId = '';
             accountNotice = `Compte administrateur de ${prenom} ${nom} mis à jour.`;
             save(true);
@@ -2682,6 +2849,7 @@ CFG.team.forEach(h => {
             const nom = ($('acc-nom') ? $('acc-nom').value.trim().toUpperCase() : '') || acc.nom;
             const identifiant = toCleanLogin($('acc-login') ? $('acc-login').value : '') || slugifyLogin(prenom, nom, acc.id);
             const email = ($('acc-mail') ? $('acc-mail').value.trim().toLowerCase() : '') || acc.email;
+            const telephone = $('acc-tel') ? $('acc-tel').value.trim() : (acc.telephone || '');
             const newPass = $('acc-new-pass') ? $('acc-new-pass').value : '';
             const confirmPass = $('acc-conf-pass') ? $('acc-conf-pass').value : '';
 
@@ -2703,13 +2871,17 @@ CFG.team.forEach(h => {
                     return;
                 }
                 acc.passHash = await hashPasswordWithSalt(newPass, createSalt());
+                acc.plainPass = newPass;
             }
 
             acc.prenom = prenom;
             acc.nom = nom;
             acc.identifiant = identifiant;
             acc.email = email;
-            accountNotice = 'Informations de compte enregistrées.';
+            acc.telephone = telephone;
+            accountNotice = newPass
+                ? 'Mot de passe personnalisé et informations de compte enregistrés.'
+                : 'Informations de compte enregistrées.';
             save(true);
             R.compte();
         }
@@ -2719,8 +2891,9 @@ CFG.team.forEach(h => {
             const prenom = ($('new-adm-pre') ? $('new-adm-pre').value.trim() : '');
             const nom = ($('new-adm-nom') ? $('new-adm-nom').value.trim().toUpperCase() : '');
             const email = ($('new-adm-mail') ? $('new-adm-mail').value.trim().toLowerCase() : '');
+            const telephone = ($('new-adm-tel') ? $('new-adm-tel').value.trim() : '');
             const identifiant = toCleanLogin($('new-adm-login') ? $('new-adm-login').value : '') || slugifyLogin(prenom, nom);
-            const pass = $('new-adm-pass') ? $('new-adm-pass').value : '';
+            const pass = ($('new-adm-pass') ? $('new-adm-pass').value : '');
 
             if (!prenom || !nom || !email || pass.length < 6) {
                 accountNotice = 'Renseignez prénom, nom, adresse mail et un mot de passe (6 caractères minimum).';
@@ -2740,10 +2913,12 @@ CFG.team.forEach(h => {
                 nom,
                 identifiant,
                 email,
+                telephone,
                 role: 'Administrateur',
-                passHash
+                passHash,
+                plainPass: pass
             });
-            accountNotice = `Compte admin créé pour ${prenom} ${nom}.`;
+            accountNotice = `Compte admin créé pour ${prenom} ${nom}. Vous pouvez l'envoyer par SMS, WhatsApp ou mail.`;
             save(true);
             R.compte();
         }
@@ -3236,9 +3411,20 @@ CFG.team.forEach(h => {
                             <div><label>Identifiant</label><input id="edit-adm-login" required autocapitalize="none" autocorrect="off" class="in" oninput="this.value=toCleanLogin(this.value)" value="${E(targetEditAcc.identifiant)}"></div>
                             <div><label>Adresse mail</label><input id="edit-adm-mail" type="email" required class="in" value="${E(targetEditAcc.email)}"></div>
                         </div>
-                        <div class="grid grid-cols-2 gap-2">
-                            <div><label>Nouveau mot de passe</label><input id="edit-adm-pass" type="password" autocomplete="new-password" placeholder="Laisser vide si inchangé" class="in"></div>
-                            <div><label>Confirmer mot de passe</label><input id="edit-adm-conf" type="password" autocomplete="new-password" placeholder="Répéter le mot de passe" class="in"></div>
+                        <div>
+                            <label>Téléphone (SMS / WhatsApp)</label>
+                            <input id="edit-adm-tel" type="tel" class="in" placeholder="06 00 00 00 00" value="${E(targetEditAcc.telephone || '')}">
+                        </div>
+                        <div>
+                            <label>Générer / définir un mot de passe</label>
+                            <div class="flex gap-1.5">
+                                <input id="edit-adm-pass" type="text" autocomplete="new-password" placeholder="Laisser vide si inchangé" class="in flex-1">
+                                <button type="button" class="btn btn-soft text-xs px-2.5 shrink-0" onclick="const p=generateAdminPassword(10);setInputValue('edit-adm-pass',p);setInputValue('edit-adm-conf',p)">Générer</button>
+                            </div>
+                        </div>
+                        <div>
+                            <label>Confirmer mot de passe</label>
+                            <input id="edit-adm-conf" type="text" autocomplete="new-password" placeholder="Répéter le mot de passe" class="in">
                         </div>
                         <button type="submit" class="btn w-full">Enregistrer les modifications</button>
                     </form>
@@ -3248,7 +3434,7 @@ CFG.team.forEach(h => {
                     <form onsubmit="saveCurrentAccountProfile(event)" class="card space-y-2">
                         <div class="flex items-center justify-between gap-2">
                             <div>
-                                <div class="text-xs font-bold text-slate-500">Compte connecté</div>
+                                <div class="text-xs font-bold text-slate-500">Compte connecté (personnalisation)</div>
                                 <b class="text-base text-[#10231b]">${E(curAcc.prenom)} ${E(curAcc.nom)}</b>
                             </div>
                             <button type="button" class="btn btn-soft text-xs py-1.5 px-2.5" onclick="logoutAdmin()">Déconnexion</button>
@@ -3261,8 +3447,12 @@ CFG.team.forEach(h => {
                             <div><label>Identifiant</label><input id="acc-login" autocapitalize="none" autocorrect="off" class="in" oninput="this.value=toCleanLogin(this.value)" value="${E(curAcc.identifiant)}"></div>
                             <div><label>Adresse mail</label><input id="acc-mail" type="email" class="in" value="${E(curAcc.email)}"></div>
                         </div>
+                        <div>
+                            <label>Téléphone (SMS / WhatsApp)</label>
+                            <input id="acc-tel" type="tel" class="in" placeholder="06 00 00 00 00" value="${E(curAcc.telephone || '')}">
+                        </div>
                         <div class="grid grid-cols-2 gap-2">
-                            <div><label>Nouveau mot de passe</label><input id="acc-new-pass" type="password" autocomplete="new-password" placeholder="Laisser vide si inchangé" class="in"></div>
+                            <div><label>Personnaliser mon mot de passe</label><input id="acc-new-pass" type="password" autocomplete="new-password" placeholder="Laisser vide si inchangé" class="in"></div>
                             <div><label>Confirmer mot de passe</label><input id="acc-conf-pass" type="password" autocomplete="new-password" placeholder="Répéter le mot de passe" class="in"></div>
                         </div>
                         <button type="submit" class="btn w-full">Enregistrer mon compte</button>
@@ -3275,11 +3465,12 @@ CFG.team.forEach(h => {
                                 const isMe = a.id === activeAdminId;
                                 const isEditing = a.id === editingAdminId;
                                 const hasBio = !!(bioMap[a.id] && bioMap[a.id].credentialId);
+                                const hasPhone = !!normalizePhone(a.telephone);
                                 return `<div class="p-2.5 rounded-xl bg-[#f4f8f5] border ${isEditing ? 'border-[#1b4332]' : 'border-[#dce6df]'} text-xs space-y-1.5">
                                     <div class="flex items-center justify-between gap-2">
                                         <div class="min-w-0">
                                             <div class="font-extrabold text-[#10231b]">${E(a.prenom)} ${E(a.nom)} ${isMe ? '<span class="text-[#2d6a4f]">(vous)</span>' : ''}</div>
-                                            <div class="text-slate-600">ID : <b>${E(a.identifiant)}</b> · ${E(a.email)}</div>
+                                            <div class="text-slate-600">ID : <b>${E(a.identifiant)}</b> · ${E(a.email || 'sans mail')}${hasPhone ? ` · <b>${E(a.telephone)}</b>` : ' · <span class="text-slate-400">sans tél.</span>'}</div>
                                             <div class="text-[11px] ${hasBio ? 'text-[#1b4332] font-bold' : 'text-slate-500'}">${hasBio ? `Face ID / Empreinte activé sur ce téléphone (${E(bioMap[a.id].enrolledAt || '')})` : 'Face ID / Empreinte non activé sur ce téléphone'}</div>
                                         </div>
                                         <div class="flex items-center gap-1 shrink-0">
@@ -3288,6 +3479,9 @@ CFG.team.forEach(h => {
                                         </div>
                                     </div>
                                     <div class="flex flex-wrap gap-1.5 pt-1 border-t border-[#e2eae4]">
+                                        ${hasPhone ? `<button type="button" class="btn btn-soft text-[11px] py-1 px-2" onclick="sendAdminInviteSms('${a.id}')">SMS</button>` : ''}
+                                        ${hasPhone ? `<button type="button" class="btn btn-soft text-[11px] py-1 px-2" onclick="sendAdminInviteWhatsapp('${a.id}')">WhatsApp</button>` : ''}
+                                        <button type="button" class="btn btn-soft text-[11px] py-1 px-2" onclick="sendAdminInviteEmail('${a.id}')">Mail</button>
                                         ${bioSupported
                                             ? `<button type="button" class="btn ${hasBio ? 'btn-soft' : ''} text-[11px] py-1 px-2.5" onclick="enrollAdminBiometric('${a.id}')">${hasBio ? 'Renouveler Face ID / Empreinte' : 'Activer Face ID / Empreinte'}</button>`
                                             : `<span class="text-[11px] text-slate-400">Biométrie non disponible ici (HTTPS requis)</span>`}
@@ -3310,7 +3504,11 @@ CFG.team.forEach(h => {
                             <input id="new-adm-login" placeholder="Identifiant (auto)" autocapitalize="none" autocorrect="off" class="in" oninput="this.value=toCleanLogin(this.value)">
                             <input id="new-adm-mail" type="email" required placeholder="Adresse mail" class="in">
                         </div>
-                        <input id="new-adm-pass" type="password" required autocomplete="new-password" placeholder="Mot de passe (6 caractères min.)" class="in">
+                        <input id="new-adm-tel" type="tel" placeholder="Téléphone (SMS / WhatsApp)" class="in">
+                        <div class="flex gap-1.5">
+                            <input id="new-adm-pass" type="text" required autocomplete="new-password" placeholder="Mot de passe (6 car. min.)" class="in flex-1">
+                            <button type="button" class="btn btn-soft text-xs px-2.5 shrink-0" onclick="setInputValue('new-adm-pass',generateAdminPassword(10))">Générer</button>
+                        </div>
                         <button type="submit" class="btn btn-accent w-full">Créer le compte admin</button>
                     </form>
                 `;
