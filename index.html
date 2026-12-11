@@ -241,9 +241,7 @@
             </div>
         </div>
         <div class="flex items-center gap-1.5 shrink-0">
-            <button type="button" id="install-app-btn" onclick="triggerInstallApp()" title="Installer l'application sur le téléphone" class="top-ctrl !bg-emerald-500/30 !border-emerald-200/50">Installer</button>
             <button type="button" onclick="openHunterAppPreview()" class="hidden sm:inline-block top-ctrl !bg-amber-600/80 !border-amber-200/40">App Chasseur</button>
-            <button type="button" id="fb-badge" onclick="toggleOnlineMode()" title="Mode en ligne / hors ligne – Cliquer pour basculer" class="top-ctrl">● En ligne</button>
             <input type="date" id="dt" class="top-ctrl w-[124px] sm:w-auto" style="color-scheme:dark">
             <select id="ses-sel" title="Moment de la journée" class="top-ctrl" onchange="setSession(this.value, true)">
                 <option value="1" class="text-slate-900">Matin</option>
@@ -334,7 +332,6 @@
         let fbApplying = false;
         let initialRemoteDone = false;
         let fbConnected = false;
-        let deferredInstallPrompt = null;
         let manualOfflineMode = false;
         try {
             manualOfflineMode = localStorage.getItem(MANUAL_OFFLINE_KEY) === '1';
@@ -390,39 +387,6 @@
             } catch (e) {}
         }
 
-        window.addEventListener('beforeinstallprompt', e => {
-            e.preventDefault();
-            deferredInstallPrompt = e;
-            const btn = $('install-app-btn');
-            if (btn) btn.classList.remove('hidden');
-        });
-
-        window.addEventListener('appinstalled', () => {
-            deferredInstallPrompt = null;
-            const btn = $('install-app-btn');
-            if (btn) btn.textContent = 'Installée';
-        });
-
-        async function triggerInstallApp() {
-            if (deferredInstallPrompt) {
-                try {
-                    deferredInstallPrompt.prompt();
-                    await deferredInstallPrompt.userChoice;
-                } catch (e) {}
-                deferredInstallPrompt = null;
-                return;
-            }
-            const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent);
-            M(`<h3 class="font-extrabold text-base text-[#10231b]">Installer ACCA Mosset sur le téléphone</h3>
-            <p class="text-xs text-slate-600 mt-1">${isIos
-                ? "Sur iPhone/iPad (Safari) : touchez le bouton <b>Partager</b> en bas puis choisissez <b>Sur l'écran d'accueil</b>."
-                : "Sur Android/Chrome : ouvrez le menu <b>⋮</b> du navigateur puis sélectionnez <b>Installer l'application</b> ou <b>Ajouter à l'écran d'accueil</b> (nécessite une adresse HTTPS ou fichier local hébergé)."
-            }</p>
-            <div class="flex gap-2 pt-3">
-                <button type="button" class="btn btn-soft text-xs ml-auto" onclick="closeM()">Fermer</button>
-            </div>`);
-        }
-
         function setManualOffline(off) {
             manualOfflineMode = !!off;
             try {
@@ -474,11 +438,6 @@
         }
 
         const setFbBadge = (txt, err) => {
-            const b = $('fb-badge');
-            if (!b) return;
-            const displayTxt = manualOfflineMode ? '○ Hors-ligne' : (err ? txt : (txt === '● Direct' ? '● En ligne' : txt));
-            b.textContent = displayTxt;
-            b.className = 'top-ctrl ' + (err ? '!bg-[#9f2a2a]/85 !border-white/40' : (!isOnlineNow() || pendingCloudPush ? '!bg-amber-700/85 !border-amber-200/40' : ''));
             updateOfflineBanner();
         };
 
@@ -4521,7 +4480,10 @@ renderPersonalNotifications();
                 </div>
                 <div class="card space-y-2">
                     <b>Synchronisation &amp; Sauvegarde</b>
-                    <button class="btn w-full" onclick="forceSyncNow()">Synchroniser maintenant (${isOnlineNow() ? 'En ligne' : 'Hors ligne'})</button>
+                    <div class="flex gap-2">
+                        <button class="btn flex-1 text-xs" onclick="forceSyncNow()">Synchroniser (${isOnlineNow() ? 'En ligne' : 'Hors ligne'})</button>
+                        <button class="btn btn-soft flex-1 text-xs" onclick="toggleOnlineMode()">${manualOfflineMode ? 'Repasser en ligne' : 'Mode hors ligne'}</button>
+                    </div>
                     <button class="btn btn-soft w-full" onclick="const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(s,null,2)],{type:'application/json'}));a.download='acca-mosset-'+D+'.json';a.click()">Exporter sauvegarde (.json)</button>
                     <label class="btn btn-soft w-full text-center cursor-pointer">Importer sauvegarde (.json)<input type="file" accept="application/json" class="hidden" onchange="const f=this.files[0];if(!f)return;const r=new FileReader();r.onload=e=>{try{const parsed=JSON.parse(e.target.result);if(!parsed||typeof parsed!=='object')return alert('Sauvegarde invalide.');s=normalizeState(parsed);setPendingFlag(true);save(true);render();zones();alert('Sauvegarde importée.');}catch(err){alert('Fichier JSON invalide.');}};r.readAsText(f)"></label>
                     <button class="btn btn-danger w-full" onclick="if(confirm('Effacer toutes les données locales et distantes ?')){s=DEF();setPendingFlag(false);save(true);render();zones()}">Réinitialiser toutes les données</button>
