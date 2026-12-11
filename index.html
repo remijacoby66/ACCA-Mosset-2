@@ -202,12 +202,12 @@
             <form id="auth-form" onsubmit="handleAdminLogin(event)" class="space-y-2">
                 <div>
                     <label>Identifiant ou code</label>
-                    <input id="auth-user" type="text" required autocomplete="username" autocapitalize="none" autocorrect="off" placeholder="Identifiant (ex. remi.jacoby ou chef.mosset)" class="in">
+                    <input id="auth-user" type="text" required autocomplete="username" autocapitalize="none" autocorrect="off" placeholder="Identifiant (ex. remi.jacoby ou remy.jacobie66)" class="in">
                 </div>
                 <div>
-                    <label>Mot de passe / code chef</label>
+                    <label>Mot de passe / code chef (4 chiffres)</label>
                     <div class="flex gap-1.5">
-                        <input id="auth-pass" type="password" autocomplete="current-password" placeholder="Mot de passe ou code chef" class="in flex-1">
+                        <input id="auth-pass" type="password" autocomplete="current-password" placeholder="Mot de passe ou 4 chiffres" class="in flex-1">
                         <button type="button" onclick="const inp=$('auth-pass');if(inp){inp.type=inp.type==='password'?'text':'password';}" class="btn btn-soft px-2.5 text-xs shrink-0">Voir</button>
                     </div>
                 </div>
@@ -534,7 +534,7 @@
         }
 
         function generateChiefCode() {
-            return 'CHEF-' + String(Math.floor(1000 + Math.random() * 9000));
+            return String(Math.floor(1000 + Math.random() * 9000));
         }
 
         function generateAdminPassword(len = 10) {
@@ -581,12 +581,13 @@
 
         async function verifyAdminPassword(acc, plainPassword) {
             if (!acc || !plainPassword) return false;
-            if (acc.chiefCode && String(acc.chiefCode).trim() === String(plainPassword).trim()) return true;
-            if (acc.plainPass && String(acc.plainPass) === String(plainPassword)) return true;
+            const cleanEntered = String(plainPassword).trim();
+            if (acc.chiefCode && String(acc.chiefCode).trim() === cleanEntered) return true;
+            if (acc.plainPass && String(acc.plainPass) === cleanEntered) return true;
             if (!acc.passHash) return false;
             const parts = String(acc.passHash).split('$');
             if (parts.length !== 2) return false;
-            const computed = await hashPasswordWithSalt(plainPassword, parts[0]);
+            const computed = await hashPasswordWithSalt(cleanEntered, parts[0]);
             return computed === acc.passHash;
         }
 
@@ -662,7 +663,7 @@
             M(`<h3 class="font-extrabold text-base text-[#10231b]">Mot de passe / code oublié</h3>
             <p class="text-xs text-slate-600">Saisissez votre identifiant pour afficher ou préparer l'envoi de vos accès.</p>
             <label>Identifiant ou adresse mail</label>
-            <input id="fp-user" type="text" class="in" value="${E(prefill)}" placeholder="Ex. remi.jacoby ou chef.mosset" autocapitalize="none" autocorrect="off">
+            <input id="fp-user" type="text" class="in" value="${E(prefill)}" placeholder="Ex. remi.jacoby ou remy.jacobie66" autocapitalize="none" autocorrect="off">
             <label class="flex items-center gap-2 cursor-pointer mt-2">
                 <input id="fp-reset" type="checkbox">
                 <span class="text-xs font-bold text-[#163829]">Générer un nouveau mot de passe / code</span>
@@ -975,7 +976,10 @@
                     changed = true;
                 }
                 if (isChefBattueAccount(acc) && !acc.chiefCode) {
-                    acc.chiefCode = acc.plainPass || generateChiefCode();
+                    const digitsOnly = String(acc.plainPass || '').replace(/\D/g, '');
+                    acc.chiefCode = digitsOnly.length === 4 ? digitsOnly : generateChiefCode();
+                    acc.plainPass = acc.chiefCode;
+                    acc.passHash = await hashPasswordWithSalt(acc.chiefCode, createSalt());
                     changed = true;
                 }
             }
@@ -4045,6 +4049,10 @@ renderPersonalNotifications();
             if (!pass) {
                 pass = isChef ? generateChiefCode() : generateAdminPassword(10);
             }
+            if (isChef) {
+                const digitsOnly = pass.replace(/\D/g, '');
+                pass = (digitsOnly.length === 4 ? digitsOnly : generateChiefCode());
+            }
             if (s.admins.some(a => toCleanLogin(a.identifiant) === identifiant)) {
                 accountNotice = 'Un compte existe déjà avec cet identifiant.';
                 R.compte();
@@ -4067,7 +4075,7 @@ renderPersonalNotifications();
                 plainPass: pass
             });
             accountNotice = isChef
-                ? `✓ Chef de battue créé : ${prenom} ${nom} · Commune : ${cObj ? cObj.nom : commCode} · Code chef : ${pass} (ID : ${identifiant}).`
+                ? `✓ Chef de battue créé : ${prenom} ${nom} · Commune : ${cObj ? cObj.nom : commCode} · Code (4 chiffres) : ${pass} (ID : ${identifiant}).`
                 : `✓ Compte administrateur créé : ${prenom} ${nom} (ID : ${identifiant}).`;
             save(true);
             R.compte();
@@ -4557,7 +4565,7 @@ renderPersonalNotifications();
                     <div class="flex items-center justify-between gap-2">
                         <div>
                             <h2 class="font-extrabold text-base text-[#10231b]">Mon compte</h2>
-                            <div class="text-xs text-slate-500">Connecté : <b>${curAcc ? E(`${curAcc.prenom} ${curAcc.nom}`) : 'Administrateur'}</b> · <b>${isChefLogged ? 'Chef de battue' : 'Administrateur'}</b> · Set : <b>${E(getActiveVillageName())}</b></div>
+                            <div class="text-xs text-slate-500">Connecté : <b>${curAcc ? E(`${curAcc.prenom} ${curAcc.nom}`) : 'Administrateur'}</b> · <b>${isChefLogged ? 'Chef de battue' : 'Administrateur'}</b> · Commune : <b>${E(getActiveVillageName())}</b></div>
                         </div>
                         <button type="button" onclick="logoutAdmin()" class="btn btn-soft text-xs py-1.5 px-2.5">Se déconnecter</button>
                     </div>
@@ -4612,7 +4620,7 @@ renderPersonalNotifications();
                         </div>
                         <div><label>Adresse mail (facultatif)</label><input id="edit-adm-mail" type="email" class="in" value="${E(editingAcc.email || '')}" placeholder="Facultatif"></div>
                         <div class="grid grid-cols-2 gap-2">
-                            <div><label>Code chef / mot de passe</label><input id="edit-adm-pass" type="text" class="in" value="${E(editingAcc.chiefCode || editingAcc.plainPass || '')}" placeholder="Laisser vide si inchangé"></div>
+                            <div><label>Code chef (4 chiffres) / mdp</label><input id="edit-adm-pass" type="text" class="in" value="${E(editingAcc.chiefCode || editingAcc.plainPass || '')}" placeholder="Laisser vide si inchangé"></div>
                             <div><label>Confirmer code / mdp</label><input id="edit-adm-conf" type="text" class="in" placeholder="Répéter"></div>
                         </div>
                         <button type="submit" class="btn w-full text-xs">Enregistrer les modifications</button>
@@ -4633,7 +4641,7 @@ renderPersonalNotifications();
                             <div class="flex items-center justify-between gap-2">
                                 <div class="min-w-0">
                                     <div class="font-extrabold text-[#10231b]">${E(a.prenom)} ${E(a.nom)} <span class="text-[10px] px-1.5 py-0.5 rounded ${isChef ? 'bg-amber-100 text-[#9a5b13]' : 'bg-[#eef4f0] text-[#163829]'} ml-1">${E(a.role || 'Administrateur')}</span> ${isMe ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-[#1b4332] text-white ml-1">Actif</span>' : ''} ${hasBio ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-900 ml-1">Face ID / Empreinte</span>' : ''}</div>
-                                    <div class="text-slate-600 truncate">ID : <b>${E(a.identifiant)}</b>${commNames ? ` · Commune : <b>${E(commNames)}</b>` : ''}${codeVal ? ` · Code chef : <b class="text-[#9a5b13]">${E(codeVal)}</b>` : ''}${a.telephone ? ` · <b>${E(a.telephone)}</b>` : ''}</div>
+                                    <div class="text-slate-600 truncate">ID : <b>${E(a.identifiant)}</b>${commNames ? ` · Commune : <b>${E(commNames)}</b>` : ''}${codeVal ? ` · Code (4 chiffres) : <b class="text-[#9a5b13]">${E(codeVal)}</b>` : ''}${a.telephone ? ` · <b>${E(a.telephone)}</b>` : ''}</div>
                                 </div>
                                 <div class="flex items-center gap-1 shrink-0">
                                     <button type="button" onclick="startEditAdminAccount('${E(a.id)}')" class="btn btn-soft py-1 px-2 text-[11px]">Modifier</button>
@@ -4649,13 +4657,13 @@ renderPersonalNotifications();
                     }).join('')
                     + `</div>
                     <form onsubmit="addAdminAccount(event)" class="pt-2 border-t border-[#e2eae4] space-y-2">
-                        <div class="text-xs font-extrabold text-[#163829]">Créer un accès Chef de battue (génère un code chef lié à la commune)</div>
+                        <div class="text-xs font-extrabold text-[#163829]">Créer un accès Chef de battue (code 4 chiffres lié à la commune)</div>
                         <div class="grid grid-cols-2 gap-2">
                             <input id="new-adm-pre" required placeholder="Prénom" class="in">
                             <input id="new-adm-nom" required placeholder="Nom" class="in">
                         </div>
                         <div class="grid grid-cols-2 gap-2">
-                            <select id="new-adm-role" class="in" onchange="if(this.value.toLowerCase().includes('chef')&&!$('new-adm-pass').value.trim())$('new-adm-pass').value=generateChiefCode()"><option value="Chef de battue" selected>Chef de battue (commune)</option><option value="Administrateur">Administrateur</option></select>
+                            <select id="new-adm-role" class="in" onchange="if(this.value.toLowerCase().includes('chef'))$('new-adm-pass').value=generateChiefCode()"><option value="Chef de battue" selected>Chef de battue (commune)</option><option value="Administrateur">Administrateur</option></select>
                             <select id="new-adm-comm" class="in">${commOpts}</select>
                         </div>
                         <div class="grid grid-cols-2 gap-2">
@@ -4663,10 +4671,10 @@ renderPersonalNotifications();
                             <input id="new-adm-mail" type="email" placeholder="Mail (facultatif)" class="in">
                         </div>
                         <div class="grid grid-cols-2 gap-2">
-                            <input id="new-adm-login" placeholder="Identifiant (ex. chef.mosset)" autocapitalize="none" autocorrect="off" class="in" oninput="this.value=toCleanLogin(this.value)">
+                            <input id="new-adm-login" placeholder="Identifiant (ex. remy.jacobie66)" autocapitalize="none" autocorrect="off" class="in" oninput="this.value=toCleanLogin(this.value)">
                             <div class="flex gap-1">
-                                <input id="new-adm-pass" type="text" placeholder="Code chef (auto)" class="in flex-1">
-                                <button type="button" class="btn btn-soft text-xs px-2 shrink-0" onclick="setInputValue('new-adm-pass', generateChiefCode())">Code</button>
+                                <input id="new-adm-pass" type="text" maxlength="4" placeholder="4 chiffres" class="in flex-1 font-extrabold text-center" oninput="this.value=this.value.replace(/\\D/g,'').slice(0,4)">
+                                <button type="button" class="btn btn-soft text-xs px-2 shrink-0" onclick="setInputValue('new-adm-pass', generateChiefCode())">4 chiffres</button>
                             </div>
                         </div>
                         <button type="submit" class="btn w-full text-xs">Créer l’accès</button>
