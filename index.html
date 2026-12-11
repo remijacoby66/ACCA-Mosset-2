@@ -102,6 +102,28 @@
             font-size: 12px;
             font-weight: 800;
         }
+        .date-overlap-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+        .date-overlap-pills {
+            display: inline-flex;
+            align-items: center;
+            margin-left: -4px;
+            background: #eef4f0;
+            border: 1.5px solid #c8d8cd;
+            border-radius: 999px;
+            padding: 2px;
+        }
+        .date-overlap-pills button {
+            padding: 3px 9px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 800;
+            transition: all .15s;
+        }
         .pm {
             transform: translate(-50%, -100%);
             width: max-content;
@@ -640,13 +662,21 @@
             ['Sanglier', '']
         ];
 
+        const ROLES = ['Posté', 'Traqueur', 'Chasseur & Posté', 'Chef de battue'];
+
         const COL = [
             ['#1b4332', 'Vert forêt'],
             ['#2d6a4f', 'Vert sapin'],
+            ['#40916c', 'Vert menthe'],
             ['#9a5b13', 'Ambre'],
+            ['#b45309', 'Ocre doré'],
             ['#2c5e7a', 'Bleu ardoise'],
+            ['#1d4ed8', 'Bleu profond'],
             ['#7c3f58', 'Prune'],
-            ['#5c6b5e', 'Sauge']
+            ['#9f2a2a', 'Bordeaux'],
+            ['#5c6b5e', 'Sauge'],
+            ['#b85d3b', 'Terracotta'],
+            ['#334155', 'Charbon']
         ];
 
         const MOS = [
@@ -747,6 +777,7 @@
                     if (h.telephone == null) h.telephone = '';
                     if (h.inviteSentAt == null) h.inviteSentAt = '';
                     if (h.permisPhoto == null) h.permisPhoto = '';
+                    if (!ROLES.includes(h.role)) h.role = 'Chasseur & Posté';
                     if (h.present == null) h.present = false;
                     let login = toCleanLogin(h.identifiant) || slugifyLogin(h.prenom, h.nom, h.id);
                     if (seenLogins.has(login)) {
@@ -806,9 +837,17 @@
         let eqFilter = '';
         let postFilter = 'all';
 
+        const resetHuntersAbsentForNewDay = (targetDate) => {
+            s.hunters.forEach(h => { h.present = false; });
+            if (!s.battues[targetDate]) {
+                ensureDayRecord(targetDate);
+            }
+        };
+
         const clearInitialZoneSelection = (syncRemoteSession = false) => {
             const currentSess = manualSessionLock ? SESS : getTimeBasedSession(new Date());
             SESS = currentSess;
+            resetHuntersAbsentForNewDay(D);
             if (s.battues && s.battues[D]) {
                 s.battues[D].activeSession = currentSess;
                 if (s.battues[D].sessions) {
@@ -933,6 +972,11 @@
         }
 
         setInterval(() => {
+            const todayIso = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+            if (todayIso !== D && !manualSessionLock) {
+                applyDateChange(todayIso);
+                return;
+            }
             if (manualSessionLock) return;
             const clockSess = getTimeBasedSession(new Date());
             if (clockSess !== SESS) {
@@ -1153,7 +1197,7 @@
         }
 
         function startPlaceTracker() {
-            const trackersPool = s.hunters.filter(h => h.role == 'Traqueur' || h.role == 'Chef de battue');
+            const trackersPool = s.hunters.filter(h => h.role == 'Traqueur' || h.role == 'Chasseur & Posté' || h.role == 'Chef de battue');
             const pool = trackersPool.length ? trackersPool : s.hunters;
             if (!pool.length) return alert('Ajoutez d’abord un chasseur dans l’onglet Équipe.');
             go('carte');
@@ -1743,8 +1787,12 @@
 
         function applyDateChange(newIso) {
             if (!newIso) return;
+            const prevDay = D;
             D = newIso;
             if ($('dt')) $('dt').value = D;
+            if (newIso !== prevDay) {
+                resetHuntersAbsentForNewDay(D);
+            }
             const rec = ensureDayRecord(D);
             SESS = manualSessionLock ? SESS : (rec.activeSession || getTimeBasedSession(new Date()));
             if ($('ses-sel')) $('ses-sel').value = SESS;
@@ -1779,6 +1827,43 @@
             render();
         }
 
+        function openHunterProfile(id) {
+            const h = H(id);
+            if (!h) return;
+            const a = day().as || {};
+            const pid = Object.keys(a).find(k => a[k] == h.id) || '';
+            const pObj = pid ? s.postes.find(x => x.id == pid) : null;
+            const seasonList = getHunterSeasonKills(h);
+            const seasonBreakdown = formatSeasonKillsBreakdown(seasonList);
+            const hasPhone = !!normalizePhone(h.telephone);
+            const hasPermis = !!String(h.permis || '').trim();
+
+            M(`<div class="flex items-start justify-between gap-2">
+                <div>
+                    <h3 class="font-extrabold text-lg text-[#10231b]">${E((h.nom || '').toUpperCase())} ${E(h.prenom || '')}</h3>
+                    <div class="text-xs font-bold text-[#2d6a4f]">${E(h.role)} · ${h.present ? 'Présent aujourd’hui' : 'Absent aujourd’hui'}</div>
+                </div>
+                <button class="btn ${h.present ? '' : 'btn-soft'} py-1.5 px-3 text-xs" onclick="tp('${h.id}');openHunterProfile('${h.id}')">${h.present ? 'Présent' : 'Absent'}</button>
+            </div>
+            <div class="mt-2 p-3 rounded-2xl bg-[#f4f8f5] border border-[#dce6df] space-y-1.5 text-xs">
+                <div><b>Saison (depuis le ${fd(s.season)}) :</b> ${seasonList.length} gibier(s)${seasonBreakdown ? ` (${E(seasonBreakdown)})` : ''}</div>
+                <div><b>Téléphone :</b> <span class="${hasPhone ? '' : 'text-[#9f2a2a] font-extrabold'}">${hasPhone ? E(h.telephone) : 'Non renseigné'}</span></div>
+                <div><b>N° de permis :</b> <span class="${hasPermis ? '' : 'text-[#9f2a2a] font-extrabold'}">${hasPermis ? E(h.permis) : 'Non renseigné'}</span></div>
+                <div><b>Adresse mail :</b> ${h.email ? E(h.email) : '—'}</div>
+                <div><b>Adresse :</b> ${h.adresse ? E(h.adresse) : '—'}</div>
+                <div><b>Identifiant / PIN :</b> <b>${E(h.identifiant)}</b> · PIN <b>${E(h.pin)}</b></div>
+                <div><b>Poste du jour (${sessLabel(SESS)}) :</b> ${pObj ? `<b>${E(pObj.numero)}</b> ${E(pObj.nom)}` : 'Non posté'}</div>
+            </div>
+            ${h.permisPhoto ? `<div class="mt-2"><img src="${h.permisPhoto}" onclick="big(this.src)" class="w-full h-36 object-cover rounded-xl border"></div>` : ''}
+            <div class="flex flex-wrap gap-1.5 pt-3">
+                <button class="btn text-xs" onclick="closeM();editH('${h.id}')">Modifier</button>
+                ${hasPhone ? `<button class="btn btn-soft text-xs" onclick="sendHunterInviteSms('${h.id}', ${!!h.inviteSentAt})">SMS</button>` : ''}
+                ${hasPhone ? `<button class="btn btn-soft text-xs" onclick="sendHunterInviteWhatsapp('${h.id}', ${!!h.inviteSentAt})">WhatsApp</button>` : ''}
+                <button class="btn btn-danger text-xs" onclick="closeM();delH('${h.id}')">Supprimer</button>
+                <button class="btn btn-soft text-xs ml-auto" onclick="closeM()">Fermer</button>
+            </div>`);
+        }
+
         const R = {
             zones() {
                 const curZ = day().zoneId || '';
@@ -1807,6 +1892,7 @@
                 <button class="btn w-full" onclick="setMode('zone')">+ Nouvelle zone</button>`
                     + (s.zones.length ? s.zones.map(z => `<div class="card space-y-2">
                         <div class="flex items-center gap-2">
+                            <span class="w-4 h-4 rounded-full shrink-0 border border-white shadow" style="background:${E(z.col || '#1b4332')}"></span>
                             <input class="in font-bold flex-1" value="${E(z.nom)}" oninput="s.zones.find(x=>x.id=='${z.id}').nom=this.value;save();zones();syncMapZoneSelect()">
                             <select class="in" style="width:auto" onchange="s.zones.find(x=>x.id=='${z.id}').col=this.value;save();zones();render()">${COL.map(([c, n]) => `<option value="${c}" ${z.col == c ? 'selected' : ''}>${n}</option>`).join('')}</select>
                             <button class="btn btn-soft text-xs py-2 px-2.5" onclick="if(confirm('Supprimer la zone « ${E(z.nom)} » ?')){s.zones=s.zones.filter(x=>x.id!='${z.id}');s.postes.forEach(p=>{const kept=posteZones(p).filter(id=>id!='${z.id}');setPosteZones(p,kept[0]||'',kept[1]||'');});save();zones();render()}">Suppr.</button>
@@ -1865,7 +1951,15 @@
                 const emptyMsg = (!b.zoneId && s.hideUntilZoneSelected)
                     ? '<div class="card text-center text-slate-500 py-5">Choisissez une zone pour afficher les postes.</div>'
                     : '<div class="card text-center text-slate-500 py-5">Aucun poste dans cette zone.</div>';
-                $('v-battue').innerHTML = `<div class="flex items-center justify-between gap-2"><h2 class="font-extrabold text-sm sm:text-base">${E(s.name)} – ${fd(D)}</h2><div class="flex gap-1 np"><button onclick="setSession('1', true)" class="px-2.5 py-1.5 rounded-xl text-xs font-extrabold ${SESS == '1' ? 'bg-[#1b4332] text-white' : 'bg-white text-[#163829]'}">Matin</button><button onclick="setSession('2', true)" class="px-2.5 py-1.5 rounded-xl text-xs font-extrabold ${SESS == '2' ? 'bg-[#1b4332] text-white' : 'bg-white text-[#163829]'}">Après-midi</button></div></div>
+                $('v-battue').innerHTML = `<div class="flex items-center justify-between gap-2 flex-wrap">
+                    <div class="date-overlap-badge">
+                        <h2 class="font-extrabold text-sm sm:text-base">${E(s.name)} – ${fd(D)}</h2>
+                        <div class="date-overlap-pills np">
+                            <button type="button" onclick="setSession('1', true)" class="${SESS == '1' ? 'bg-[#1b4332] text-white' : 'text-[#163829]'}">Matin</button>
+                            <button type="button" onclick="setSession('2', true)" class="${SESS == '2' ? 'bg-[#1b4332] text-white' : 'text-[#163829]'}">Après-midi</button>
+                        </div>
+                    </div>
+                </div>
                 <div class="card np py-2 px-3">
                     <div class="flex gap-1.5 overflow-x-auto">
                         ${upcomingHunt.map(item => {
@@ -1943,14 +2037,14 @@
                         <input id="hlogin" placeholder="Identifiant (auto)" autocapitalize="none" autocorrect="off" class="in" oninput="this.value=toCleanLogin(this.value)">
                         <input id="hpin" placeholder="PIN (auto)" maxlength="6" class="in">
                     </div>
-                    <select id="hr" class="in"><option>Posté</option><option>Traqueur</option><option>Chef de battue</option></select>
+                    <select id="hr" class="in">${ROLES.map(r => `<option ${r == 'Chasseur & Posté' ? 'selected' : ''}>${E(r)}</option>`).join('')}</select>
                     <textarea id="h-scan-raw" rows="2" class="hidden in text-xs"></textarea>
-                    <button class="btn w-full">Ajouter</button>
+                    <button class="btn w-full">Ajouter (absent par défaut)</button>
                 </form>
                 <div class="card space-y-2">
                     <div class="flex items-center justify-between gap-2">
                         <b>Listing (${s.hunters.length})</b>
-                        <span class="text-xs font-bold text-slate-500">${presentCount} présent(s)</span>
+                        <span class="text-xs font-bold text-slate-500">${presentCount} présent(s) · ${fd(D)}</span>
                     </div>
                     <input id="eq-search" type="search" value="${E(eqFilter)}" oninput="eqFilter=this.value;R.equipe();setTimeout(()=>{const el=$('eq-search');if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length);}},0)" placeholder="Rechercher..." class="in">
                     <div class="flex gap-1.5">
@@ -1968,7 +2062,7 @@
                         const hasPermis = !!String(h.permis || '').trim();
                         const isMissing = !hasPhone || !hasPermis;
                         const alreadySent = !!h.inviteSentAt;
-                        return `<div class="card ${isMissing ? '!border-[#9f2a2a] !bg-[#fdf6f6]' : ''}">
+                        return `<div class="card cursor-pointer ${isMissing ? '!border-[#9f2a2a] !bg-[#fdf6f6]' : ''}" onclick="openHunterProfile('${h.id}')">
                             <div class="flex items-start justify-between gap-2">
                                 <div class="flex-1 min-w-0">
                                     <div class="flex flex-wrap items-center gap-1.5">
@@ -1983,7 +2077,7 @@
                                     </div>
                                     <div class="text-[11px] text-slate-500 mt-0.5">ID : <b>${E(h.identifiant)}</b> · PIN : <b>${E(h.pin)}</b>${h.email ? ` · ${E(h.email)}` : ''}${pObj ? ` · <b>${E(pObj.numero)}</b>` : ''}</div>
                                 </div>
-                                <div class="flex flex-col items-end gap-1 shrink-0">
+                                <div class="flex flex-col items-end gap-1 shrink-0" onclick="event.stopPropagation()">
                                     <button class="btn ${h.present ? '' : 'btn-soft'} py-1.5 px-2.5 text-xs" onclick="tp('${h.id}')">${h.present ? 'Présent' : 'Absent'}</button>
                                     <div class="flex gap-1">
                                         <button class="btn btn-soft py-1 px-2 text-xs" onclick="editH('${h.id}')">Modifier</button>
@@ -1991,7 +2085,7 @@
                                     </div>
                                 </div>
                             </div>
-                            ${hasPhone ? `<div class="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
+                            ${hasPhone ? `<div class="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between gap-2 text-xs" onclick="event.stopPropagation()">
                                 <span class="text-slate-500">${alreadySent ? `Envoyé (${E(h.inviteSentAt)})` : 'Accès non envoyé'}</span>
                                 <div class="flex gap-1">
                                     <button type="button" class="btn btn-soft py-1 px-2 text-[11px]" onclick="sendHunterInviteSms('${h.id}', ${alreadySent})">SMS</button>
@@ -2108,7 +2202,7 @@
             PH = h.permisPhoto || '';
             const seasonCount = getHunterSeasonKills(h).length;
             M(`<div class="flex items-center justify-between gap-2">
-                <h3 class="font-extrabold text-base">Fiche chasseur</h3>
+                <h3 class="font-extrabold text-base">Modifier chasseur</h3>
                 <input id="eh-scan-inp" type="file" accept="image/*" capture="environment" class="hidden" onchange="scanPermisFile(this,'eh-','eh-scan-img','eh-scan-st','eh-scan-raw')">
                 <button type="button" class="btn btn-soft text-xs py-1.5 px-2.5" onclick="$('eh-scan-inp').click()">Scanner permis</button>
             </div>
@@ -2131,11 +2225,7 @@
                 <div><label>Adresse mail (facultatif)</label><input id="eh-mail" type="email" class="in" value="${E(h.email || '')}"></div>
                 <div><label>Adresse</label><input id="eh-adr" class="in" value="${E(h.adresse || '')}"></div>
             </div>
-            <div><label>Rôle</label><select id="eh-r" class="in">
-                <option ${h.role == 'Posté' ? 'selected' : ''}>Posté</option>
-                <option ${h.role == 'Traqueur' ? 'selected' : ''}>Traqueur</option>
-                <option ${h.role == 'Chef de battue' ? 'selected' : ''}>Chef de battue</option>
-            </select></div>
+            <div><label>Rôle (selon jours de chasse)</label><select id="eh-r" class="in">${ROLES.map(r => `<option ${h.role == r ? 'selected' : ''}>${E(r)}</option>`).join('')}</select></div>
             <textarea id="eh-scan-raw" rows="2" class="hidden in text-xs mt-1"></textarea>
             <div class="flex gap-2 pt-2">
                 <button class="btn btn-soft ml-auto" onclick="PH='';closeM()">Annuler</button>
