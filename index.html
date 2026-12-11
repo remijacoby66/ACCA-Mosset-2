@@ -206,7 +206,10 @@
                 </div>
                 <div>
                     <label>Mot de passe</label>
-                    <input id="auth-pass" type="text" required autocomplete="current-password" placeholder="Mot de passe" class="in">
+                    <div class="flex gap-1.5">
+                        <input id="auth-pass" type="password" required autocomplete="current-password" placeholder="Mot de passe" class="in flex-1">
+                        <button type="button" onclick="const inp=$('auth-pass');if(inp){inp.type=inp.type==='password'?'text':'password';}" class="btn btn-soft px-2.5 text-xs shrink-0">Voir</button>
+                    </div>
                 </div>
                 <div class="flex items-center justify-between gap-2 pt-1">
                     <label class="flex items-center gap-2 cursor-pointer !m-0">
@@ -239,7 +242,7 @@
         </div>
         <div class="flex items-center gap-1.5 shrink-0">
             <button type="button" onclick="openHunterAppPreview()" class="hidden sm:inline-block top-ctrl !bg-amber-600/80 !border-amber-200/40">App Chasseur</button>
-            <span id="fb-badge" class="hidden md:inline-block top-ctrl">● Direct</span>
+            <button type="button" id="fb-badge" onclick="forceSyncNow()" title="État de synchronisation / Cliquer pour synchroniser" class="top-ctrl">● Direct</button>
             <input type="date" id="dt" class="top-ctrl w-[124px] sm:w-auto" style="color-scheme:dark">
             <select id="ses-sel" title="Moment de la journée" class="top-ctrl" onchange="setSession(this.value, true)">
                 <option value="1" class="text-slate-900">Matin</option>
@@ -248,6 +251,11 @@
             <button type="button" onclick="logoutAdmin()" title="Se déconnecter" class="top-ctrl !bg-white/10 hover:!bg-white/20">Sortir</button>
         </div>
     </header>
+
+    <div id="offline-banner" class="hidden mx-2 mt-1.5 px-3 py-1.5 rounded-2xl bg-amber-100 border border-amber-300 text-amber-950 text-xs font-extrabold flex items-center justify-between gap-2 shrink-0 np">
+        <span id="offline-banner-txt">Mode hors ligne : modifications enregistrées sur l'appareil et synchronisées au retour du réseau.</span>
+        <button type="button" onclick="forceSyncNow()" class="px-2 py-0.5 rounded-lg bg-amber-900 text-white text-[11px] shrink-0">Réessayer</button>
+    </div>
 
     <main class="flex-1 relative overflow-hidden min-h-0">
         <section id="v-carte" class="absolute inset-0">
@@ -308,21 +316,24 @@
         } catch (e) {}
         const db = firebase.database();
         const fbRef = db.ref('acca_mosset_v3_live');
-        let fbApplying = false;
-        let initialRemoteDone = false;
-
-        const setFbBadge = (txt, err) => {
-            const b = $('fb-badge');
-            if (!b) return;
-            b.textContent = txt;
-            b.className = 'hidden md:inline-block top-ctrl ' + (err ? '!bg-[#9f2a2a]/80 !border-white/40' : '');
-        };
+        const connectedRef = db.ref('.info/connected');
 
         const K = 'acca_mosset_v3';
+        const PENDING_PUSH_KEY = 'acca_mosset_v3_pending_push';
+        const HUNTER_PENDING_KILLS_KEY = 'acca_mosset_hunter_pending_kills';
         const AUTH_SESSION_KEY = 'acca_mosset_admin_auth_v1';
         const SAVED_CREDS_KEY = 'acca_mosset_admin_saved_creds_v1';
         const BIOMETRIC_CREDS_KEY = 'acca_mosset_admin_biometrics_v1';
         const DEFAULT_BOOTSTRAP_PASS = 'Moset66..';
+
+        let fbApplying = false;
+        let initialRemoteDone = false;
+        let fbConnected = false;
+        let pendingCloudPush = false;
+        try {
+            pendingCloudPush = localStorage.getItem(PENDING_PUSH_KEY) === '1';
+        } catch (e) {}
+
         const $ = i => document.getElementById(i);
         const E = t => String(t ?? '').replace(/[&<>"']/g, c => ({
             '&': '&amp;',
@@ -331,6 +342,32 @@
             '"': '&quot;',
             "'": '&#39;'
         }[c]));
+
+        const isOnlineNow = () => (typeof navigator === 'undefined' ? true : navigator.onLine !== false);
+
+        function updateOfflineBanner() {
+            const banner = $('offline-banner');
+            const txt = $('offline-banner-txt');
+            if (!banner || !txt) return;
+            const online = isOnlineNow();
+            if (!online) {
+                txt.textContent = 'Mode hors ligne : modifications sauvegardées sur cet appareil et synchronisées dès le retour du réseau.';
+                banner.classList.remove('hidden');
+            } else if (pendingCloudPush) {
+                txt.textContent = 'Modifications locales en attente de synchronisation Firebase.';
+                banner.classList.remove('hidden');
+            } else {
+                banner.classList.add('hidden');
+            }
+        }
+
+        const setFbBadge = (txt, err) => {
+            const b = $('fb-badge');
+            if (!b) return;
+            b.textContent = txt;
+            b.className = 'top-ctrl ' + (err ? '!bg-[#9f2a2a]/85 !border-white/40' : (!isOnlineNow() || pendingCloudPush ? '!bg-amber-700/85 !border-amber-200/40' : ''));
+            updateOfflineBanner();
+        };
 
         const now = new Date();
         const yr = now.getFullYear();
@@ -1134,7 +1171,7 @@
             const zoneLabel = z ? z.nom : (b.secteur || 'Zone en cours');
             const safetyText = b.consignes || 'Tir fichant 30° - gilet fluo - arme déchargée hors poste';
             const teamData = s.hunters.map(h => {
-                const pid = Object.keys(b.as || {}).find(k => b[k] == h.id) || '';
+                const pid = Object.keys(b.as || {}).find(k => b.as[k] == h.id) || '';
                 const pObj = pid ? s.postes.find(x => x.id == pid) : null;
                 const hKills = getHunterSeasonKills(h);
                 const hBat = getHunterBattuesHistory(h.id);
@@ -1214,6 +1251,7 @@ body{font-family:system-ui,-apple-system,sans-serif;margin:0;background:#eaf0ec;
 const CFG = ${payload};
 const STORAGE_KEY = 'acca_mosset_v3';
 const PENDING_KEY = 'acca_mosset_hunter_pending_kills';
+const PENDING_PUSH_KEY = 'acca_mosset_v3_pending_push';
 document.getElementById('app-title').textContent = CFG.accaName + ' – Espace Chasseur';
 document.getElementById('app-sub').textContent = CFG.dateFr + ' · ' + CFG.sessionLabel + ' · ' + CFG.zoneLabel;
 document.getElementById('safety-box').textContent = CFG.safetyText;
@@ -1259,6 +1297,7 @@ function submitKill() {
       raw.kills.push(entry);
       if (sp === 'Sanglier') raw.boarSeasonTotal = (Number(raw.boarSeasonTotal) || 0) + 1;
       localStorage.setItem(STORAGE_KEY, JSON.stringify(raw));
+      localStorage.setItem(PENDING_PUSH_KEY, '1');
     } else {
       const q = JSON.parse(localStorage.getItem(PENDING_KEY) || '[]');
       q.push(entry);
@@ -1664,6 +1703,35 @@ CFG.team.forEach(h => {
         } catch (e) {}
         s = normalizeState(s);
 
+        function mergePendingHunterKills() {
+            try {
+                const pending = JSON.parse(localStorage.getItem(HUNTER_PENDING_KILLS_KEY) || '[]');
+                if (!Array.isArray(pending) || !pending.length) return false;
+                let added = 0;
+                pending.forEach(item => {
+                    if (!item || !item.id) return;
+                    if (!s.kills.some(k => k.id === item.id)) {
+                        s.kills.push(item);
+                        if (item.sp === 'Sanglier') {
+                            s.boarSeasonTotal = (Number(s.boarSeasonTotal) || 0) + 1;
+                        }
+                        added++;
+                    }
+                });
+                localStorage.removeItem(HUNTER_PENDING_KILLS_KEY);
+                return added > 0;
+            } catch (e) {
+                return false;
+            }
+        }
+        if (mergePendingHunterKills()) {
+            pendingCloudPush = true;
+            try {
+                localStorage.setItem(K, JSON.stringify(s));
+                localStorage.setItem(PENDING_PUSH_KEY, '1');
+            } catch (e) {}
+        }
+
         try {
             const savedAuthId = localStorage.getItem(AUTH_SESSION_KEY) || '';
             if (savedAuthId && s.admins.some(a => a.id === savedAuthId)) {
@@ -1689,20 +1757,25 @@ CFG.team.forEach(h => {
         const clearInitialZoneSelection = (syncRemoteSession = false) => {
             const currentSess = manualSessionLock ? SESS : getTimeBasedSession(new Date());
             SESS = currentSess;
-            resetHuntersAbsentForNewDay(D);
+            if (!s.battues[D]) {
+                resetHuntersAbsentForNewDay(D);
+            }
             if (s.battues && s.battues[D]) {
                 s.battues[D].activeSession = currentSess;
-                if (s.battues[D].sessions) {
-                    ['1', '2'].forEach(sn => {
-                        if (s.battues[D].sessions[sn]) s.battues[D].sessions[sn].zoneId = '';
-                    });
-                }
             }
             if (syncRemoteSession) {
                 ensureDayRecord(D).activeSession = currentSess;
             }
         };
         clearInitialZoneSelection(false);
+
+        const setPendingFlag = (val) => {
+            pendingCloudPush = !!val;
+            try {
+                if (pendingCloudPush) localStorage.setItem(PENDING_PUSH_KEY, '1');
+                else localStorage.removeItem(PENDING_PUSH_KEY);
+            } catch (e) {}
+        };
 
         const save = (pushCloud = true) => {
             try {
@@ -1711,22 +1784,68 @@ CFG.team.forEach(h => {
                 alert('Mémoire pleine : faites une sauvegarde (Réglages) puis supprimez des photos.');
             }
             if (pushCloud && !fbApplying) {
-                if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+                setPendingFlag(true);
+                if (!isOnlineNow()) {
                     setFbBadge('Hors-ligne', false);
                     return;
                 }
                 setFbBadge('Synchro...', false);
                 fbRef.set(s)
-                    .then(() => setFbBadge('● Direct', false))
-                    .catch(() => setFbBadge('Hors-ligne', false));
+                    .then(() => {
+                        setPendingFlag(false);
+                        setFbBadge('● Direct', false);
+                    })
+                    .catch(() => {
+                        setFbBadge('Hors-ligne', false);
+                    });
             }
         };
+
+        function forceSyncNow() {
+            if (!isOnlineNow()) {
+                setFbBadge('Hors-ligne', false);
+                return;
+            }
+            try { db.goOnline(); } catch (e) {}
+            mergePendingHunterKills();
+            setPendingFlag(true);
+            save(true);
+        }
+
+        function isUserTypingInInput() {
+            const el = document.activeElement;
+            if (!el) return false;
+            const tag = (el.tagName || '').toUpperCase();
+            return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable;
+        }
+
+        connectedRef.on('value', snap => {
+            fbConnected = !!snap.val();
+            if (!isOnlineNow()) {
+                setFbBadge('Hors-ligne', false);
+            } else if (fbConnected) {
+                if (pendingCloudPush && !fbApplying) {
+                    save(true);
+                } else {
+                    setFbBadge('● Direct', false);
+                }
+            } else if (pendingCloudPush) {
+                setFbBadge('En attente', false);
+            }
+        });
 
         fbRef.on('value', snap => {
             const remote = snap.val();
             if (remote && typeof remote === 'object') {
+                if (pendingCloudPush && !initialRemoteDone) {
+                    initialRemoteDone = true;
+                    save(true);
+                    return;
+                }
                 fbApplying = true;
+                const prevZoneId = day().zoneId || '';
                 s = normalizeState(remote);
+                mergePendingHunterKills();
                 if (activeAdminId && !s.admins.some(a => a.id === activeAdminId)) {
                     activeAdminId = '';
                     try { localStorage.removeItem(AUTH_SESSION_KEY); } catch (e) {}
@@ -1734,31 +1853,81 @@ CFG.team.forEach(h => {
                 if (!initialRemoteDone) {
                     initialRemoteDone = true;
                     clearInitialZoneSelection(false);
-                } else if (!manualSessionLock) {
+                } else {
                     const rec = ensureDayRecord(D);
-                    SESS = rec.activeSession || getTimeBasedSession(new Date());
+                    if (!manualSessionLock) {
+                        SESS = rec.activeSession || getTimeBasedSession(new Date());
+                    }
+                    if (prevZoneId && !day().zoneId) {
+                        day().zoneId = prevZoneId;
+                    }
                 }
                 try { localStorage.setItem(K, JSON.stringify(s)); } catch (e) {}
                 setFbBadge('● Direct', false);
                 syncAuthGateUi();
                 syncMossetLayer();
                 zones();
-                render();
+                if (!isUserTypingInInput()) {
+                    render();
+                } else {
+                    markers();
+                }
                 fbApplying = false;
             } else {
-                setFbBadge('● Direct', false);
+                initialRemoteDone = true;
+                if (pendingCloudPush) {
+                    save(true);
+                } else {
+                    setFbBadge(isOnlineNow() ? '● Direct' : 'Hors-ligne', false);
+                }
             }
         }, () => {
             setFbBadge('Hors-ligne', false);
         });
 
         window.addEventListener('online', () => {
-            setFbBadge('Synchro...', false);
-            save(true);
+            try { db.goOnline(); } catch (e) {}
+            mergePendingHunterKills();
+            if (pendingCloudPush) {
+                save(true);
+            } else {
+                setFbBadge('● Direct', false);
+            }
         });
         window.addEventListener('offline', () => {
             setFbBadge('Hors-ligne', false);
         });
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible' && isOnlineNow()) {
+                try { db.goOnline(); } catch (e) {}
+                if (pendingCloudPush) save(true);
+            }
+        });
+
+        setInterval(() => {
+            if (isOnlineNow() && !fbConnected) {
+                try { db.goOnline(); } catch (e) {}
+            }
+            if (isOnlineNow() && pendingCloudPush && !fbApplying) {
+                save(true);
+            }
+            const todayIso = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+            if (todayIso !== D && !manualSessionLock) {
+                applyDateChange(todayIso);
+                return;
+            }
+            if (manualSessionLock) return;
+            const clockSess = getTimeBasedSession(new Date());
+            if (clockSess !== SESS) {
+                const rec = ensureDayRecord(D);
+                SESS = clockSess;
+                rec.activeSession = clockSess;
+                if ($('ses-sel')) $('ses-sel').value = SESS;
+                save();
+                zones();
+                if (!isUserTypingInInput()) render();
+            }
+        }, 30000);
 
         function ensureDayRecord(d = D) {
             const defaultSess = getTimeBasedSession(new Date());
@@ -1845,25 +2014,6 @@ CFG.team.forEach(h => {
             const autoSess = getTimeBasedSession(new Date());
             setSession(autoSess, false);
         }
-
-        setInterval(() => {
-            const todayIso = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
-            if (todayIso !== D && !manualSessionLock) {
-                applyDateChange(todayIso);
-                return;
-            }
-            if (manualSessionLock) return;
-            const clockSess = getTimeBasedSession(new Date());
-            if (clockSess !== SESS) {
-                const rec = ensureDayRecord(D);
-                SESS = clockSess;
-                rec.activeSession = clockSess;
-                if ($('ses-sel')) $('ses-sel').value = SESS;
-                save();
-                zones();
-                render();
-            }
-        }, 30000);
 
         function selectDayZone(zid) {
             day().zoneId = zid || '';
@@ -2000,7 +2150,7 @@ CFG.team.forEach(h => {
         const hsel = pid => {
             const a = day().as;
             const c = a[pid];
-            return `<select class="in np" onchange="assign('${pid}',this.value)"><option value="">— Libre —</option>${s.hunters.filter(h => h.id == c || (h.present && !Object.values(a).includes(h.id))).map(h => `<option value="${h.id}" ${h.id == c ? 'selected' : ''}>${E(hn(h))} (${E(normalizeRoleLabel(h.role))})</option>`).join('')}</select>`;
+            return `<select class="in np" onchange="assign('${E(pid)}',this.value)"><option value="">— Libre —</option>${s.hunters.filter(h => h.id == c || (h.present && !Object.values(a).includes(h.id))).map(h => `<option value="${E(h.id)}" ${h.id == c ? 'selected' : ''}>${E(hn(h))} (${E(normalizeRoleLabel(h.role))})</option>`).join('')}</select>`;
         };
 
         const TABS = [
@@ -2036,6 +2186,7 @@ CFG.team.forEach(h => {
         function render() {
             if ($('ses-sel')) $('ses-sel').value = SESS;
             updateHeaderDateHighlight();
+            updateOfflineBanner();
             syncMapZoneSelect();
             if (R[tab]) R[tab]();
             $('ttl').textContent = s.name;
@@ -2135,9 +2286,9 @@ CFG.team.forEach(h => {
             <label>Rayon (mètres)</label>
             <input id="et-r" type="number" min="20" max="2000" step="10" class="in" value="${E(tr.radius || 150)}">
             <div class="flex gap-2 pt-3">
-                <button class="btn btn-danger text-xs" onclick="removeTracker('${tid}')">Retirer</button>
+                <button class="btn btn-danger text-xs" onclick="removeTracker('${E(tid)}')">Retirer</button>
                 <button class="btn btn-soft ml-auto" onclick="closeM()">Annuler</button>
-                <button class="btn" onclick="saveTrackerRadius('${tid}')">Enregistrer</button>
+                <button class="btn" onclick="saveTrackerRadius('${E(tid)}')">Enregistrer</button>
             </div>`);
         }
 
@@ -2472,23 +2623,23 @@ CFG.team.forEach(h => {
             const killBox = id ? `<div class="mt-2 p-2.5 rounded-xl bg-[#f4f8f5] border border-[#dce6df] space-y-1.5">
                 <div class="flex items-center justify-between">
                     <span class="text-xs font-extrabold text-[#163829]">Prélèvement(s) du ${fd(D)}</span>
-                    <button type="button" class="btn btn-accent text-xs py-1 px-2.5" onclick="kform('${id}', $('pf-h').value)">+ Prélèvement</button>
+                    <button type="button" class="btn btn-accent text-xs py-1 px-2.5" onclick="kform('${E(id)}', $('pf-h').value)">+ Prélèvement</button>
                 </div>
-                ${pk.length ? pk.map(k => `<div class="flex items-center justify-between text-xs bg-white rounded-lg px-2 py-1 border"><span><b>${E(k.sp)}</b> ${k.code ? '(' + E(k.code) + ')' : ''}${k.br ? ' n°' + E(k.br) : ''}${k.tireur ? ' · ' + E(k.tireur) : ''}${k.w ? ' · ' + E(k.w) + ' kg' : ''}</span><button type="button" onclick="delK('${k.id}');pform('${id}')">Suppr.</button></div>`).join('') : '<div class="text-[11px] text-slate-500">Aucun prélèvement aujourd’hui.</div>'}
+                ${pk.length ? pk.map(k => `<div class="flex items-center justify-between text-xs bg-white rounded-lg px-2 py-1 border"><span><b>${E(k.sp)}</b> ${k.code ? '(' + E(k.code) + ')' : ''}${k.br ? ' n°' + E(k.br) : ''}${k.tireur ? ' · ' + E(k.tireur) : ''}${k.w ? ' · ' + E(k.w) + ' kg' : ''}</span><button type="button" onclick="delK('${E(k.id)}');pform('${E(id)}')">Suppr.</button></div>`).join('') : '<div class="text-[11px] text-slate-500">Aucun prélèvement aujourd’hui.</div>'}
             </div>` : '';
             M(`<h3 class="font-extrabold text-base">${id ? E(p.numero) : 'Nouveau poste'}</h3>
-            <label>Chasseur du ${fd(D)} (${sessLabel(SESS)})</label><select id="pf-h" class="in"><option value="">— Libre —</option>${s.hunters.map(h => `<option value="${h.id}" ${curHid == h.id ? 'selected' : ''}>${E(hn(h))}${h.present ? '' : ' (absent)'}</option>`).join('')}</select>
+            <label>Chasseur du ${fd(D)} (${sessLabel(SESS)})</label><select id="pf-h" class="in"><option value="">— Libre —</option>${s.hunters.map(h => `<option value="${E(h.id)}" ${curHid == h.id ? 'selected' : ''}>${E(hn(h))}${h.present ? '' : ' (absent)'}</option>`).join('')}</select>
             ${killBox}
             <div class="grid grid-cols-2 gap-2"><div><label>Numéro</label><input id="pf-n" class="in" value="${E(p.numero)}"></div><div><label>Nom / lieu-dit</label><input id="pf-m" class="in" value="${E(p.nom)}"></div></div>
             <div class="grid grid-cols-2 gap-2">
-                <div><label>Zone 1</label><select id="pf-z" class="in"><option value="">— Aucune —</option>${s.zones.map(z => `<option value="${z.id}" ${zList[0] == z.id ? 'selected' : ''}>${E(z.nom)}</option>`).join('')}</select></div>
-                <div><label>Zone 2</label><select id="pf-z2" class="in"><option value="">— Aucune —</option>${s.zones.map(z => `<option value="${z.id}" ${zList[1] == z.id ? 'selected' : ''}>${E(z.nom)}</option>`).join('')}</select></div>
+                <div><label>Zone 1</label><select id="pf-z" class="in"><option value="">— Aucune —</option>${s.zones.map(z => `<option value="${E(z.id)}" ${zList[0] == z.id ? 'selected' : ''}>${E(z.nom)}</option>`).join('')}</select></div>
+                <div><label>Zone 2</label><select id="pf-z2" class="in"><option value="">— Aucune —</option>${s.zones.map(z => `<option value="${E(z.id)}" ${zList[1] == z.id ? 'selected' : ''}>${E(z.nom)}</option>`).join('')}</select></div>
             </div>
-            <div class="grid grid-cols-2 gap-2"><div><label>Latitude</label><input id="pf-la" type="number" step="any" class="in" value="${p.lat}"></div><div><label>Longitude</label><input id="pf-ln" type="number" step="any" class="in" value="${p.lng}"></div></div>
+            <div class="grid grid-cols-2 gap-2"><div><label>Latitude</label><input id="pf-la" type="number" step="any" class="in" value="${E(p.lat)}"></div><div><label>Longitude</label><input id="pf-ln" type="number" step="any" class="in" value="${E(p.lng)}"></div></div>
             <button class="btn btn-soft mt-1 text-xs" onclick="gps()">Position GPS actuelle</button>
             <label>Consignes</label><textarea id="pf-t" rows="2" class="in">${E(p.notes)}</textarea>
-            <label>Photo du poste</label><input type="file" accept="image/*" onchange="photo(this,'pf-i')"><img id="pf-i" src="${p.photo}" onclick="big(this.src)" class="${p.photo ? '' : 'hidden'} w-full h-40 object-cover rounded mt-1">
-            <div class="flex gap-2 pt-2">${id ? `<button class="btn btn-danger" onclick="delPost('${id}')">Supprimer</button>` : ''}<button class="btn btn-soft ml-auto" onclick="closeM()">Annuler</button><button class="btn" onclick="savePost('${id || ''}')">Enregistrer</button></div>`);
+            <label>Photo du poste</label><input type="file" accept="image/*" onchange="photo(this,'pf-i')"><img id="pf-i" src="${E(p.photo)}" onclick="big(this.src)" class="${p.photo ? '' : 'hidden'} w-full h-40 object-cover rounded mt-1">
+            <div class="flex gap-2 pt-2">${id ? `<button class="btn btn-danger" onclick="delPost('${E(id)}')">Supprimer</button>` : ''}<button class="btn btn-soft ml-auto" onclick="closeM()">Annuler</button><button class="btn" onclick="savePost('${E(id || '')}')">Enregistrer</button></div>`);
         }
 
         function gps() {
@@ -2561,7 +2712,7 @@ CFG.team.forEach(h => {
                         ? `<span class="font-extrabold text-[#163829]">${pk.map(k => E(k.sp) + (k.code ? ' (' + E(k.code) + ')' : '') + (k.br ? ' n°' + E(k.br) : '')).join(' · ')}</span>`
                         : `<span class="text-slate-400">Aucun prélèvement</span>`}
                 </div>
-                <button class="btn btn-accent py-1 px-2.5 text-[11px] shrink-0 np" onclick="kform('${pid}','${hid}')">+ Prélèvement</button>
+                <button class="btn btn-accent py-1 px-2.5 text-[11px] shrink-0 np" onclick="kform('${E(pid)}','${E(hid)}')">+ Prélèvement</button>
             </div>`;
         };
 
@@ -2713,7 +2864,7 @@ CFG.team.forEach(h => {
             D = newIso;
             battueSaveBanner = '';
             if ($('dt')) $('dt').value = D;
-            if (newIso !== prevDay) {
+            if (newIso !== prevDay && !s.battues[D]) {
                 resetHuntersAbsentForNewDay(D);
             }
             const rec = ensureDayRecord(D);
@@ -2978,7 +3129,7 @@ CFG.team.forEach(h => {
                     <h3 class="font-extrabold text-lg text-[#10231b]">${E((h.nom || '').toUpperCase())} ${E(h.prenom || '')}</h3>
                     <div class="text-xs font-bold text-[#2d6a4f]">${E(roleLabel)} · ${h.present ? 'Présent aujourd’hui' : 'Absent aujourd’hui'}</div>
                 </div>
-                <button class="btn ${h.present ? '' : 'btn-soft'} py-1.5 px-3 text-xs" onclick="tp('${h.id}');openHunterProfile('${h.id}')">${h.present ? 'Présent' : 'Absent'}</button>
+                <button class="btn ${h.present ? '' : 'btn-soft'} py-1.5 px-3 text-xs" onclick="tp('${E(h.id)}');openHunterProfile('${E(h.id)}')">${h.present ? 'Présent' : 'Absent'}</button>
             </div>
             <div class="mt-2 p-3 rounded-2xl bg-[#f4f8f5] border border-[#dce6df] space-y-1.5 text-xs">
                 <div><b>Saison ${E(s.seasonLabel || '')} (${fd(s.season)} – ${fd(s.seasonEnd)}) :</b> ${seasonList.length} gibier(s)${seasonBreakdown ? ` (${E(seasonBreakdown)})` : ''}</div>
@@ -2997,12 +3148,12 @@ CFG.team.forEach(h => {
                     <div class="font-bold text-[#163829]">${E(item.post || 'Présent')}</div>
                 </div>`).join('') : '<div class="text-xs text-slate-400">Aucune battue enregistrée pour ce chasseur.</div>'}
             </div>
-            ${h.permisPhoto ? `<div class="mt-2"><img src="${h.permisPhoto}" onclick="big(this.src)" class="w-full h-36 object-cover rounded-xl border"></div>` : ''}
+            ${h.permisPhoto ? `<div class="mt-2"><img src="${E(h.permisPhoto)}" onclick="big(this.src)" class="w-full h-36 object-cover rounded-xl border"></div>` : ''}
             <div class="flex flex-wrap gap-1.5 pt-3">
-                <button class="btn text-xs" onclick="closeM();editH('${h.id}')">Modifier</button>
-                ${hasPhone ? `<button class="btn btn-soft text-xs" onclick="sendHunterInviteSms('${h.id}', ${!!h.inviteSentAt})">SMS</button>` : ''}
-                ${hasPhone ? `<button class="btn btn-soft text-xs" onclick="sendHunterInviteWhatsapp('${h.id}', ${!!h.inviteSentAt})">WhatsApp</button>` : ''}
-                <button class="btn btn-danger text-xs" onclick="closeM();delH('${h.id}')">Supprimer</button>
+                <button class="btn text-xs" onclick="closeM();editH('${E(h.id)}')">Modifier</button>
+                ${hasPhone ? `<button class="btn btn-soft text-xs" onclick="sendHunterInviteSms('${E(h.id)}', ${!!h.inviteSentAt})">SMS</button>` : ''}
+                ${hasPhone ? `<button class="btn btn-soft text-xs" onclick="sendHunterInviteWhatsapp('${E(h.id)}', ${!!h.inviteSentAt})">WhatsApp</button>` : ''}
+                <button class="btn btn-danger text-xs" onclick="closeM();delH('${E(h.id)}')">Supprimer</button>
                 <button class="btn btn-soft text-xs ml-auto" onclick="closeM()">Fermer</button>
             </div>`);
         }
@@ -3036,14 +3187,14 @@ CFG.team.forEach(h => {
                     + (s.zones.length ? s.zones.map(z => `<div class="card space-y-2">
                         <div class="flex items-center gap-2">
                             <span class="w-4 h-4 rounded-full shrink-0 border border-white shadow" style="background:${E(z.col || '#16a34a')}"></span>
-                            <input class="in font-bold flex-1" value="${E(z.nom)}" oninput="s.zones.find(x=>x.id=='${z.id}').nom=this.value;save();zones();syncMapZoneSelect()">
-                            <select class="in" style="width:auto" onchange="s.zones.find(x=>x.id=='${z.id}').col=this.value;save();zones();render()">${COL.map(([c, n]) => `<option value="${c}" ${z.col == c ? 'selected' : ''}>${n}</option>`).join('')}</select>
-                            <button class="btn btn-soft text-xs py-2 px-2.5" onclick="if(confirm('Supprimer la zone « ${E(z.nom)} » ?')){s.zones=s.zones.filter(x=>x.id!='${z.id}');s.postes.forEach(p=>{const kept=posteZones(p).filter(id=>id!='${z.id}');setPosteZones(p,kept[0]||'',kept[1]||'');});save();zones();render()}">Suppr.</button>
+                            <input class="in font-bold flex-1" value="${E(z.nom)}" oninput="const obj=s.zones.find(x=>x.id=='${E(z.id)}');if(obj){obj.nom=this.value;save();zones();syncMapZoneSelect();}">
+                            <select class="in" style="width:auto" onchange="const obj=s.zones.find(x=>x.id=='${E(z.id)}');if(obj){obj.col=this.value;save();zones();render();}">${COL.map(([c, n]) => `<option value="${E(c)}" ${z.col == c ? 'selected' : ''}>${E(n)}</option>`).join('')}</select>
+                            <button class="btn btn-soft text-xs py-2 px-2.5" onclick="if(confirm('Supprimer la zone « ${E(z.nom)} » ?')){s.zones=s.zones.filter(x=>x.id!='${E(z.id)}');s.postes.forEach(p=>{const kept=posteZones(p).filter(id=>id!='${E(z.id)}');setPosteZones(p,kept[0]||'',kept[1]||'');});save();zones();render()}">Suppr.</button>
                         </div>
                         <div class="flex flex-wrap gap-1.5">
-                            <button class="btn ${day().zoneId == '${z.id}' ? 'btn-accent' : ''} text-xs py-1.5 px-2.5" onclick="selectDayZone('${z.id}')">${day().zoneId == '${z.id}' ? 'Sélectionnée' : 'Choisir'}</button>
-                            <button class="btn btn-soft text-xs py-1.5 px-2.5" onclick="startEditZone('${z.id}')">Modifier tracé</button>
-                            <button class="btn btn-soft text-xs py-1.5 px-2.5" onclick="go('carte');setTimeout(()=>{if(map){map.invalidateSize();map.fitBounds(L.latLngBounds(s.zones.find(x=>x.id=='${z.id}').pts),{padding:[20,20]})}},100)">Carte</button>
+                            <button class="btn ${day().zoneId == z.id ? 'btn-accent' : ''} text-xs py-1.5 px-2.5" onclick="selectDayZone('${E(z.id)}')">${day().zoneId == z.id ? 'Sélectionnée' : 'Choisir'}</button>
+                            <button class="btn btn-soft text-xs py-1.5 px-2.5" onclick="startEditZone('${E(z.id)}')">Modifier tracé</button>
+                            <button class="btn btn-soft text-xs py-1.5 px-2.5" onclick="go('carte');setTimeout(()=>{if(map){const zObj=s.zones.find(x=>x.id=='${E(z.id)}');if(zObj&&zObj.pts&&zObj.pts.length){map.invalidateSize();map.fitBounds(L.latLngBounds(zObj.pts),{padding:[20,20]})}}},100)">Carte</button>
                         </div>
                     </div>`).join('') : '<p class="text-center text-slate-500 p-4">Aucune zone.</p>');
             },
@@ -3067,16 +3218,16 @@ CFG.team.forEach(h => {
                         const zList = posteZones(p);
                         return `<div class="card">
                             <div class="flex gap-2 items-start">
-                                <div class="flex-1 min-w-0" onclick="focusP('${p.id}')">
+                                <div class="flex-1 min-w-0" onclick="focusP('${E(p.id)}')">
                                     <b>${E(p.numero)}</b> ${E(p.nom)}
                                     <div class="text-xs mt-0.5">${zname(p) || '<span class="text-slate-400">Non assigné</span>'}</div>
                                 </div>
-                                ${p.photo ? `<img src="${p.photo}" onclick="big(this.src)" class="w-16 h-12 object-cover rounded shrink-0">` : ''}
-                                <button class="btn py-1.5 px-3 text-xs shrink-0" onclick="pform('${p.id}')">Fiche</button>
+                                ${p.photo ? `<img src="${E(p.photo)}" onclick="big(this.src)" class="w-16 h-12 object-cover rounded shrink-0">` : ''}
+                                <button class="btn py-1.5 px-3 text-xs shrink-0" onclick="pform('${E(p.id)}')">Fiche</button>
                             </div>
                             <div class="grid grid-cols-2 gap-1.5 mt-2">
-                                <select class="in text-xs py-1.5" onchange="setPostZoneSlot('${p.id}',1,this.value)">${zOpts(zList[0] || '')}</select>
-                                <select class="in text-xs py-1.5" onchange="setPostZoneSlot('${p.id}',2,this.value)">${zOpts(zList[1] || '')}</select>
+                                <select class="in text-xs py-1.5" onchange="setPostZoneSlot('${E(p.id)}',1,this.value)">${zOpts(zList[0] || '')}</select>
+                                <select class="in text-xs py-1.5" onchange="setPostZoneSlot('${E(p.id)}',2,this.value)">${zOpts(zList[1] || '')}</select>
                             </div>
                             <div class="flex gap-1 mt-1.5">${hsel(p.id)}</div>
                             ${renderPostKillBox(p.id, hid)}
@@ -3108,7 +3259,7 @@ CFG.team.forEach(h => {
                     <div class="flex gap-1.5 overflow-x-auto">
                         ${upcomingHunt.map(item => {
                             const active = item.iso === D;
-                            return `<button type="button" onclick="applyDateChange('${item.iso}')" class="px-2.5 py-1 rounded-xl text-xs font-extrabold shrink-0 ${active ? 'bg-[#1b4332] text-white' : 'bg-[#eef4f0] text-[#163829]'}">${E(item.info.dayName.slice(0, 3))} ${fd(item.iso).slice(0, 5)}</button>`;
+                            return `<button type="button" onclick="applyDateChange('${E(item.iso)}')" class="px-2.5 py-1 rounded-xl text-xs font-extrabold shrink-0 ${active ? 'bg-[#1b4332] text-white' : 'bg-[#eef4f0] text-[#163829]'}">${E(item.info.dayName.slice(0, 3))} ${fd(item.iso).slice(0, 5)}</button>`;
                         }).join('')}
                     </div>
                 </div>
@@ -3164,8 +3315,8 @@ CFG.team.forEach(h => {
                             return `<div class="flex items-center justify-between gap-2 bg-[#f4f8f5] rounded-xl px-2.5 py-1.5 text-xs">
                                 <div><b>${E(hn(hObj) || 'Traqueur')}</b> · ${E(item.radius || 150)} m</div>
                                 <div class="flex gap-1 np">
-                                    <button class="btn btn-soft py-1 px-2 text-[11px]" onclick="editTrackerModal('${item.id}')">Rayon</button>
-                                    <button class="btn btn-soft py-1 px-2 text-[11px]" onclick="removeTracker('${item.id}')">✕</button>
+                                    <button class="btn btn-soft py-1 px-2 text-[11px]" onclick="editTrackerModal('${E(item.id)}')">Rayon</button>
+                                    <button class="btn btn-soft py-1 px-2 text-[11px]" onclick="removeTracker('${E(item.id)}')">✕</button>
                                 </div>
                             </div>`;
                         }).join('')}
@@ -3233,7 +3384,7 @@ CFG.team.forEach(h => {
                         const hasPermis = !!String(h.permis || '').trim();
                         const isMissing = !hasPhone || !hasPermis;
                         const alreadySent = !!h.inviteSentAt;
-                        return `<div class="card cursor-pointer ${isMissing ? '!border-[#9f2a2a] !bg-[#fdf6f6]' : ''}" onclick="openHunterProfile('${h.id}')">
+                        return `<div class="card cursor-pointer ${isMissing ? '!border-[#9f2a2a] !bg-[#fdf6f6]' : ''}" onclick="openHunterProfile('${E(h.id)}')">
                             <div class="flex items-start justify-between gap-2">
                                 <div class="flex-1 min-w-0">
                                     <div class="flex flex-wrap items-center gap-1.5">
@@ -3250,18 +3401,18 @@ CFG.team.forEach(h => {
                                     <div class="text-[11px] text-slate-500 mt-0.5">ID : <b>${E(h.identifiant)}</b> · PIN : <b>${E(h.pin)}</b>${h.email ? ` · ${E(h.email)}` : ''}${pObj ? ` · <b>${E(pObj.numero)}</b>` : ''}</div>
                                 </div>
                                 <div class="flex flex-col items-end gap-1 shrink-0" onclick="event.stopPropagation()">
-                                    <button class="btn ${h.present ? '' : 'btn-soft'} py-1.5 px-2.5 text-xs" onclick="tp('${h.id}')">${h.present ? 'Présent' : 'Absent'}</button>
+                                    <button class="btn ${h.present ? '' : 'btn-soft'} py-1.5 px-2.5 text-xs" onclick="tp('${E(h.id)}')">${h.present ? 'Présent' : 'Absent'}</button>
                                     <div class="flex gap-1">
-                                        <button class="btn btn-soft py-1 px-2 text-xs" onclick="editH('${h.id}')">Modifier</button>
-                                        <button class="btn btn-soft py-1 px-2 text-xs" onclick="delH('${h.id}')">Suppr.</button>
+                                        <button class="btn btn-soft py-1 px-2 text-xs" onclick="editH('${E(h.id)}')">Modifier</button>
+                                        <button class="btn btn-soft py-1 px-2 text-xs" onclick="delH('${E(h.id)}')">Suppr.</button>
                                     </div>
                                 </div>
                             </div>
                             ${hasPhone ? `<div class="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between gap-2 text-xs" onclick="event.stopPropagation()">
                                 <span class="text-slate-500">${alreadySent ? `Envoyé (${E(h.inviteSentAt)})` : 'Accès non envoyé'}</span>
                                 <div class="flex gap-1">
-                                    <button type="button" class="btn btn-soft py-1 px-2 text-[11px]" onclick="sendHunterInviteSms('${h.id}', ${alreadySent})">SMS</button>
-                                    <button type="button" class="btn btn-soft py-1 px-2 text-[11px]" onclick="sendHunterInviteWhatsapp('${h.id}', ${alreadySent})">WhatsApp</button>
+                                    <button type="button" class="btn btn-soft py-1 px-2 text-[11px]" onclick="sendHunterInviteSms('${E(h.id)}', ${alreadySent})">SMS</button>
+                                    <button type="button" class="btn btn-soft py-1 px-2 text-[11px]" onclick="sendHunterInviteWhatsapp('${E(h.id)}', ${alreadySent})">WhatsApp</button>
                                 </div>
                             </div>` : ''}
                         </div>`;
@@ -3389,8 +3540,8 @@ CFG.team.forEach(h => {
                                 <div class="flex items-center justify-between gap-2">
                                     <div class="font-bold">${lbl}${sess.secteur ? ' – ' + E(sess.secteur) : ''}${sess.savedAt ? ` <span class="font-normal text-[11px] text-emerald-800">(${E(sess.savedAt)})</span>` : ''}</div>
                                     <div class="flex gap-1 np">
-                                        <button class="btn btn-soft text-[11px] py-1 px-2" onclick="D='${d}';SESS='${sn}';manualSessionLock=true;battueSaveBanner='';$('dt').value=D;updateHeaderDateHighlight();go('battue')">Modifier</button>
-                                        <button class="btn btn-danger text-[11px] py-1 px-2" onclick="deleteSessionHistory('${d}','${sn}')">Supprimer</button>
+                                        <button class="btn btn-soft text-[11px] py-1 px-2" onclick="D='${E(d)}';SESS='${sn}';manualSessionLock=true;battueSaveBanner='';$('dt').value=D;updateHeaderDateHighlight();go('battue')">Modifier</button>
+                                        <button class="btn btn-danger text-[11px] py-1 px-2" onclick="deleteSessionHistory('${E(d)}','${sn}')">Supprimer</button>
                                     </div>
                                 </div>
                                 ${entries.map(([pid, hid]) => {
@@ -3399,7 +3550,7 @@ CFG.team.forEach(h => {
                                 }).join('')}
                             </div>`;
                         };
-                        return `<details class="card"><summary class="flex items-center justify-between gap-2 font-bold"><span>${fd(d)} – ${E(s1.secteur || s2.secteur || 'Partie de chasse')} <span class="font-normal text-xs text-slate-500">(${totalAs} posté(s), ${ks.length} prélèvement(s))</span></span><button type="button" class="btn btn-soft text-[11px] py-1 px-2 np" onclick="event.preventDefault();event.stopPropagation();deleteDayHistory('${d}')">Suppr. jour</button></summary><div class="mt-2 text-xs space-y-1">`
+                        return `<details class="card"><summary class="flex items-center justify-between gap-2 font-bold"><span>${fd(d)} – ${E(s1.secteur || s2.secteur || 'Partie de chasse')} <span class="font-normal text-xs text-slate-500">(${totalAs} posté(s), ${ks.length} prélèvement(s))</span></span><button type="button" class="btn btn-soft text-[11px] py-1 px-2 np" onclick="event.preventDefault();event.stopPropagation();deleteDayHistory('${E(d)}')">Suppr. jour</button></summary><div class="mt-2 text-xs space-y-1">`
                             + renderSess('Matin', '1', s1)
                             + renderSess('Après-midi', '2', s2)
                             + ks.map(kcard).join('') + `</div></details>`;
@@ -3416,7 +3567,7 @@ CFG.team.forEach(h => {
                 accountNotice = '';
 
                 const editBoxHtml = targetEditAcc ? `
-                    <form onsubmit="saveEditedAdminAccount(event, '${targetEditAcc.id}')" class="card !border-[#1b4332]/40 space-y-2">
+                    <form onsubmit="saveEditedAdminAccount(event, '${E(targetEditAcc.id)}')" class="card !border-[#1b4332]/40 space-y-2">
                         <div class="flex items-center justify-between gap-2">
                             <b>Modifier le compte : ${E(targetEditAcc.prenom)} ${E(targetEditAcc.nom)}</b>
                             <button type="button" class="btn btn-soft text-xs py-1 px-2.5" onclick="cancelEditAdminAccount()">Annuler</button>
@@ -3497,18 +3648,18 @@ CFG.team.forEach(h => {
                                             <div class="text-[11px] ${hasBio ? 'text-[#1b4332] font-bold' : 'text-slate-500'}">${hasBio ? `Face ID / Empreinte activé sur ce téléphone (${E(bioMap[a.id].enrolledAt || '')})` : 'Face ID / Empreinte non activé sur ce téléphone'}</div>
                                         </div>
                                         <div class="flex items-center gap-1 shrink-0">
-                                            <button type="button" class="btn btn-soft text-[11px] py-1 px-2" onclick="startEditAdminAccount('${a.id}')">Modifier</button>
-                                            ${!isMe && s.admins.length > 1 ? `<button type="button" class="btn btn-danger text-[11px] py-1 px-2" onclick="removeAdminAccount('${a.id}')">Suppr.</button>` : ''}
+                                            <button type="button" class="btn btn-soft text-[11px] py-1 px-2" onclick="startEditAdminAccount('${E(a.id)}')">Modifier</button>
+                                            ${!isMe && s.admins.length > 1 ? `<button type="button" class="btn btn-danger text-[11px] py-1 px-2" onclick="removeAdminAccount('${E(a.id)}')">Suppr.</button>` : ''}
                                         </div>
                                     </div>
                                     <div class="flex flex-wrap gap-1.5 pt-1 border-t border-[#e2eae4]">
-                                        ${hasPhone ? `<button type="button" class="btn btn-soft text-[11px] py-1 px-2" onclick="sendAdminInviteSms('${a.id}')">SMS</button>` : ''}
-                                        ${hasPhone ? `<button type="button" class="btn btn-soft text-[11px] py-1 px-2" onclick="sendAdminInviteWhatsapp('${a.id}')">WhatsApp</button>` : ''}
-                                        <button type="button" class="btn btn-soft text-[11px] py-1 px-2" onclick="sendAdminInviteEmail('${a.id}')">Mail</button>
+                                        ${hasPhone ? `<button type="button" class="btn btn-soft text-[11px] py-1 px-2" onclick="sendAdminInviteSms('${E(a.id)}')">SMS</button>` : ''}
+                                        ${hasPhone ? `<button type="button" class="btn btn-soft text-[11px] py-1 px-2" onclick="sendAdminInviteWhatsapp('${E(a.id)}')">WhatsApp</button>` : ''}
+                                        <button type="button" class="btn btn-soft text-[11px] py-1 px-2" onclick="sendAdminInviteEmail('${E(a.id)}')">Mail</button>
                                         ${bioSupported
-                                            ? `<button type="button" class="btn ${hasBio ? 'btn-soft' : ''} text-[11px] py-1 px-2.5" onclick="enrollAdminBiometric('${a.id}')">${hasBio ? 'Renouveler Face ID / Empreinte' : 'Activer Face ID / Empreinte'}</button>`
+                                            ? `<button type="button" class="btn ${hasBio ? 'btn-soft' : ''} text-[11px] py-1 px-2.5" onclick="enrollAdminBiometric('${E(a.id)}')">${hasBio ? 'Renouveler Face ID / Empreinte' : 'Activer Face ID / Empreinte'}</button>`
                                             : `<span class="text-[11px] text-slate-400">Biométrie non disponible ici (HTTPS requis)</span>`}
-                                        ${hasBio ? `<button type="button" class="btn btn-soft text-[11px] py-1 px-2" onclick="revokeAdminBiometric('${a.id}')">Désactiver</button>` : ''}
+                                        ${hasBio ? `<button type="button" class="btn btn-soft text-[11px] py-1 px-2" onclick="revokeAdminBiometric('${E(a.id)}')">Désactiver</button>` : ''}
                                     </div>
                                 </div>`;
                             }).join('')}
@@ -3537,10 +3688,10 @@ CFG.team.forEach(h => {
                 `;
             },
             regl() {
-                $('v-regl').innerHTML = `<div class="card"><label>Nom de l’ACCA</label><input class="in" value="${E(s.name)}" oninput="s.name=this.value;save();$('ttl').textContent=s.name"><label>Saison (ex. 2026-2027)</label><input class="in" value="${E(s.seasonLabel || '')}" oninput="s.seasonLabel=this.value;save();updateHeaderDateHighlight()"><div class="grid grid-cols-2 gap-2"><div><label>Début de saison</label><input type="date" class="in" value="${s.season}" onchange="s.season=this.value;save();render()"></div><div><label>Fin de saison</label><input type="date" class="in" value="${s.seasonEnd || '2027-02-28'}" onchange="s.seasonEnd=this.value;save();render()"></div></div><label>Seuil d’alerte bagues restantes</label><input type="number" min="0" class="in" value="${E(s.bagAlertThreshold ?? 2)}" onchange="s.bagAlertThreshold=Math.max(0,parseInt(this.value,10)||0);save();render()"><label class="flex items-center gap-2 mt-3 cursor-pointer"><input type="checkbox" ${s.showMosset ? 'checked' : ''} onchange="s.showMosset=this.checked;syncMossetLayer();save()"><span>Afficher le contour de Mosset sur la carte</span></label><label class="flex items-center gap-2 mt-2 cursor-pointer"><input type="checkbox" ${s.hideUntilZoneSelected ? 'checked' : ''} onchange="s.hideUntilZoneSelected=this.checked;save();render()"><span>Masquer les postes sans zone sélectionnée</span></label><label class="flex items-center gap-2 mt-2 cursor-pointer"><input type="checkbox" ${s.filterBySelectedZone ? 'checked' : ''} onchange="s.filterBySelectedZone=this.checked;save();render()"><span>Filtrer les postes sur la zone choisie</span></label><label class="flex items-center gap-2 mt-2 cursor-pointer"><input type="checkbox" ${s.showAllZones ? 'checked' : ''} onchange="s.showAllZones=this.checked;save();zones();render()"><span>Afficher toutes les zones sur la carte</span></label></div>
+                $('v-regl').innerHTML = `<div class="card"><label>Nom de l’ACCA</label><input class="in" value="${E(s.name)}" oninput="s.name=this.value;save();$('ttl').textContent=s.name"><label>Saison (ex. 2026-2027)</label><input class="in" value="${E(s.seasonLabel || '')}" oninput="s.seasonLabel=this.value;save();updateHeaderDateHighlight()"><div class="grid grid-cols-2 gap-2"><div><label>Début de saison</label><input type="date" class="in" value="${E(s.season)}" onchange="s.season=this.value;save();render()"></div><div><label>Fin de saison</label><input type="date" class="in" value="${E(s.seasonEnd || '2027-02-28')}" onchange="s.seasonEnd=this.value;save();render()"></div></div><label>Seuil d’alerte bagues restantes</label><input type="number" min="0" class="in" value="${E(s.bagAlertThreshold ?? 2)}" onchange="s.bagAlertThreshold=Math.max(0,parseInt(this.value,10)||0);save();render()"><label class="flex items-center gap-2 mt-3 cursor-pointer"><input type="checkbox" ${s.showMosset ? 'checked' : ''} onchange="s.showMosset=this.checked;syncMossetLayer();save()"><span>Afficher le contour de Mosset sur la carte</span></label><label class="flex items-center gap-2 mt-2 cursor-pointer"><input type="checkbox" ${s.hideUntilZoneSelected ? 'checked' : ''} onchange="s.hideUntilZoneSelected=this.checked;save();render()"><span>Masquer les postes sans zone sélectionnée</span></label><label class="flex items-center gap-2 mt-2 cursor-pointer"><input type="checkbox" ${s.filterBySelectedZone ? 'checked' : ''} onchange="s.filterBySelectedZone=this.checked;save();render()"><span>Filtrer les postes sur la zone choisie</span></label><label class="flex items-center gap-2 mt-2 cursor-pointer"><input type="checkbox" ${s.showAllZones ? 'checked' : ''} onchange="s.showAllZones=this.checked;save();zones();render()"><span>Afficher toutes les zones sur la carte</span></label></div>
                 <div class="card space-y-2"><b>Application Chasseur</b><p class="text-xs text-slate-500">Consignes de sécurité, déclaration de prélèvement, liste de l’équipe et fiches profil avec historique.</p><div class="flex gap-2"><button type="button" class="btn flex-1 text-xs" onclick="openHunterAppPreview()">Ouvrir aperçu</button><button type="button" class="btn btn-soft flex-1 text-xs" onclick="downloadHunterAppFile()">Télécharger chasseurs.html</button></div></div>
-                <div class="card space-y-2"><b>Sauvegarde &amp; Hors-ligne</b><p class="text-xs text-slate-500">Données enregistrées sur l’appareil, synchronisées avec Firebase et mises en cache pour le mode hors-ligne (en HTTPS).</p><button class="btn w-full" onclick="save(true);alert('Synchronisé.')">Synchroniser maintenant</button><button class="btn btn-soft w-full" onclick="backup()">Sauvegarder (.json)</button><label class="btn btn-soft block text-center cursor-pointer">Restaurer (.json)<input type="file" accept=".json" class="hidden" onchange="restore(this)"></label></div>
-                <button class="btn btn-danger w-full" onclick="if(confirm('Tout effacer sur cet appareil ?')){localStorage.removeItem(K);location.reload()}">Tout réinitialiser</button>`;
+                <div class="card space-y-2"><b>Sauvegarde &amp; Hors-ligne</b><p class="text-xs text-slate-500">Données enregistrées sur l’appareil, synchronisées avec Firebase et mises en cache pour le mode hors-ligne (en HTTPS).</p><button class="btn w-full" onclick="forceSyncNow()">Synchroniser maintenant</button><button class="btn btn-soft w-full" onclick="backup()">Sauvegarder (.json)</button><label class="btn btn-soft block text-center cursor-pointer">Restaurer (.json)<input type="file" accept=".json" class="hidden" onchange="restore(this)"></label></div>
+                <button class="btn btn-danger w-full" onclick="if(confirm('Tout effacer sur cet appareil ?')){localStorage.removeItem(K);localStorage.removeItem(PENDING_PUSH_KEY);location.reload()}">Tout réinitialiser</button>`;
             }
         };
 
@@ -3585,7 +3736,7 @@ CFG.team.forEach(h => {
             </div>
             <div class="text-xs font-bold text-slate-600 mt-1">Gibiers prélevés cette saison : <b>${seasonCount}</b></div>
             <div id="eh-scan-st" class="text-[11px] text-slate-500"></div>
-            <img id="eh-scan-img" src="${PH}" onclick="big(this.src)" class="${PH ? '' : 'hidden'} w-full h-32 object-cover rounded-xl border mt-1">
+            <img id="eh-scan-img" src="${E(PH)}" onclick="big(this.src)" class="${PH ? '' : 'hidden'} w-full h-32 object-cover rounded-xl border mt-1">
             <div class="grid grid-cols-2 gap-2">
                 <div><label>Nom</label><input id="eh-n" class="in" value="${E(h.nom)}"></div>
                 <div><label>Prénom</label><input id="eh-p" class="in" value="${E(h.prenom)}"></div>
@@ -3606,7 +3757,7 @@ CFG.team.forEach(h => {
             <textarea id="eh-scan-raw" rows="2" class="hidden in text-xs mt-1"></textarea>
             <div class="flex gap-2 pt-2">
                 <button class="btn btn-soft ml-auto" onclick="PH='';closeM()">Annuler</button>
-                <button class="btn" onclick="saveEditH('${id}')">Enregistrer</button>
+                <button class="btn" onclick="saveEditH('${E(id)}')">Enregistrer</button>
             </div>`);
         }
 
@@ -3632,6 +3783,7 @@ CFG.team.forEach(h => {
 
         function tp(id) {
             const h = H(id);
+            if (!h) return;
             h.present = !h.present;
             save();
             render();
@@ -3660,7 +3812,7 @@ CFG.team.forEach(h => {
             render();
         }
 
-        const kcard = k => `<div class="flex gap-2 items-center bg-[#f4f8f5] border border-[#dce6df] rounded-xl p-1.5">${k.photo ? `<img src="${k.photo}" onclick="big(this.src)" class="w-12 h-12 object-cover rounded-lg">` : '<div class="w-12 h-12 bg-white rounded-lg flex items-center justify-center text-xs font-bold text-slate-400">Gibier</div>'}<div class="flex-1 text-xs"><b>${E(k.sp)}</b>${k.sp != 'Sanglier' ? ` (${E(k.src == 'O' ? 'ONF' : 'ACCA')})${k.code ? ' · ' + E(k.code) : ''}${k.br ? ' n°' + E(k.br) : ''}` : ' · Hors ACCA/ONF'}<br>${fd(k.date)} · ${E(k.poste)} · ${E(k.tireur)}${k.w ? ' · ' + E(k.w) + ' kg' : ''}</div><button class="btn btn-soft py-1 px-2 text-xs" onclick="delK('${k.id}')">Suppr.</button></div>`;
+        const kcard = k => `<div class="flex gap-2 items-center bg-[#f4f8f5] border border-[#dce6df] rounded-xl p-1.5">${k.photo ? `<img src="${E(k.photo)}" onclick="big(this.src)" class="w-12 h-12 object-cover rounded-lg">` : '<div class="w-12 h-12 bg-white rounded-lg flex items-center justify-center text-xs font-bold text-slate-400">Gibier</div>'}<div class="flex-1 text-xs"><b>${E(k.sp)}</b>${k.sp != 'Sanglier' ? ` (${E(k.src == 'O' ? 'ONF' : 'ACCA')})${k.code ? ' · ' + E(k.code) : ''}${k.br ? ' n°' + E(k.br) : ''}` : ' · Hors ACCA/ONF'}<br>${fd(k.date)} · ${E(k.poste)} · ${E(k.tireur)}${k.w ? ' · ' + E(k.w) + ' kg' : ''}</div><button class="btn btn-soft py-1 px-2 text-xs" onclick="delK('${E(k.id)}')">Suppr.</button></div>`;
 
         function kform(prePid = '', preHid = '') {
             PH = '';
@@ -3668,10 +3820,10 @@ CFG.team.forEach(h => {
             const pool = visiblePostes().length ? visiblePostes() : s.postes;
             const postList = prePid && !pool.some(p => p.id == prePid) ? s.postes : pool;
             M(`<h3 class="font-extrabold text-base">Prélèvement du ${fd(D)}</h3>
-            <label>Animal</label><select id="k-a" class="in" onchange="const isBoar=this.value=='0';$('k-bag-wrap').style.display=isBoar?'none':'block'">${ANI.map(([n, c], i) => `<option value="${i}">${n}${c ? ' (' + c + ')' : ' (sans bague · hors ACCA/ONF)'}</option>`).join('')}</select>
+            <label>Animal</label><select id="k-a" class="in" onchange="const isBoar=this.value=='0';$('k-bag-wrap').style.display=isBoar?'none':'block'">${ANI.map(([n, c], i) => `<option value="${i}">${E(n)}${c ? ' (' + E(c) + ')' : ' (sans bague · hors ACCA/ONF)'}</option>`).join('')}</select>
             <div id="k-bag-wrap" style="display:none"><label>Bague</label><select id="k-s" class="in"><option value="A" ${gs == 'A' ? 'selected' : ''}>ACCA</option><option value="O" ${gs == 'O' ? 'selected' : ''}>ONF</option></select></div>
-            <label>Poste</label><select id="k-p" class="in" onchange="$('k-h').value=day().as[this.value]||''"><option value="">—</option>${postList.map(p => `<option value="${p.id}" ${p.id == prePid ? 'selected' : ''}>${E(p.numero)} ${E(p.nom)}</option>`).join('')}</select>
-            <label>Tireur</label><select id="k-h" class="in"><option value="">—</option>${s.hunters.map(h => `<option value="${h.id}" ${h.id == resolvedHid ? 'selected' : ''}>${E(hn(h))}</option>`).join('')}</select>
+            <label>Poste</label><select id="k-p" class="in" onchange="$('k-h').value=day().as[this.value]||''"><option value="">—</option>${postList.map(p => `<option value="${E(p.id)}" ${p.id == prePid ? 'selected' : ''}>${E(p.numero)} ${E(p.nom)}</option>`).join('')}</select>
+            <label>Tireur</label><select id="k-h" class="in"><option value="">—</option>${s.hunters.map(h => `<option value="${E(h.id)}" ${h.id == resolvedHid ? 'selected' : ''}>${E(hn(h))}</option>`).join('')}</select>
             <div class="grid grid-cols-2 gap-2"><div><label>Poids (kg)</label><input id="k-w" type="number" class="in"></div><div><label>N° de bague</label><input id="k-b" class="in"></div></div>
             <label>Photo</label><input type="file" accept="image/*" onchange="photo(this,'k-i')"><img id="k-i" class="hidden w-full h-40 object-cover rounded mt-1">
             <div class="flex gap-2 pt-2"><button class="btn btn-soft ml-auto" onclick="closeM()">Annuler</button><button class="btn" onclick="saveKill()">Enregistrer</button></div>`);
@@ -3725,7 +3877,7 @@ CFG.team.forEach(h => {
                     const d = JSON.parse(e.target.result);
                     if (!Array.isArray(d.postes) || !Array.isArray(d.hunters)) throw 0;
                     s = normalizeState(d);
-                    save();
+                    save(true);
                     location.reload();
                 } catch (x) {
                     alert('Fichier invalide.');
@@ -3734,11 +3886,11 @@ CFG.team.forEach(h => {
             r.readAsText(f);
         }
 
-        function registerOfflineWorker() {
+        async function registerOfflineWorker() {
             const isSecure = window.isSecureContext || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
             if (!('serviceWorker' in navigator) || !isSecure) return;
             const swCode = `
-                const CACHE_NAME = 'acca-mosset-admin-v1';
+                const CACHE_NAME = 'acca-mosset-admin-v2';
                 self.addEventListener('install', event => {
                     event.waitUntil(
                         caches.open(CACHE_NAME).then(cache => cache.addAll([self.registration.scope])).catch(() => {})
@@ -3746,41 +3898,59 @@ CFG.team.forEach(h => {
                     self.skipWaiting();
                 });
                 self.addEventListener('activate', event => {
-                    event.waitUntil(self.clients.claim());
+                    event.waitUntil(
+                        caches.keys().then(keys => Promise.all(
+                            keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k))
+                        )).then(() => self.clients.claim())
+                    );
                 });
                 self.addEventListener('fetch', event => {
                     if (event.request.method !== 'GET') return;
                     const url = new URL(event.request.url);
                     if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
+                    if (url.hostname.includes('firebaseio.com') || url.hostname.includes('firebasedatabase.app')) return;
                     event.respondWith(
                         caches.match(event.request).then(cached => {
-                            if (cached) return cached;
-                            return fetch(event.request).then(response => {
+                            const networkFetch = fetch(event.request).then(response => {
                                 if (response && response.status === 200 && response.type !== 'opaque') {
                                     const copy = response.clone();
                                     caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy)).catch(() => {});
                                 }
                                 return response;
                             }).catch(() => {
+                                if (cached) return cached;
                                 if (event.request.mode === 'navigate') return caches.match(self.registration.scope);
                                 return new Response('', { status: 503, statusText: 'Offline' });
                             });
+                            return cached || networkFetch;
                         })
                     );
                 });
             `;
-            const blob = new Blob([swCode], { type: 'application/javascript' });
-            const swUrl = URL.createObjectURL(blob);
-            navigator.serviceWorker.register(swUrl).catch(() => {});
+            try {
+                const swResp = await fetch('./sw.js', { cache: 'no-store' });
+                if (swResp && swResp.ok) {
+                    await navigator.serviceWorker.register('./sw.js');
+                    return;
+                }
+            } catch (e) {}
+            try {
+                const blob = new Blob([swCode], { type: 'application/javascript' });
+                const swUrl = URL.createObjectURL(blob);
+                await navigator.serviceWorker.register(swUrl);
+            } catch (e) {}
         }
 
         ensureDefaultAdminHashes();
         syncAuthGateUi();
         $('dt').value = D;
         updateHeaderDateHighlight();
+        updateOfflineBanner();
         $('dt').onchange = e => { if (e.target.value) applyDateChange(e.target.value); };
-        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        if (!isOnlineNow()) {
             setFbBadge('Hors-ligne', false);
+        } else if (pendingCloudPush) {
+            setFbBadge('En attente', false);
         }
         registerOfflineWorker();
         initMap();
