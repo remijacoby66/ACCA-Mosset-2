@@ -561,6 +561,23 @@
             return new Date(y || yr, (m || 1) - 1, dayNum || 1);
         };
 
+        function getLastDayOfFeb(year) {
+            return `${year}-02-${pad2(new Date(year, 2, 0).getDate())}`;
+        }
+
+        function getDefaultSeasonConfig(refDate = new Date()) {
+            const y = refDate.getFullYear();
+            const m = refDate.getMonth();
+            const startYear = m >= 1 ? y : y - 1;
+            const endYear = startYear + 1;
+            return {
+                label: `${startYear}-${endYear}`,
+                start: `${startYear}-09-13`,
+                end: getLastDayOfFeb(endYear),
+                closed: false
+            };
+        }
+
         function getEasterSunday(year) {
             const a = year % 19;
             const b = Math.floor(year / 100);
@@ -639,7 +656,8 @@
             const pill = $('dt-hunt-pill');
             if (!pill) return;
             const info = getHuntDayInfo(D);
-            pill.textContent = `${info.label} · ${sessLabel(SESS)}`;
+            const sLbl = s.seasonLabel ? ` · ${s.seasonLabel}` : '';
+            pill.textContent = `${info.label} · ${sessLabel(SESS)}${sLbl}`;
         }
 
         const BR = [
@@ -665,18 +683,18 @@
         const ROLES = ['Posté', 'Traqueur', 'Chasseur & Posté', 'Chef de battue'];
 
         const COL = [
-            ['#1b4332', 'Vert forêt'],
-            ['#2d6a4f', 'Vert sapin'],
-            ['#40916c', 'Vert menthe'],
-            ['#9a5b13', 'Ambre'],
-            ['#b45309', 'Ocre doré'],
-            ['#2c5e7a', 'Bleu ardoise'],
-            ['#1d4ed8', 'Bleu profond'],
-            ['#7c3f58', 'Prune'],
-            ['#9f2a2a', 'Bordeaux'],
-            ['#5c6b5e', 'Sauge'],
-            ['#b85d3b', 'Terracotta'],
-            ['#334155', 'Charbon']
+            ['#7c4a27', 'Marron'],
+            ['#dc2626', 'Rouge'],
+            ['#eab308', 'Jaune'],
+            ['#16a34a', 'Vert'],
+            ['#2563eb', 'Bleu'],
+            ['#ea580c', 'Orange'],
+            ['#9333ea', 'Violet'],
+            ['#db2777', 'Rose'],
+            ['#64748b', 'Gris'],
+            ['#1e293b', 'Noir'],
+            ['#0d9488', 'Turquoise'],
+            ['#c2a878', 'Beige']
         ];
 
         const MOS = [
@@ -699,29 +717,36 @@
             photo: ''
         });
 
-        const DEF = () => ({
-            name: 'ACCA MOSSET',
-            season: (now.getMonth() >= 7 ? yr : yr - 1) + '-09-01',
-            showMosset: true,
-            showAllZones: false,
-            filterBySelectedZone: true,
-            hideUntilZoneSelected: true,
-            mossetPts: MOS.map(pt => [...pt]),
-            postes: [
-                P(1, 'Col de Jau', 42.6882, 2.3174),
-                P(2, 'Forêt de Cobazet', 42.6775, 2.3320),
-                P(3, 'Roc de la Creu', 42.6732, 2.3620),
-                P(4, 'Serrat de la Menta', 42.6815, 2.3440),
-                P(5, 'Pic de la Pelade', 42.6585, 2.2890),
-                P(6, 'Ravin de la Castellane', 42.6635, 2.3590)
-            ],
-            zones: [],
-            hunters: [],
-            battues: {},
-            tags: BR.map(([c, l]) => ({ c, l, q: 0, o: 0 })),
-            boarSeasonTotal: 0,
-            kills: []
-        });
+        const DEF = () => {
+            const defSeason = getDefaultSeasonConfig(now);
+            return {
+                name: 'ACCA MOSSET',
+                seasonLabel: defSeason.label,
+                season: defSeason.start,
+                seasonEnd: defSeason.end,
+                seasonClosed: defSeason.closed,
+                archivedSeasons: [],
+                showMosset: true,
+                showAllZones: false,
+                filterBySelectedZone: true,
+                hideUntilZoneSelected: true,
+                mossetPts: MOS.map(pt => [...pt]),
+                postes: [
+                    P(1, 'Col de Jau', 42.6882, 2.3174),
+                    P(2, 'Forêt de Cobazet', 42.6775, 2.3320),
+                    P(3, 'Roc de la Creu', 42.6732, 2.3620),
+                    P(4, 'Serrat de la Menta', 42.6815, 2.3440),
+                    P(5, 'Pic de la Pelade', 42.6585, 2.2890),
+                    P(6, 'Ravin de la Castellane', 42.6635, 2.3590)
+                ],
+                zones: [],
+                hunters: [],
+                battues: {},
+                tags: BR.map(([c, l]) => ({ c, l, q: 0, o: 0 })),
+                boarSeasonTotal: 0,
+                kills: []
+            };
+        };
 
         const posteZones = p => {
             if (!p) return [];
@@ -746,6 +771,11 @@
         function normalizeState(raw) {
             const def = DEF();
             const base = (raw && typeof raw === 'object') ? { ...def, ...raw } : def;
+            if (!base.seasonLabel) base.seasonLabel = def.seasonLabel;
+            if (!base.season) base.season = def.season;
+            if (!base.seasonEnd) base.seasonEnd = def.seasonEnd;
+            base.seasonClosed = !!base.seasonClosed;
+            if (!Array.isArray(base.archivedSeasons)) base.archivedSeasons = [];
             if (!Array.isArray(base.postes)) {
                 base.postes = def.postes;
             } else {
@@ -836,6 +866,7 @@
         let gs = 'A';
         let eqFilter = '';
         let postFilter = 'all';
+        let editingSeasonBox = false;
 
         const resetHuntersAbsentForNewDay = (targetDate) => {
             s.hunters.forEach(h => { h.present = false; });
@@ -1029,7 +1060,7 @@
 
         const H = id => s.hunters.find(h => h.id == id);
         const hn = h => h ? h.prenom + ' ' + h.nom : '';
-        const fd = d => d.split('-').reverse().join('/');
+        const fd = d => d ? d.split('-').reverse().join('/') : '';
         const zname = pOrIds => {
             const ids = Array.isArray(pOrIds) ? pOrIds : posteZones(pOrIds);
             const parts = ids.map(id => {
@@ -1073,9 +1104,10 @@
             if (!h) return [];
             const hFull = stripAccentsLower(hn(h)).trim();
             const seasonStart = s.season || '1900-01-01';
+            const seasonEnd = s.seasonEnd || '2999-12-31';
             const seen = new Set();
             return s.kills.filter(k => {
-                if (!k || k.date < seasonStart) return false;
+                if (!k || k.date < seasonStart || k.date > seasonEnd) return false;
                 const matchId = k.hunterId && k.hunterId == h.id;
                 const matchName = !k.hunterId && hFull && stripAccentsLower(k.tireur || '').trim() == hFull;
                 if (!matchId && !matchName) return false;
@@ -1363,7 +1395,7 @@
             if (!DL) return;
             DL.clearLayers();
             const z = s.zones.find(x => x.id == editingZoneId);
-            const col = (z && z.col) || '#1b4332';
+            const col = (z && z.col) || '#16a34a';
             if (draft.length >= 3) {
                 L.polygon(draft, { color: col, weight: 3, dashArray: '6', fillColor: col, fillOpacity: 0.18, interactive: false }).addTo(DL);
             } else if (draft.length > 1) {
@@ -1420,12 +1452,12 @@
                 const h = H(tr.hunterId);
                 const rad = Math.max(20, Math.min(2000, +tr.radius || 150));
                 L.circle([tr.lat, tr.lng], {
-                    radius: rad, color: '#2c5e7a', weight: 2, dashArray: '5 4', fillColor: '#2c5e7a', fillOpacity: 0.14, interactive: false
+                    radius: rad, color: '#2563eb', weight: 2, dashArray: '5 4', fillColor: '#2563eb', fillOpacity: 0.14, interactive: false
                 }).addTo(TL);
                 L.marker([tr.lat, tr.lng], {
                     icon: L.divIcon({
                         className: 'lf', iconSize: [0, 0],
-                        html: `<div class="pm"><b style="background:#2c5e7a">${E(hn(h) || 'Traqueur')}</b><i>${rad} m</i></div>`
+                        html: `<div class="pm"><b style="background:#2563eb">${E(hn(h) || 'Traqueur')}</b><i>${rad} m</i></div>`
                     })
                 }).on('click', () => editTrackerModal(tr.id)).addTo(TL);
             });
@@ -1435,7 +1467,7 @@
                 const h = H(hid);
                 const pk = postKillsToday(p.id, hid);
                 const kTag = pk.length ? ` · ${pk.map(x => E(x.sp)).join(', ')}` : '';
-                const bg = pk.length ? '#9f2a2a' : (h ? '#9a5b13' : '#1b4332');
+                const bg = pk.length ? '#dc2626' : (h ? '#ea580c' : '#16a34a');
                 L.marker([p.lat, p.lng], {
                     icon: L.divIcon({
                         className: 'lf', iconSize: [0, 0],
@@ -1463,7 +1495,7 @@
             const list = s.showAllZones ? s.zones : (activeZoneId ? s.zones.filter(z => z.id == activeZoneId) : []);
             list.forEach(z => {
                 if (mode == 'editZone' && z.id == editingZoneId) return;
-                L.polygon(z.pts, { color: z.col || '#1b4332', weight: 3, fillOpacity: .18 })
+                L.polygon(z.pts, { color: z.col || '#16a34a', weight: 3, fillOpacity: .18 })
                     .bindTooltip(E(z.nom), { sticky: true })
                     .on('click', e => {
                         if (mode) return;
@@ -1518,8 +1550,8 @@
         function drawDraft() {
             if (!DL) return;
             DL.clearLayers();
-            draft.forEach(p => L.circleMarker(p, { radius: 6, color: '#fff', fillColor: '#1b4332', fillOpacity: 1 }).addTo(DL));
-            if (draft.length > 1) L.polyline(draft, { color: '#1b4332', dashArray: '6' }).addTo(DL);
+            draft.forEach(p => L.circleMarker(p, { radius: 6, color: '#fff', fillColor: '#16a34a', fillOpacity: 1 }).addTo(DL));
+            if (draft.length > 1) L.polyline(draft, { color: '#16a34a', dashArray: '6' }).addTo(DL);
         }
 
         function endZone() {
@@ -1801,6 +1833,51 @@
             render();
         }
 
+        function saveSeasonSettings() {
+            const lbl = ($('sea-lbl') ? $('sea-lbl').value.trim() : '') || s.seasonLabel || '2026-2027';
+            const start = ($('sea-start') ? $('sea-start').value : '') || s.season || '2026-09-13';
+            const end = ($('sea-end') ? $('sea-end').value : '') || s.seasonEnd || '2027-02-28';
+            s.seasonLabel = lbl;
+            s.season = start;
+            s.seasonEnd = end;
+            editingSeasonBox = false;
+            save();
+            render();
+        }
+
+        function endCurrentSeason() {
+            const label = s.seasonLabel || '2026-2027';
+            const start = s.season || '2026-09-13';
+            const end = s.seasonEnd || '2027-02-28';
+            if (!confirm(`Terminer la saison « ${label} » (du ${fd(start)} au ${fd(end)}) et préparer une nouvelle saison ?`)) return;
+
+            const seasonKillsCount = s.kills.filter(k => k.date >= start && k.date <= end).length;
+            const seasonBattuesCount = Object.keys(s.battues).filter(d => d >= start && d <= end).length;
+
+            s.archivedSeasons.unshift({
+                id: 'sea_' + Date.now(),
+                label,
+                start,
+                end,
+                closedAt: new Date().toLocaleDateString('fr-FR'),
+                killsCount: seasonKillsCount,
+                battuesCount: seasonBattuesCount,
+                boars: Number(s.boarSeasonTotal) || 0
+            });
+
+            const startParts = start.split('-').map(Number);
+            const nextStartYear = (startParts[0] || 2026) + 1;
+            const nextEndYear = nextStartYear + 1;
+            s.seasonLabel = `${nextStartYear}-${nextEndYear}`;
+            s.season = `${nextStartYear}-09-13`;
+            s.seasonEnd = getLastDayOfFeb(nextEndYear);
+            s.seasonClosed = false;
+            s.boarSeasonTotal = 0;
+            editingSeasonBox = false;
+            save();
+            render();
+        }
+
         function deleteSessionHistory(dateIso, sessKey) {
             const rec = s.battues[dateIso];
             if (!rec || !rec.sessions || !rec.sessions[sessKey]) return;
@@ -1846,7 +1923,7 @@
                 <button class="btn ${h.present ? '' : 'btn-soft'} py-1.5 px-3 text-xs" onclick="tp('${h.id}');openHunterProfile('${h.id}')">${h.present ? 'Présent' : 'Absent'}</button>
             </div>
             <div class="mt-2 p-3 rounded-2xl bg-[#f4f8f5] border border-[#dce6df] space-y-1.5 text-xs">
-                <div><b>Saison (depuis le ${fd(s.season)}) :</b> ${seasonList.length} gibier(s)${seasonBreakdown ? ` (${E(seasonBreakdown)})` : ''}</div>
+                <div><b>Saison ${E(s.seasonLabel || '')} (${fd(s.season)} – ${fd(s.seasonEnd)}) :</b> ${seasonList.length} gibier(s)${seasonBreakdown ? ` (${E(seasonBreakdown)})` : ''}</div>
                 <div><b>Téléphone :</b> <span class="${hasPhone ? '' : 'text-[#9f2a2a] font-extrabold'}">${hasPhone ? E(h.telephone) : 'Non renseigné'}</span></div>
                 <div><b>N° de permis :</b> <span class="${hasPermis ? '' : 'text-[#9f2a2a] font-extrabold'}">${hasPermis ? E(h.permis) : 'Non renseigné'}</span></div>
                 <div><b>Adresse mail :</b> ${h.email ? E(h.email) : '—'}</div>
@@ -1892,7 +1969,7 @@
                 <button class="btn w-full" onclick="setMode('zone')">+ Nouvelle zone</button>`
                     + (s.zones.length ? s.zones.map(z => `<div class="card space-y-2">
                         <div class="flex items-center gap-2">
-                            <span class="w-4 h-4 rounded-full shrink-0 border border-white shadow" style="background:${E(z.col || '#1b4332')}"></span>
+                            <span class="w-4 h-4 rounded-full shrink-0 border border-white shadow" style="background:${E(z.col || '#16a34a')}"></span>
                             <input class="in font-bold flex-1" value="${E(z.nom)}" oninput="s.zones.find(x=>x.id=='${z.id}').nom=this.value;save();zones();syncMapZoneSelect()">
                             <select class="in" style="width:auto" onchange="s.zones.find(x=>x.id=='${z.id}').col=this.value;save();zones();render()">${COL.map(([c, n]) => `<option value="${c}" ${z.col == c ? 'selected' : ''}>${n}</option>`).join('')}</select>
                             <button class="btn btn-soft text-xs py-2 px-2.5" onclick="if(confirm('Supprimer la zone « ${E(z.nom)} » ?')){s.zones=s.zones.filter(x=>x.id!='${z.id}');s.postes.forEach(p=>{const kept=posteZones(p).filter(id=>id!='${z.id}');setPosteZones(p,kept[0]||'',kept[1]||'');});save();zones();render()}">Suppr.</button>
@@ -2099,16 +2176,16 @@
                 const o = gs == 'O';
                 const f = o ? 'o' : 'q';
                 const nm = o ? 'ONF' : 'ACCA';
-                const kl = s.kills.filter(k => k.date >= s.season && k.src == gs).sort((a, b) => b.date.localeCompare(a.date));
+                const kl = s.kills.filter(k => k.date >= s.season && k.date <= (s.seasonEnd || '2999-12-31') && k.src == gs).sort((a, b) => b.date.localeCompare(a.date));
                 const boarSeason = Number(s.boarSeasonTotal) || 0;
                 $('v-gibier').innerHTML = `<div class="flex p-1 rounded-2xl bg-white border border-[#e2eae4]">${[['A', 'ACCA'], ['O', 'ONF']].map(([k, l]) => `<button onclick="gs='${k}';R.gibier()" class="flex-1 py-2 rounded-xl font-extrabold ${gs == k ? 'bg-[#1b4332] text-white' : 'text-slate-500'}">${l}</button>`).join('')}</div>
                 <div class="card space-y-2">
                     <div class="flex items-center justify-between gap-2">
                         <div>
-                            <div class="text-xs font-bold text-slate-500">Sangliers · Sans bracelet</div>
-                            <div class="font-extrabold">Total saison (depuis le ${fd(s.season)})</div>
+                            <div class="text-xs font-bold text-slate-500">Sangliers · Sans bague</div>
+                            <div class="font-extrabold">Saison ${E(s.seasonLabel || '')} (${fd(s.season)} – ${fd(s.seasonEnd)})</div>
                         </div>
-                        <div class="text-3xl font-extrabold text-[#163829]">${boarSeason}</div>
+                        <div class="text-3xl font-extrabold ${boarSeason === 0 ? 'text-[#ff0000]' : 'text-[#163829]'}">${boarSeason}</div>
                     </div>
                     <div class="flex items-center gap-2">
                         <button type="button" class="btn btn-soft px-3 py-1.5 text-sm" onclick="adjustBoarTotal(-1)">−1</button>
@@ -2116,53 +2193,85 @@
                         <button type="button" class="btn px-3 py-1.5 text-sm" onclick="adjustBoarTotal(1)">+1</button>
                     </div>
                 </div>
-                <h2 class="font-extrabold text-base">Bracelets ${nm} restants</h2><div class="grid grid-cols-2 gap-2">`
+                <h2 class="font-extrabold text-base">Bagues ${nm} restantes</h2><div class="grid grid-cols-2 gap-2">`
                     + s.tags.map((t, i) => {
                         const q = t[f];
-                        const k = s.kills.filter(x => x.code == t.c && x.src == gs && x.date >= s.season).length;
+                        const k = s.kills.filter(x => x.code == t.c && x.src == gs && x.date >= s.season && x.date <= (s.seasonEnd || '2999-12-31')).length;
                         const r = q - k;
-                        return `<div class="card"><div class="text-xs font-bold text-slate-500">${E(t.c)}</div><div class="font-bold text-xs">${E(t.l)}</div><div class="text-3xl font-extrabold ${q && r <= 0 ? 'text-[#9f2a2a]' : 'text-[#163829]'}">${r}</div><div class="text-[11px] text-slate-500">${k} tiré(s) / ${q}</div><label>Attribués</label><input type="number" min="0" class="in" value="${q}" onchange="s.tags[${i}].${f}=+this.value;save();R.gibier()"></div>`;
+                        const isZero = r <= 0;
+                        return `<div class="card"><div class="text-xs font-bold text-slate-500">${E(t.c)}</div><div class="font-bold text-xs">${E(t.l)}</div><div class="text-3xl font-extrabold ${isZero ? 'text-[#ff0000]' : 'text-[#163829]'}">${r}</div><div class="text-[11px] text-slate-500">${k} tiré(s) / ${q}</div><label>Attribuées</label><input type="number" min="0" class="in" value="${q}" onchange="s.tags[${i}].${f}=+this.value;save();R.gibier()"></div>`;
                     }).join('')
                     + `</div><button class="btn btn-accent w-full" onclick="kform()">Déclarer un prélèvement ${nm}</button><h2 class="font-extrabold text-base pt-2">Prélèvements ${nm} (${kl.length})</h2>` + (kl.map(kcard).join('') || '<p class="text-slate-500 text-center p-3">Aucun prélèvement.</p>');
             },
             histo() {
+                const seasonBox = `<div class="card space-y-2">
+                    <div class="flex items-center justify-between gap-2 flex-wrap">
+                        <div>
+                            <div class="text-xs font-bold text-slate-500">Saison de chasse en cours</div>
+                            <div class="font-extrabold text-base text-[#10231b]">Saison ${E(s.seasonLabel || '2026-2027')}</div>
+                            <div class="text-xs text-slate-600">Du <b>${fd(s.season || '2026-09-13')}</b> au <b>${fd(s.seasonEnd || '2027-02-28')}</b></div>
+                        </div>
+                        <div class="flex gap-1.5">
+                            <button type="button" class="btn btn-soft text-xs py-1.5 px-2.5" onclick="editingSeasonBox=!editingSeasonBox;R.histo()">${editingSeasonBox ? 'Fermer modif.' : 'Modifier saison'}</button>
+                            <button type="button" class="btn btn-danger text-xs py-1.5 px-2.5" onclick="endCurrentSeason()">Terminer saison</button>
+                        </div>
+                    </div>
+                    ${editingSeasonBox ? `<div class="pt-2 border-t border-[#e2eae4] space-y-2">
+                        <div><label>Nom de la saison (ex. 2026-2027)</label><input id="sea-lbl" class="in" value="${E(s.seasonLabel || '2026-2027')}"></div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div><label>Début de saison</label><input id="sea-start" type="date" class="in" value="${E(s.season || '2026-09-13')}"></div>
+                            <div><label>Fin de saison</label><input id="sea-end" type="date" class="in" value="${E(s.seasonEnd || '2027-02-28')}"></div>
+                        </div>
+                        <button type="button" class="btn w-full text-xs" onclick="saveSeasonSettings()">Enregistrer la saison</button>
+                    </div>` : ''}
+                    ${Array.isArray(s.archivedSeasons) && s.archivedSeasons.length ? `<div class="pt-2 border-t border-[#e2eae4] space-y-1">
+                        <div class="text-xs font-extrabold text-slate-500">Saisons terminées</div>
+                        ${s.archivedSeasons.map(ar => `<div class="text-xs bg-[#f4f8f5] rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-2">
+                            <div><b>${E(ar.label)}</b> (${fd(ar.start)} – ${fd(ar.end)})</div>
+                            <div class="text-slate-600">${ar.battuesCount} sortie(s) · ${ar.killsCount} gibier(s)</div>
+                        </div>`).join('')}
+                    </div>` : ''}
+                </div>`;
+
                 const ds = Object.keys(s.battues).filter(d => {
                     const rec = ensureDayRecord(d);
                     return Object.values(rec.sessions).some(sess => Object.keys(sess.as || {}).length || sess.secteur || (sess.trackers && sess.trackers.length)) || s.kills.some(k => k.date == d);
                 }).concat(s.kills.map(k => k.date));
                 const uniq = [...new Set(ds)].sort().reverse();
-                $('v-histo').innerHTML = `<h2 class="font-extrabold text-base">Historique des parties de chasse</h2>` + (uniq.map(d => {
-                    const rec = ensureDayRecord(d);
-                    const s1 = rec.sessions['1'] || { as: {}, secteur: '', consignes: '' };
-                    const s2 = rec.sessions['2'] || { as: {}, secteur: '', consignes: '' };
-                    const totalAs = Object.keys(s1.as || {}).length + Object.keys(s2.as || {}).length;
-                    const ks = s.kills.filter(k => k.date == d);
-                    const renderSess = (lbl, sn, sess) => {
-                        const entries = Object.entries(sess.as || {});
-                        const hasSess = !!(sess.secteur || entries.length || (sess.trackers && sess.trackers.length));
-                        if (!hasSess) return '';
-                        return `<div class="mt-1.5 p-2.5 rounded-xl bg-[#f4f8f5] border border-[#dce6df] space-y-1">
-                            <div class="flex items-center justify-between gap-2">
-                                <div class="font-bold">${lbl}${sess.secteur ? ' – ' + E(sess.secteur) : ''}</div>
-                                <div class="flex gap-1">
-                                    <button class="btn btn-soft text-[11px] py-1 px-2" onclick="D='${d}';SESS='${sn}';manualSessionLock=true;$('dt').value=D;updateHeaderDateHighlight();go('battue')">Ouvrir</button>
-                                    <button class="btn btn-danger text-[11px] py-1 px-2" onclick="deleteSessionHistory('${d}','${sn}')">Supprimer</button>
+                $('v-histo').innerHTML = seasonBox
+                    + `<h2 class="font-extrabold text-base pt-1">Historique des parties de chasse</h2>`
+                    + (uniq.map(d => {
+                        const rec = ensureDayRecord(d);
+                        const s1 = rec.sessions['1'] || { as: {}, secteur: '', consignes: '' };
+                        const s2 = rec.sessions['2'] || { as: {}, secteur: '', consignes: '' };
+                        const totalAs = Object.keys(s1.as || {}).length + Object.keys(s2.as || {}).length;
+                        const ks = s.kills.filter(k => k.date == d);
+                        const renderSess = (lbl, sn, sess) => {
+                            const entries = Object.entries(sess.as || {});
+                            const hasSess = !!(sess.secteur || entries.length || (sess.trackers && sess.trackers.length));
+                            if (!hasSess) return '';
+                            return `<div class="mt-1.5 p-2.5 rounded-xl bg-[#f4f8f5] border border-[#dce6df] space-y-1">
+                                <div class="flex items-center justify-between gap-2">
+                                    <div class="font-bold">${lbl}${sess.secteur ? ' – ' + E(sess.secteur) : ''}</div>
+                                    <div class="flex gap-1">
+                                        <button class="btn btn-soft text-[11px] py-1 px-2" onclick="D='${d}';SESS='${sn}';manualSessionLock=true;$('dt').value=D;updateHeaderDateHighlight();go('battue')">Ouvrir</button>
+                                        <button class="btn btn-danger text-[11px] py-1 px-2" onclick="deleteSessionHistory('${d}','${sn}')">Supprimer</button>
+                                    </div>
                                 </div>
-                            </div>
-                            ${entries.map(([pid, hid]) => {
-                                const p = s.postes.find(x => x.id == pid);
-                                return `<div>${E(p ? p.numero + ' ' + p.nom : 'Poste')} → <b>${E(hn(H(hid)) || '—')}</b></div>`;
-                            }).join('')}
-                        </div>`;
-                    };
-                    return `<details class="card"><summary class="flex items-center justify-between gap-2 font-bold"><span>${fd(d)} – ${E(s1.secteur || s2.secteur || 'Partie de chasse')} <span class="font-normal text-xs text-slate-500">(${totalAs} posté(s), ${ks.length} prélèvement(s))</span></span><button type="button" class="btn btn-soft text-[11px] py-1 px-2" onclick="event.preventDefault();event.stopPropagation();deleteDayHistory('${d}')">Suppr. jour</button></summary><div class="mt-2 text-xs space-y-1">`
-                        + renderSess('Matin', '1', s1)
-                        + renderSess('Après-midi', '2', s2)
-                        + ks.map(kcard).join('') + `</div></details>`;
-                }).join('') || '<p class="text-slate-500 text-center p-4">Aucune partie dans l’historique.</p>');
+                                ${entries.map(([pid, hid]) => {
+                                    const p = s.postes.find(x => x.id == pid);
+                                    return `<div>${E(p ? p.numero + ' ' + p.nom : 'Poste')} → <b>${E(hn(H(hid)) || '—')}</b></div>`;
+                                }).join('')}
+                            </div>`;
+                        };
+                        return `<details class="card"><summary class="flex items-center justify-between gap-2 font-bold"><span>${fd(d)} – ${E(s1.secteur || s2.secteur || 'Partie de chasse')} <span class="font-normal text-xs text-slate-500">(${totalAs} posté(s), ${ks.length} prélèvement(s))</span></span><button type="button" class="btn btn-soft text-[11px] py-1 px-2" onclick="event.preventDefault();event.stopPropagation();deleteDayHistory('${d}')">Suppr. jour</button></summary><div class="mt-2 text-xs space-y-1">`
+                            + renderSess('Matin', '1', s1)
+                            + renderSess('Après-midi', '2', s2)
+                            + ks.map(kcard).join('') + `</div></details>`;
+                    }).join('') || '<p class="text-slate-500 text-center p-4">Aucune partie dans l’historique.</p>');
             },
             regl() {
-                $('v-regl').innerHTML = `<div class="card"><label>Nom de l’ACCA</label><input class="in" value="${E(s.name)}" oninput="s.name=this.value;save();$('ttl').textContent=s.name"><label>Début de la saison</label><input type="date" class="in" value="${s.season}" onchange="s.season=this.value;save();render()"><label class="flex items-center gap-2 mt-3 cursor-pointer"><input type="checkbox" ${s.showMosset ? 'checked' : ''} onchange="s.showMosset=this.checked;syncMossetLayer();save()"><span>Afficher le contour de Mosset sur la carte</span></label><label class="flex items-center gap-2 mt-2 cursor-pointer"><input type="checkbox" ${s.hideUntilZoneSelected ? 'checked' : ''} onchange="s.hideUntilZoneSelected=this.checked;save();render()"><span>Masquer les postes sans zone sélectionnée</span></label><label class="flex items-center gap-2 mt-2 cursor-pointer"><input type="checkbox" ${s.filterBySelectedZone ? 'checked' : ''} onchange="s.filterBySelectedZone=this.checked;save();render()"><span>Filtrer les postes sur la zone choisie</span></label><label class="flex items-center gap-2 mt-2 cursor-pointer"><input type="checkbox" ${s.showAllZones ? 'checked' : ''} onchange="s.showAllZones=this.checked;save();zones();render()"><span>Afficher toutes les zones sur la carte</span></label></div>
+                $('v-regl').innerHTML = `<div class="card"><label>Nom de l’ACCA</label><input class="in" value="${E(s.name)}" oninput="s.name=this.value;save();$('ttl').textContent=s.name"><label>Saison (ex. 2026-2027)</label><input class="in" value="${E(s.seasonLabel || '')}" oninput="s.seasonLabel=this.value;save();updateHeaderDateHighlight()"><div class="grid grid-cols-2 gap-2"><div><label>Début de saison</label><input type="date" class="in" value="${s.season}" onchange="s.season=this.value;save();render()"></div><div><label>Fin de saison</label><input type="date" class="in" value="${s.seasonEnd || '2027-02-28'}" onchange="s.seasonEnd=this.value;save();render()"></div></div><label class="flex items-center gap-2 mt-3 cursor-pointer"><input type="checkbox" ${s.showMosset ? 'checked' : ''} onchange="s.showMosset=this.checked;syncMossetLayer();save()"><span>Afficher le contour de Mosset sur la carte</span></label><label class="flex items-center gap-2 mt-2 cursor-pointer"><input type="checkbox" ${s.hideUntilZoneSelected ? 'checked' : ''} onchange="s.hideUntilZoneSelected=this.checked;save();render()"><span>Masquer les postes sans zone sélectionnée</span></label><label class="flex items-center gap-2 mt-2 cursor-pointer"><input type="checkbox" ${s.filterBySelectedZone ? 'checked' : ''} onchange="s.filterBySelectedZone=this.checked;save();render()"><span>Filtrer les postes sur la zone choisie</span></label><label class="flex items-center gap-2 mt-2 cursor-pointer"><input type="checkbox" ${s.showAllZones ? 'checked' : ''} onchange="s.showAllZones=this.checked;save();zones();render()"><span>Afficher toutes les zones sur la carte</span></label></div>
                 <div class="card space-y-2"><b>Sauvegarde &amp; Hors-ligne</b><p class="text-xs text-slate-500">Données enregistrées sur l’appareil, synchronisées avec Firebase et mises en cache pour le mode hors-ligne (en HTTPS).</p><button class="btn w-full" onclick="save(true);alert('Synchronisé.')">Synchroniser maintenant</button><button class="btn btn-soft w-full" onclick="backup()">Sauvegarder (.json)</button><label class="btn btn-soft block text-center cursor-pointer">Restaurer (.json)<input type="file" accept=".json" class="hidden" onchange="restore(this)"></label></div>
                 <button class="btn btn-danger w-full" onclick="if(confirm('Tout effacer sur cet appareil ?')){localStorage.removeItem(K);location.reload()}">Tout réinitialiser</button>`;
             }
@@ -2291,11 +2400,11 @@
             const pool = visiblePostes().length ? visiblePostes() : s.postes;
             const postList = prePid && !pool.some(p => p.id == prePid) ? s.postes : pool;
             M(`<h3 class="font-extrabold text-base">Prélèvement du ${fd(D)}</h3>
-            <label>Animal</label><select id="k-a" class="in">${ANI.map(([n, c], i) => `<option value="${i}">${n}${c ? ' (' + c + ')' : ' (sans bracelet)'}</option>`).join('')}</select>
-            <label>Bracelet</label><select id="k-s" class="in"><option value="A" ${gs == 'A' ? 'selected' : ''}>ACCA</option><option value="O" ${gs == 'O' ? 'selected' : ''}>ONF</option></select>
+            <label>Animal</label><select id="k-a" class="in">${ANI.map(([n, c], i) => `<option value="${i}">${n}${c ? ' (' + c + ')' : ' (sans bague)'}</option>`).join('')}</select>
+            <label>Bague</label><select id="k-s" class="in"><option value="A" ${gs == 'A' ? 'selected' : ''}>ACCA</option><option value="O" ${gs == 'O' ? 'selected' : ''}>ONF</option></select>
             <label>Poste</label><select id="k-p" class="in" onchange="$('k-h').value=day().as[this.value]||''"><option value="">—</option>${postList.map(p => `<option value="${p.id}" ${p.id == prePid ? 'selected' : ''}>${E(p.numero)} ${E(p.nom)}</option>`).join('')}</select>
             <label>Tireur</label><select id="k-h" class="in"><option value="">—</option>${s.hunters.map(h => `<option value="${h.id}" ${h.id == resolvedHid ? 'selected' : ''}>${E(hn(h))}</option>`).join('')}</select>
-            <div class="grid grid-cols-2 gap-2"><div><label>Poids (kg)</label><input id="k-w" type="number" class="in"></div><div><label>N° du bracelet</label><input id="k-b" class="in"></div></div>
+            <div class="grid grid-cols-2 gap-2"><div><label>Poids (kg)</label><input id="k-w" type="number" class="in"></div><div><label>N° de bague</label><input id="k-b" class="in"></div></div>
             <label>Photo</label><input type="file" accept="image/*" onchange="photo(this,'k-i')"><img id="k-i" class="hidden w-full h-40 object-cover rounded mt-1">
             <div class="flex gap-2 pt-2"><button class="btn btn-soft ml-auto" onclick="closeM()">Annuler</button><button class="btn" onclick="saveKill()">Enregistrer</button></div>`);
         }
@@ -2309,13 +2418,13 @@
             const t = s.tags.find(x => x.c == c);
             const sr = $('k-s').value;
             const q = t ? t[sr == 'O' ? 'o' : 'q'] : 0;
-            if (t && q && q - s.kills.filter(x => x.code == c && x.src == sr && x.date >= s.season).length <= 0 && !confirm('Plus de bracelet disponible. Enregistrer quand même ?')) return;
+            if (t && q && q - s.kills.filter(x => x.code == c && x.src == sr && x.date >= s.season && x.date <= (s.seasonEnd || '2999-12-31')).length <= 0 && !confirm('Plus de bague disponible. Enregistrer quand même ?')) return;
             s.kills.push({
                 id: 'k' + Date.now(), date: D, session: SESS, src: sr, sp: n, code: c,
                 posteId: pid || '', hunterId: hid || '', poste: p ? p.numero + ' ' + p.nom : '',
                 tireur: hn(h), w: $('k-w').value, br: n == 'Sanglier' ? '' : $('k-b').value, photo: PH
             });
-            if (n == 'Sanglier' && D >= s.season) s.boarSeasonTotal = (Number(s.boarSeasonTotal) || 0) + 1;
+            if (n == 'Sanglier' && D >= s.season && D <= (s.seasonEnd || '2999-12-31')) s.boarSeasonTotal = (Number(s.boarSeasonTotal) || 0) + 1;
             save();
             closeM();
             render();
@@ -2325,7 +2434,7 @@
             if (confirm('Supprimer ce prélèvement ?')) {
                 const target = s.kills.find(k => k.id == id);
                 s.kills = s.kills.filter(k => k.id != id);
-                if (target && target.sp == 'Sanglier' && target.date >= s.season) s.boarSeasonTotal = Math.max(0, (Number(s.boarSeasonTotal) || 0) - 1);
+                if (target && target.sp == 'Sanglier' && target.date >= s.season && target.date <= (s.seasonEnd || '2999-12-31')) s.boarSeasonTotal = Math.max(0, (Number(s.boarSeasonTotal) || 0) - 1);
                 save();
                 render();
             }
