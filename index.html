@@ -1295,6 +1295,110 @@
             window.open(`https://wa.me/${waDigits}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
         }
 
+        function ensureHunterNotificationsState() {
+            if (!Array.isArray(s.hunterAlerts)) s.hunterAlerts = [];
+            if (!s.hunterNotifications || typeof s.hunterNotifications !== 'object') s.hunterNotifications = {};
+        }
+
+        function pushPersonalHunterNotification(hunterId, notif) {
+            if (!hunterId || !notif) return;
+            ensureHunterNotificationsState();
+            const list = Array.isArray(s.hunterNotifications[hunterId]) ? s.hunterNotifications[hunterId] : [];
+            const item = {
+                id: notif.id || ('hn_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)),
+                date: notif.date || D,
+                dateFr: notif.dateFr || fd(notif.date || D),
+                sessionLabel: notif.sessionLabel || sessLabel(SESS),
+                zone: notif.zone || '',
+                post: notif.post || '',
+                message: notif.message || '',
+                createdAt: notif.createdAt || new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+            };
+            const deduped = list.filter(x => x.id !== item.id);
+            s.hunterNotifications[hunterId] = [item, ...deduped].slice(0, 25);
+        }
+
+        function syncBattuePersonalNotifications(dateIso = D, sessKey = SESS, customNote = '') {
+            ensureHunterNotificationsState();
+            const b = day(dateIso, sessKey);
+            const z = s.zones.find(x => x.id == b.zoneId);
+            const zoneName = z ? z.nom : (b.secteur || 'Zone du jour');
+            const safety = b.consignes || 'Tir fichant 30° - gilet fluo - arme déchargée hors poste';
+            const asMap = b.as || {};
+            const trackerIds = new Set((b.trackers || []).map(t => t.hunterId).filter(Boolean));
+
+            Object.entries(asMap).forEach(([pid, hid]) => {
+                if (!hid) return;
+                const pObj = s.postes.find(x => x.id == pid);
+                const postLabel = pObj ? `${pObj.numero}${pObj.nom ? ' – ' + pObj.nom : ''}` : 'Poste attribué';
+                pushPersonalHunterNotification(hid, {
+                    id: `bat_${dateIso}_${sessKey}_${hid}`,
+                    date: dateIso,
+                    dateFr: fd(dateIso),
+                    sessionLabel: sessLabel(sessKey),
+                    zone: zoneName,
+                    post: postLabel,
+                    message: customNote || `Poste : ${postLabel} · Zone chassée : ${zoneName} · ${safety}`
+                });
+            });
+
+            trackerIds.forEach(hid => {
+                if (Object.values(asMap).includes(hid)) return;
+                pushPersonalHunterNotification(hid, {
+                    id: `bat_${dateIso}_${sessKey}_${hid}`,
+                    date: dateIso,
+                    dateFr: fd(dateIso),
+                    sessionLabel: sessLabel(sessKey),
+                    zone: zoneName,
+                    post: 'Traqueur',
+                    message: customNote || `Rôle : Traqueur · Zone chassée : ${zoneName} · ${safety}`
+                });
+            });
+        }
+
+        function sendCollectiveAlertToHunterApp(messageText) {
+            ensureHunterNotificationsState();
+            const msg = String(messageText || '').trim();
+            if (!msg) return;
+            const b = day();
+            const z = s.zones.find(x => x.id == b.zoneId);
+            const zoneName = z ? z.nom : (b.secteur || 'Secteur du jour');
+
+            const alertObj = {
+                id: 'col_' + Date.now(),
+                date: D,
+                dateFr: fd(D),
+                session: SESS,
+                sessionLabel: sessLabel(SESS),
+                zone: zoneName,
+                message: msg,
+                sentAt: new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+            };
+
+            s.hunterAlerts = [alertObj, ...s.hunterAlerts.filter(a => a.id !== alertObj.id)].slice(0, 15);
+
+            const targetHunters = s.hunters.filter(h => h.present);
+            const recipients = targetHunters.length ? targetHunters : s.hunters;
+            recipients.forEach(h => {
+                const pid = Object.keys(b.as || {}).find(k => b.as[k] == h.id) || '';
+                const pObj = pid ? s.postes.find(x => x.id == pid) : null;
+                const postLabel = pObj ? `${pObj.numero}${pObj.nom ? ' – ' + pObj.nom : ''}` : '';
+                pushPersonalHunterNotification(h.id, {
+                    id: `${alertObj.id}_${h.id}`,
+                    date: D,
+                    dateFr: fd(D),
+                    sessionLabel: sessLabel(SESS),
+                    zone: zoneName,
+                    post: postLabel,
+                    message: msg
+                });
+            });
+
+            save(true);
+            closeM();
+            alert(`Message collectif envoyé directement sur l'application Chasseur (${recipients.length} chasseur(s) ciblé(s)).`);
+        }
+
         function buildSafetyCollectiveMessage() {
             const b = day();
             const z = s.zones.find(x => x.id == b.zoneId);
@@ -1303,29 +1407,16 @@
         }
 
         function openCollectiveSafetyModal() {
-            const presents = s.hunters.filter(h => h.present && normalizePhone(h.telephone));
+            const presents = s.hunters.filter(h => h.present);
             const msg = buildSafetyCollectiveMessage();
-            const phonesCsv = presents.map(h => normalizePhone(h.telephone)).filter(Boolean).join(',');
-            const sep = navigator.userAgent.includes('iPhone') || navigator.userAgent.includes('iPad') ? '&' : '?';
-            const smsHref = phonesCsv ? `sms:${encodeURIComponent(phonesCsv)}${sep}body=${encodeURIComponent(msg)}` : `sms:${sep}body=${encodeURIComponent(msg)}`;
 
-            M(`<h3 class="font-extrabold text-base text-[#9f2a2a]">⚠️ Message collectif &amp; consignes sécurité</h3>
-            <p class="text-xs text-slate-600">Chasseurs présents avec téléphone : <b>${presents.length}</b> (${fd(D)} · ${sessLabel(SESS)})</p>
+            M(`<h3 class="font-extrabold text-base text-[#9f2a2a]">⚠️ Message collectif vers l'application Chasseur</h3>
+            <p class="text-xs text-slate-600">Envoi direct dans l'application Chasseur (${fd(D)} · ${sessLabel(SESS)}) — Chasseurs présents : <b>${presents.length}</b></p>
             <textarea id="col-msg" rows="5" class="in text-xs mt-2">${E(msg)}</textarea>
             <div class="flex flex-wrap gap-2 pt-2">
-                <a href="${smsHref}" class="btn flex-1 text-center text-xs" onclick="const t=$('col-msg');if(t){this.href='sms:'+encodeURIComponent('${E(phonesCsv)}')+'${sep}body='+encodeURIComponent(t.value)}">Envoyer SMS collectif</a>
-                <button type="button" class="btn btn-accent flex-1 text-xs" onclick="navigator.clipboard?.writeText($('col-msg').value);alert('Message copié pour WhatsApp ou diffusion.')">Copier message</button>
+                <button type="button" class="btn flex-1 text-xs" onclick="sendCollectiveAlertToHunterApp($('col-msg').value)">Envoyer sur l'appli Chasseur</button>
+                <button type="button" class="btn btn-accent text-xs" onclick="navigator.clipboard?.writeText($('col-msg').value);alert('Message copié.')">Copier</button>
             </div>
-            ${presents.length ? `<div class="mt-2 pt-2 border-t border-slate-100 space-y-1 max-h-36 overflow-y-auto">
-                <div class="text-[11px] font-extrabold text-slate-500">Envoi WhatsApp individuel :</div>
-                ${presents.map(h => {
-                    const dgt = normalizePhone(h.telephone).replace(/\D/g, '');
-                    return `<div class="flex items-center justify-between text-xs bg-[#f4f8f5] rounded-lg px-2 py-1">
-                        <span><b>${E(hn(h))}</b> (${E(h.telephone)})</span>
-                        <button type="button" class="btn btn-soft py-0.5 px-2 text-[11px]" onclick="window.open('https://wa.me/${dgt}?text='+encodeURIComponent($('col-msg').value),'_blank','noopener')">WhatsApp</button>
-                    </div>`;
-                }).join('')}
-            </div>` : ''}
             <div class="flex gap-2 pt-2">
                 <button type="button" class="btn btn-soft ml-auto" onclick="closeM()">Fermer</button>
             </div>`);
@@ -1407,22 +1498,27 @@
         }
 
         function getHunterAppHtml() {
+            ensureHunterNotificationsState();
             const b = day();
             const z = s.zones.find(x => x.id == b.zoneId);
             const zoneLabel = z ? z.nom : (b.secteur || 'Zone en cours');
             const safetyText = b.consignes || 'Tir fichant 30° - gilet fluo - arme déchargée hors poste';
+            const latestCollective = (s.hunterAlerts && s.hunterAlerts[0]) ? s.hunterAlerts[0] : null;
             const teamData = s.hunters.map(h => {
                 const pid = Object.keys(b.as || {}).find(k => b.as[k] == h.id) || '';
                 const pObj = pid ? s.postes.find(x => x.id == pid) : null;
                 const hKills = getHunterSeasonKills(h);
                 const hBat = getHunterBattuesHistory(h.id);
+                const personalNotifs = Array.isArray(s.hunterNotifications[h.id]) ? s.hunterNotifications[h.id] : [];
                 return {
                     id: h.id,
                     nom: h.nom || '',
                     prenom: h.prenom || '',
                     role: normalizeRoleLabel(h.role),
                     present: !!h.present,
-                    postToday: pObj ? `${pObj.numero} ${pObj.nom}` : '',
+                    postToday: pObj ? `${pObj.numero}${pObj.nom ? ' – ' + pObj.nom : ''}` : '',
+                    zoneToday: zoneLabel,
+                    notifications: personalNotifs,
                     seasonKills: hKills.map(k => ({ date: k.date, sp: k.sp, code: k.code || '', br: k.br || '', poste: k.poste || '' })),
                     battues: hBat
                 };
@@ -1435,6 +1531,7 @@
                 sessionLabel: sessLabel(SESS),
                 zoneLabel,
                 safetyText,
+                collectiveAlert: latestCollective,
                 team: teamData,
                 posts: postsData
             }).replace(/</g, '\\u003c');
@@ -1447,10 +1544,19 @@
 <title>App Chasseur – ${E(s.name)}</title>
 <style>
 body{font-family:system-ui,-apple-system,sans-serif;margin:0;background:#eaf0ec;color:#10231b;padding:12px}
-.hdr{background:linear-gradient(135deg,#0f2e24,#2d6a4f);color:#fff;padding:14px;border-radius:18px;margin-bottom:12px}
+.hdr{background:linear-gradient(135deg,#0f2e24,#2d6a4f);color:#fff;padding:14px;border-radius:18px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.notif-btn{background:rgba(255,255,255,0.16);border:1px solid rgba(255,255,255,0.35);color:#fff;border-radius:12px;padding:8px 11px;font-weight:800;font-size:12px;cursor:pointer;white-space:nowrap}
+.notif-badge{background:#dc2626;color:#fff;border-radius:999px;padding:1px 6px;font-size:11px;margin-left:4px}
+.hero-alert{background:#9f2a2a;color:#fff;border:2px solid #fecaca;padding:14px;border-radius:18px;margin-bottom:12px;box-shadow:0 8px 24px rgba(159,42,42,0.25)}
+.hero-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;font-weight:800;font-size:15px}
+.dismiss-btn{background:rgba(255,255,255,0.18);color:#fff;border:1px solid rgba(255,255,255,0.45);border-radius:10px;padding:5px 10px;font-size:12px;font-weight:800;cursor:pointer;flex-shrink:0}
+.notif-drawer{background:#fff;border:2px solid #1b4332;border-radius:18px;padding:12px;margin-bottom:12px;box-shadow:0 6px 20px rgba(15,46,36,0.12)}
+.notif-item{background:#f4f8f5;border:1px solid #dce6df;border-radius:12px;padding:9px 10px;margin-top:8px}
+.notif-item.unread{border-left:4px solid #9a5b13;background:#fffdf7}
 .alert{background:#fdf6f6;border:1.5px solid #9f2a2a;color:#7f1d1d;padding:12px;border-radius:14px;margin-bottom:12px}
 .card{background:#fff;border:1.5px solid #e2eae4;border-radius:16px;padding:12px;margin-bottom:10px}
 .btn{background:#1b4332;color:#fff;border:0;border-radius:10px;padding:8px 12px;font-weight:700;cursor:pointer}
+.btn-soft{background:#eef4f0;color:#163829;border:1px solid #d5e0d8;border-radius:10px;padding:6px 10px;font-weight:700;font-size:12px;cursor:pointer}
 .btn-accent{background:#9a5b13}
 .in,select{width:100%;padding:8px;border:1.5px solid #d5e0d8;border-radius:10px;margin:4px 0 10px;box-sizing:border-box}
 .row{display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer}
@@ -1459,8 +1565,28 @@ body{font-family:system-ui,-apple-system,sans-serif;margin:0;background:#eaf0ec;
 </head>
 <body>
 <div class="hdr">
-  <div style="font-weight:800;font-size:18px" id="app-title"></div>
-  <div style="font-size:12px;opacity:.9" id="app-sub"></div>
+  <div>
+    <div style="font-weight:800;font-size:18px" id="app-title"></div>
+    <div style="font-size:12px;opacity:.9" id="app-sub"></div>
+  </div>
+  <button type="button" class="notif-btn" onclick="toggleNotifDrawer()">🔔 Notif<span class="notif-badge" id="notif-count">0</span></button>
+</div>
+<div id="hero-collective" class="hero-alert" style="display:none">
+  <div class="hero-top">
+    <div>📢 MESSAGE COLLECTIF DU JOUR</div>
+    <button type="button" class="dismiss-btn" onclick="dismissCollectiveAlert()">✕ Supprimer</button>
+  </div>
+  <div id="hero-collective-meta" style="font-size:12px;opacity:.92;margin-top:4px;font-weight:700"></div>
+  <pre id="hero-collective-msg" style="white-space:pre-wrap;font-family:inherit;margin:8px 0 0;font-size:14px;font-weight:700;line-height:1.4"></pre>
+</div>
+<div id="notif-drawer" class="notif-drawer" style="display:none">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+    <div style="font-weight:800;font-size:14px">Mes notifications personnelles</div>
+    <button type="button" class="btn-soft" onclick="toggleNotifDrawer()">Fermer</button>
+  </div>
+  <label style="font-size:12px;font-weight:700;display:block;margin-top:6px">Je suis :</label>
+  <select id="me-hunter" onchange="onChangeActiveHunter()" style="margin-bottom:6px"></select>
+  <div id="my-notifs-list"></div>
 </div>
 <div class="alert">
   <div style="font-weight:800">⚠️ Consignes de sécurité du jour</div>
@@ -1493,17 +1619,44 @@ const CFG = ${payload};
 const STORAGE_KEY = 'acca_mosset_v3';
 const PENDING_KEY = 'acca_mosset_hunter_pending_kills';
 const PENDING_PUSH_KEY = 'acca_mosset_v3_pending_push';
+const ACTIVE_HUNTER_KEY = 'acca_mosset_hunter_active_id';
+const DISMISSED_ALERT_KEY = 'acca_mosset_hunter_dismissed_alerts';
+const READ_NOTIFS_KEY = 'acca_mosset_hunter_read_notifs';
+const DELETED_NOTIFS_KEY = 'acca_mosset_hunter_deleted_notifs';
+
 document.getElementById('app-title').textContent = CFG.accaName + ' – Espace Chasseur';
 document.getElementById('app-sub').textContent = CFG.dateFr + ' · ' + CFG.sessionLabel + ' · ' + CFG.zoneLabel;
 document.getElementById('safety-box').textContent = CFG.safetyText;
 
 const hSel = document.getElementById('k-hunter');
+const meSel = document.getElementById('me-hunter');
 CFG.team.forEach(h => {
-  const o = document.createElement('option');
-  o.value = h.id;
-  o.textContent = (h.nom + ' ' + h.prenom).trim();
-  hSel.appendChild(o);
+  const label = ((h.nom || '') + ' ' + (h.prenom || '')).trim();
+  const o1 = document.createElement('option');
+  o1.value = h.id;
+  o1.textContent = label;
+  hSel.appendChild(o1);
+
+  const o2 = document.createElement('option');
+  o2.value = h.id;
+  o2.textContent = label + (h.postToday ? ' (' + h.postToday + ')' : '');
+  meSel.appendChild(o2);
 });
+
+let currentHunterId = '';
+try {
+  const savedId = localStorage.getItem(ACTIVE_HUNTER_KEY) || '';
+  if (savedId && CFG.team.some(x => x.id === savedId)) currentHunterId = savedId;
+} catch (e) {}
+if (!currentHunterId && CFG.team.length) {
+  const firstPresent = CFG.team.find(x => x.present) || CFG.team[0];
+  currentHunterId = firstPresent.id;
+}
+if (currentHunterId) {
+  meSel.value = currentHunterId;
+  hSel.value = currentHunterId;
+}
+
 const pSel = document.getElementById('k-post');
 CFG.posts.forEach(p => {
   const o = document.createElement('option');
@@ -1511,6 +1664,128 @@ CFG.posts.forEach(p => {
   o.textContent = p.label;
   pSel.appendChild(o);
 });
+
+function readSet(key) {
+  try {
+    const arr = JSON.parse(localStorage.getItem(key) || '[]');
+    return new Set(Array.isArray(arr) ? arr : []);
+  } catch (e) {
+    return new Set();
+  }
+}
+
+function writeSet(key, setObj) {
+  try {
+    localStorage.setItem(key, JSON.stringify(Array.from(setObj)));
+  } catch (e) {}
+}
+
+function getPersonalNotifList(hid) {
+  const h = CFG.team.find(x => x.id === hid);
+  const deleted = readSet(DELETED_NOTIFS_KEY);
+  const read = readSet(READ_NOTIFS_KEY);
+  const baseList = (h && Array.isArray(h.notifications)) ? [...h.notifications] : [];
+  if (h && !baseList.length && (h.postToday || h.zoneToday)) {
+    baseList.push({
+      id: 'auto_' + CFG.date + '_' + h.id,
+      dateFr: CFG.dateFr,
+      sessionLabel: CFG.sessionLabel,
+      zone: h.zoneToday || CFG.zoneLabel,
+      post: h.postToday || 'Non posté',
+      message: CFG.safetyText,
+      createdAt: ''
+    });
+  }
+  return baseList
+    .filter(n => n && n.id && !deleted.has(n.id))
+    .map(n => ({ ...n, unread: !read.has(n.id) }));
+}
+
+function renderCollectiveBanner() {
+  const box = document.getElementById('hero-collective');
+  const dismissed = readSet(DISMISSED_ALERT_KEY);
+  const alertObj = CFG.collectiveAlert;
+  if (!alertObj || !alertObj.message || dismissed.has(alertObj.id)) {
+    box.style.display = 'none';
+    return;
+  }
+  document.getElementById('hero-collective-meta').textContent =
+    (alertObj.dateFr || CFG.dateFr) + ' · ' + (alertObj.sessionLabel || CFG.sessionLabel) + (alertObj.zone ? ' · Zone : ' + alertObj.zone : '') + (alertObj.sentAt ? ' · ' + alertObj.sentAt : '');
+  document.getElementById('hero-collective-msg').textContent = alertObj.message;
+  box.style.display = 'block';
+}
+
+function dismissCollectiveAlert() {
+  if (CFG.collectiveAlert && CFG.collectiveAlert.id) {
+    const dismissed = readSet(DISMISSED_ALERT_KEY);
+    dismissed.add(CFG.collectiveAlert.id);
+    writeSet(DISMISSED_ALERT_KEY, dismissed);
+  }
+  document.getElementById('hero-collective').style.display = 'none';
+}
+
+function renderPersonalNotifications() {
+  const list = getPersonalNotifList(currentHunterId);
+  const unreadCount = list.filter(x => x.unread).length;
+  document.getElementById('notif-count').textContent = String(unreadCount);
+  const container = document.getElementById('my-notifs-list');
+  if (!list.length) {
+    container.innerHTML = '<div style="font-size:12px;color:#64748b;padding:6px 0">Aucune notification pour ce chasseur.</div>';
+    return;
+  }
+  container.innerHTML = list.map(n => {
+    const details = [
+      n.post ? '<b>Poste :</b> ' + n.post : '',
+      n.zone ? '<b>Zone chassée :</b> ' + n.zone : '',
+      (n.dateFr || n.sessionLabel) ? '<b>Session :</b> ' + (n.dateFr || '') + (n.sessionLabel ? ' (' + n.sessionLabel + ')' : '') : ''
+    ].filter(Boolean).join(' · ');
+    return '<div class="notif-item ' + (n.unread ? 'unread' : '') + '" onclick="markNotifRead(\'' + n.id + '\')">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px">' +
+        '<span style="font-size:11px;font-weight:800;color:#163829">' + (n.unread ? '● Nouveau' : 'Lu') + (n.createdAt ? ' · ' + n.createdAt : '') + '</span>' +
+        '<button type="button" class="btn-soft" style="padding:2px 8px;font-size:11px" onclick="event.stopPropagation();deletePersonalNotif(\'' + n.id + '\')">Supprimer</button>' +
+      '</div>' +
+      (details ? '<div style="font-size:12px;margin-top:4px;color:#10231b">' + details + '</div>' : '') +
+      (n.message ? '<div style="font-size:12px;margin-top:4px;color:#334155;white-space:pre-wrap">' + n.message + '</div>' : '') +
+    '</div>';
+  }).join('');
+}
+
+function markNotifRead(nid) {
+  if (!nid) return;
+  const read = readSet(READ_NOTIFS_KEY);
+  read.add(nid);
+  writeSet(READ_NOTIFS_KEY, read);
+  renderPersonalNotifications();
+}
+
+function deletePersonalNotif(nid) {
+  if (!nid) return;
+  const deleted = readSet(DELETED_NOTIFS_KEY);
+  deleted.add(nid);
+  writeSet(DELETED_NOTIFS_KEY, deleted);
+  renderPersonalNotifications();
+}
+
+function toggleNotifDrawer() {
+  const drawer = document.getElementById('notif-drawer');
+  const opening = drawer.style.display === 'none';
+  drawer.style.display = opening ? 'block' : 'none';
+  if (opening) {
+    getPersonalNotifList(currentHunterId).forEach(n => {
+      const read = readSet(READ_NOTIFS_KEY);
+      read.add(n.id);
+      writeSet(READ_NOTIFS_KEY, read);
+    });
+    renderPersonalNotifications();
+  }
+}
+
+function onChangeActiveHunter() {
+  currentHunterId = meSel.value;
+  try { localStorage.setItem(ACTIVE_HUNTER_KEY, currentHunterId); } catch (e) {}
+  if (currentHunterId) hSel.value = currentHunterId;
+  renderPersonalNotifications();
+}
 
 function submitKill() {
   const sp = document.getElementById('k-sp').value;
@@ -1562,6 +1837,9 @@ CFG.team.forEach(h => {
   div.innerHTML = '<div class="row" onclick="const d=this.nextElementSibling;d.style.display=d.style.display===\'none\'?\'block\':\'none\'"><div><b>' + h.nom.toUpperCase() + ' ' + h.prenom + '</b> <span class="tag">' + h.role + '</span><div style="font-size:12px;color:#475569;margin-top:2px">' + (h.present ? 'Présent' : 'Absent') + (h.postToday ? ' · ' + h.postToday : '') + ' · ' + h.battues.length + ' battue(s)</div></div><span class="tag">Fiche</span></div><div style="display:none;margin-top:8px">' + killsHtml + histHtml + '</div>';
   listEl.appendChild(div);
 });
+
+renderCollectiveBanner();
+renderPersonalNotifications();
 <\/script>
 </body>
 </html>`;
@@ -1782,6 +2060,8 @@ CFG.team.forEach(h => {
                 mossetPts: MOS.map(pt => [...pt]),
                 hunterAppUrl: DEFAULT_HUNTER_APP_URL,
                 hunterSmsTemplate: DEFAULT_HUNTER_SMS_TEMPLATE,
+                hunterAlerts: [],
+                hunterNotifications: {},
                 postes: [
                     P(1, 'Col de Jau', 42.6882, 2.3174),
                     P(2, 'Forêt de Cobazet', 42.6775, 2.3320),
@@ -1829,6 +2109,8 @@ CFG.team.forEach(h => {
             base.seasonClosed = !!base.seasonClosed;
             base.hunterAppUrl = String(base.hunterAppUrl || '').trim() || DEFAULT_HUNTER_APP_URL;
             base.hunterSmsTemplate = String(base.hunterSmsTemplate || '').trim() || DEFAULT_HUNTER_SMS_TEMPLATE;
+            if (!Array.isArray(base.hunterAlerts)) base.hunterAlerts = [];
+            if (!base.hunterNotifications || typeof base.hunterNotifications !== 'object') base.hunterNotifications = {};
             const thr = parseInt(base.bagAlertThreshold, 10);
             base.bagAlertThreshold = Number.isFinite(thr) && thr >= 0 ? thr : 2;
             if (!Array.isArray(base.archivedSeasons)) base.archivedSeasons = [];
@@ -2244,6 +2526,7 @@ CFG.team.forEach(h => {
             const occupiedCount = ps.filter(p => b.as && b.as[p.id]).length;
             const timeStr = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
             b.savedAt = `${fd(D)} à ${timeStr}`;
+            syncBattuePersonalNotifications(D, SESS);
             save(true);
             const zoneText = z ? z.nom : (b.secteur || 'Sans zone');
             battueSaveBanner = `Battue du ${fd(D)} (${sessLabel(SESS)}) enregistrée à ${timeStr} · ${zoneText} · ${occupiedCount}/${ps.length} poste(s) occupé(s) (postes libres autorisés, modifiable à tout moment).`;
@@ -3011,9 +3294,6 @@ CFG.team.forEach(h => {
             a.click();
         }
 
-        // ============================================================
-        // SCAN & ANALYSE HAUTE PRECISION DU PERMIS DE CHASSER FRANCAIS
-        // ============================================================
         const cleanFieldLine = v => String(v || '')
             .replace(/[\[\]|{}<>~`^_=+*\\]+/g, ' ')
             .replace(/\s{2,}/g, ' ')
@@ -3027,19 +3307,16 @@ CFG.team.forEach(h => {
                 || /\b(?:OFFICE NATIONAL DE LA CHASSE|FAUNE SAUVAGE|REPUBLIQUE FRANCAISE|PERMIS DE CHASSER|DATE ET LIEU DE NAISSANCE|NATIONALITE|SIGNATURE DU TITULAIRE|DIRECTEUR GENERAL)\b/.test(upper);
         };
 
-        // Détecte automatiquement les contours de la carte claire sur un fond texturé (table, serviette, etc.)
         function cropToCardBounds(srcCanvas) {
             const w = srcCanvas.width;
             const h = srcCanvas.height;
             const ctx = srcCanvas.getContext('2d');
             const imgData = ctx.getImageData(0, 0, w, h).data;
 
-            // Calcul d'une grille grossière de luminosité / saturation pour isoler la carte rectangulaire
             const step = Math.max(2, Math.floor(Math.min(w, h) / 180));
             const rowHits = new Int32Array(h);
             const colHits = new Int32Array(w);
 
-            // Échantillonnage de la bordure externe (fond)
             let bgR = 0, bgG = 0, bgB = 0, bgN = 0;
             const marginX = Math.max(4, Math.floor(w * 0.04));
             const marginY = Math.max(4, Math.floor(h * 0.04));
@@ -3065,7 +3342,6 @@ CFG.team.forEach(h => {
                     const r = imgData[idx], g = imgData[idx + 1], b = imgData[idx + 2];
                     const luma = 0.299 * r + 0.587 * g + 0.114 * b;
                     const distBg = Math.abs(r - bgR) + Math.abs(g - bgG) + Math.abs(b - bgB);
-                    // La carte est claire (luma > 135) ou nettement distincte du fond
                     if ((luma > 138 && distBg > 32) || distBg > 75) {
                         rowHits[y]++;
                         colHits[x]++;
@@ -3102,7 +3378,6 @@ CFG.team.forEach(h => {
 
             const cw = right - left;
             const ch = bottom - top;
-            // Vérifie que le recadrage a un ratio crédible de carte (environ 1.3 à 1.9) et taille suffisante
             if (cw > w * 0.35 && ch > h * 0.22 && (cw / ch) > 1.15 && (cw / ch) < 2.2) {
                 const out = document.createElement('canvas');
                 out.width = cw;
@@ -3113,7 +3388,6 @@ CFG.team.forEach(h => {
             return srcCanvas;
         }
 
-        // Améliore fortement la lisibilité des textes sombres/rouges sur fond pastel de la carte
         function enhanceForOcr(srcCanvas) {
             const w = srcCanvas.width;
             const h = srcCanvas.height;
@@ -3127,9 +3401,7 @@ CFG.team.forEach(h => {
 
             for (let i = 0; i < d.length; i += 4) {
                 const r = d[i], g = d[i + 1], b = d[i + 2];
-                // Pondération favorisant la détection de l'encre noire et rouge foncé sur fond vert/rose clair
                 let gray = 0.25 * r + 0.55 * g + 0.20 * b;
-                // Étirement de contraste adaptatif
                 gray = (gray - 128) * 1.65 + 132;
                 gray = gray < 0 ? 0 : (gray > 255 ? 255 : gray);
                 d[i] = d[i + 1] = d[i + 2] = gray;
@@ -3138,7 +3410,6 @@ CFG.team.forEach(h => {
             return out;
         }
 
-        // Extrait une sous-zone de la carte (ex: bas droite pour le N° de permis)
         function cropSubRegion(srcCanvas, rx, ry, rw, rh, scale = 2) {
             const sx = Math.max(0, Math.floor(srcCanvas.width * rx));
             const sy = Math.max(0, Math.floor(srcCanvas.height * ry));
@@ -3155,18 +3426,15 @@ CFG.team.forEach(h => {
 
         function extractPermisNumber(text) {
             const clean = String(text || '').replace(/[—–_]/g, '-');
-            // 1. Format officiel permis de chasser : 12 chiffres - 2 chiffres - 1 lettre (ex: 201406680094-04-A)
             const mOfficial = clean.match(/\b((?:19|20)\d{10}\s*-\s*\d{2}\s*-\s*[A-Z0-9])\b/i)
                 || clean.match(/\b(\d{10,13}\s*-\s*\d{2}\s*-\s*[A-Z])\b/i);
             if (mOfficial) {
                 return mOfficial[1].replace(/\s+/g, '').toUpperCase();
             }
-            // 2. Juste après "N° de permis" ou "permis"
             const mAfterLabel = clean.match(/(?:n[°o\.\*]?\s*de\s*permis|permis)\s*[:\-]?\s*([0-9A-Z]{6,15}(?:\s*-\s*[0-9A-Z]{1,4}){0,2})/i);
             if (mAfterLabel && /\d{6,}/.test(mAfterLabel[1])) {
                 return mAfterLabel[1].replace(/\s+/g, '').toUpperCase();
             }
-            // 3. Longue série de chiffres avec tirets (ex: 201406680094-04)
             const mLong = clean.match(/\b((?:19|20)\d{8,12}(?:-[0-9A-Z]{1,3}){1,2})\b/i)
                 || clean.match(/\b((?:19|20)\d{9,12})\b/);
             if (mLong) {
@@ -3180,13 +3448,11 @@ CFG.team.forEach(h => {
             const lines = txt.split('\n').map(l => cleanFieldLine(l)).filter(Boolean);
             const res = {};
 
-            // 1. NUMÉRO DE PERMIS (extrait en premier pour l'isoler complètement de l'adresse)
             const permisNum = extractPermisNumber(txt);
             if (permisNum) {
                 res.permis = permisNum;
             }
 
-            // Préparation des lignes sans le numéro de permis ni le bruit d'en-tête
             const contentLines = lines.map(l => {
                 let sLine = l;
                 if (res.permis) {
@@ -3199,7 +3465,6 @@ CFG.team.forEach(h => {
                 return cleanFieldLine(sLine);
             }).filter(Boolean);
 
-            // 2. NOM (ligne juste après le libellé "Nom", ou première ligne en majuscules après "PERMIS DE CHASSER")
             const nomLabelIdx = contentLines.findIndex(l => /^nom\b/i.test(l) && l.length <= 28);
             if (nomLabelIdx >= 0) {
                 const inlineNom = contentLines[nomLabelIdx].replace(/^nom\s*[:\-]?\s*/i, '').trim();
@@ -3227,7 +3492,6 @@ CFG.team.forEach(h => {
                 }
             }
 
-            // 3. PRÉNOM (ligne juste après "Prénoms" / "Prénom", ex: "Rémi, Alain" -> "Rémi")
             const preLabelIdx = contentLines.findIndex(l => /^pr[ée]noms?\b/i.test(l) && l.length <= 32);
             if (preLabelIdx >= 0) {
                 let rawPre = contentLines[preLabelIdx].replace(/^pr[ée]noms?\s*[:\-]?\s*/i, '').trim();
@@ -3241,7 +3505,6 @@ CFG.team.forEach(h => {
                     }
                 }
                 if (rawPre) {
-                    // Garde le prénom usuel avant la virgule ("Rémi, Alain" -> "Rémi")
                     const firstGiven = rawPre.split(',')[0].replace(/[^A-Za-zÀ-ÿ\-\s']/g, '').trim();
                     if (firstGiven) {
                         res.prenom = firstGiven.split(/\s+/).map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join('-');
@@ -3249,7 +3512,6 @@ CFG.team.forEach(h => {
                 }
             }
 
-            // 4. ADRESSE (bloc entre "Adresse" et "Délivré par" / "Directeur", ou ligne code postal 5 chiffres + ville)
             const adrLabelIdx = contentLines.findIndex(l => /^adresse\b/i.test(l));
             const endAdrIdx = contentLines.findIndex((l, idx) => idx > Math.max(0, adrLabelIdx) && /\b(?:d[ée]livr[ée]|directeur|titulaire|signature|permis)\b/i.test(l));
             const postalIdx = contentLines.findIndex((l, idx) => idx > Math.max(-1, adrLabelIdx - 1) && /\b\d{5}\s+[A-ZÀ-Ÿa-zà-ÿ\-\s']{2,30}$/.test(l));
@@ -3263,7 +3525,6 @@ CFG.team.forEach(h => {
                 for (let i = adrLabelIdx + 1; i < limit; i++) {
                     const cand = contentLines[i];
                     if (isPermisNoiseLine(cand)) continue;
-                    // Évite toute ligne qui serait une date de naissance ou un numéro de permis
                     if (/\d{2}[\/\.\-]\d{2}[\/\.\-]\d{4}/.test(cand)) continue;
                     if (/\b\d{8,}\b/.test(cand)) continue;
                     adrParts.push(cand);
@@ -3283,7 +3544,6 @@ CFG.team.forEach(h => {
                 res.adresse = cleanFieldLine([validPrev ? prevLine : '', cityLine].filter(Boolean).join(', '));
             }
 
-            // Remplissage des champs du formulaire ciblé
             const setIf = (elId, v) => {
                 const el = $(elId);
                 if (el && v) el.value = v;
@@ -3293,7 +3553,6 @@ CFG.team.forEach(h => {
             setIf(prefix + 'perm', res.permis);
             setIf(prefix + 'adr', res.adresse);
 
-            // Remplit automatiquement l'identifiant (ex. remi.jacoby) si le champ existe et est vide
             const loginEl = $(prefix + 'login');
             if (loginEl && !loginEl.value.trim() && (res.nom || res.prenom)) {
                 const curNom = ($(prefix + 'n') ? $(prefix + 'n').value : '') || res.nom || '';
@@ -3329,17 +3588,14 @@ CFG.team.forEach(h => {
                 i.src = dataUrl;
             });
 
-            // 1. Canvas pleine résolution (jusqu'à 1800px) pour recadrage de la carte
             const fullCanvas = document.createElement('canvas');
             const k = Math.min(1, 1800 / Math.max(img.width, img.height));
             fullCanvas.width = Math.max(1, Math.round(img.width * k));
             fullCanvas.height = Math.max(1, Math.round(img.height * k));
             fullCanvas.getContext('2d').drawImage(img, 0, 0, fullCanvas.width, fullCanvas.height);
 
-            // Isolation automatique de la carte pour supprimer le fond (serviette, table...)
             const cardCanvas = cropToCardBounds(fullCanvas);
 
-            // Miniature sauvegardée dans la fiche du chasseur (carte bien cadrée)
             const thumb = document.createElement('canvas');
             const tk = Math.min(1, 800 / Math.max(cardCanvas.width, cardCanvas.height));
             thumb.width = Math.max(1, Math.round(cardCanvas.width * tk));
@@ -3348,9 +3604,7 @@ CFG.team.forEach(h => {
             PH = thumb.toDataURL('image/jpeg', 0.78);
             if ($(imgId)) { $(imgId).src = PH; $(imgId).classList.remove('hidden'); }
 
-            // Préparation des images contrastées pour l'OCR
             const enhancedCard = enhanceForOcr(cardCanvas);
-            // Zone ciblée bas-droite de la carte où figure toujours le "N° de permis"
             const bottomRightPermitZone = cropSubRegion(cardCanvas, 0.45, 0.70, 0.55, 0.30, 2);
 
             let qrText = '';
@@ -3366,7 +3620,6 @@ CFG.team.forEach(h => {
             let permitZoneText = '';
             try {
                 if (typeof Tesseract !== 'undefined') {
-                    // Passe 1 : lecture complète de la carte contrastée
                     const outMain = await Tesseract.recognize(enhancedCard, 'fra', {
                         logger: m => {
                             if (st && m.status === 'recognizing text') {
@@ -3376,7 +3629,6 @@ CFG.team.forEach(h => {
                     });
                     ocrText = (outMain && outMain.data && outMain.data.text) ? outMain.data.text : '';
 
-                    // Passe 2 : lecture zoomée sur le coin bas-droit (N° de permis)
                     if (st) st.textContent = 'Lecture précise du N° de permis...';
                     const outNum = await Tesseract.recognize(bottomRightPermitZone, 'fra');
                     permitZoneText = (outNum && outNum.data && outNum.data.text) ? outNum.data.text : '';
@@ -3828,7 +4080,7 @@ CFG.team.forEach(h => {
                     </div>
                     <div class="text-xs font-bold text-[#10231b]">${E(b.consignes || 'Tir fichant 30° - gilet fluo - arme déchargée hors poste')}</div>
                     <div class="flex flex-wrap gap-1.5">
-                        <button type="button" class="btn btn-accent text-xs py-1.5 px-2.5 flex-1" onclick="openCollectiveSafetyModal()">Message collectif consignes</button>
+                        <button type="button" class="btn btn-accent text-xs py-1.5 px-2.5 flex-1" onclick="openCollectiveSafetyModal()">Message collectif (Appli Chasseur)</button>
                         <button type="button" class="btn btn-soft text-xs py-1.5 px-2.5" onclick="openHunterAppPreview()">App Chasseur</button>
                     </div>
                 </div>
@@ -4084,273 +4336,274 @@ CFG.team.forEach(h => {
                         const rec = ensureDayRecord(d);
                         const s1 = rec.sessions['1'] || { as: {}, secteur: '', consignes: '', savedAt: '' };
                         const s2 = rec.sessions['2'] || { as: {}, secteur: '', consignes: '', savedAt: '' };
-                        const ksAll = s.kills.filter(k => k.date == d);
-                        const ks1 = ksAll.filter(k => (k.session || '1') != '2');
-                        const ks2 = ksAll.filter(k => (k.session || '1') == '2');
-
-                        const hasSessData = (sess, kList) => !!(
-                            (sess && (sess.secteur || Object.keys(sess.as || {}).length || (sess.trackers && sess.trackers.length) || sess.savedAt))
-                            || (kList && kList.length)
-                        );
-
-                        const renderHalfDay = (lbl, sn, sess, kList) => {
-                            if (!hasSessData(sess, kList)) {
-                                return `<div class="p-2 rounded-xl bg-[#f9fbfa] border border-dashed border-[#dce6df] flex items-center justify-between text-slate-400">
-                                    <span><b>${lbl}</b> – Aucune battue enregistrée</span>
-                                    <button type="button" class="btn btn-soft text-[11px] py-0.5 px-2 np" onclick="D='${E(d)}';SESS='${sn}';manualSessionLock=true;battueSaveBanner='';$('dt').value=D;updateHeaderDateHighlight();go('battue')">Saisir</button>
-                                </div>`;
-                            }
-                            const zObj = sess.zoneId ? s.zones.find(x => x.id == sess.zoneId) : null;
-                            const titreZone = zObj ? zObj.nom : (sess.secteur || 'Sans zone');
-                            const entries = Object.entries(sess.as || {});
-                            const trList = Array.isArray(sess.trackers) ? sess.trackers : [];
-
-                            return `<div class="p-2.5 rounded-xl bg-[#f4f8f5] border border-[#dce6df] space-y-1.5">
-                                <div class="flex items-center justify-between gap-2 flex-wrap">
-                                    <div>
-                                        <span class="font-extrabold text-[#10231b]">${lbl}</span>
-                                        <span class="text-slate-600"> · ${E(titreZone)}</span>
-                                        ${sess.savedAt ? `<span class="text-[11px] text-emerald-800 font-bold"> (${E(sess.savedAt)})</span>` : ''}
-                                    </div>
-                                    <div class="flex gap-1 np">
-                                        <button type="button" class="btn btn-soft text-[11px] py-1 px-2" onclick="D='${E(d)}';SESS='${sn}';manualSessionLock=true;battueSaveBanner='';$('dt').value=D;updateHeaderDateHighlight();go('battue')">Modifier</button>
-                                        <button type="button" class="btn btn-danger text-[11px] py-1 px-2" onclick="deleteSessionHistory('${E(d)}','${sn}')">Supprimer</button>
-                                    </div>
+                        const kl = s.kills.filter(k => k.date == d);
+                        const renderSessBlock = (sn, sessObj, lbl) => {
+                            const entries = Object.entries(sessObj.as || {});
+                            const trCount = (sessObj.trackers || []).length;
+                            const hasAny = entries.length || sessObj.secteur || trCount || sessObj.savedAt;
+                            if (!hasAny) return '';
+                            const zObj = sessObj.zoneId ? s.zones.find(x => x.id == sessObj.zoneId) : null;
+                            return `<div class="mt-2 p-2.5 rounded-xl bg-[#f4f8f5] border border-[#dce6df] space-y-1">
+                                <div class="flex items-center justify-between gap-2">
+                                    <div class="text-xs font-extrabold text-[#163829]">${lbl} ${sessObj.savedAt ? `<span class="text-[11px] font-bold text-[#2d6a4f]">· Enregistrée (${E(sessObj.savedAt)})</span>` : `<span class="text-[11px] font-normal text-slate-500">· ${entries.length} poste(s)</span>`}</div>
+                                    <button type="button" onclick="deleteSessionHistory('${E(d)}','${sn}')" class="text-xs font-bold text-[#9f2a2a] hover:underline np">Suppr. ${lbl.toLowerCase()}</button>
                                 </div>
-                                ${entries.length ? `<div class="space-y-0.5 pl-1">${entries.map(([pid, hid]) => {
+                                ${(zObj || sessObj.secteur) ? `<div class="text-xs text-slate-600">${zObj ? `Zone : <b>${E(zObj.nom)}</b>` : ''}${zObj && sessObj.secteur ? ' · ' : ''}${sessObj.secteur ? `Secteur : ${E(sessObj.secteur)}` : ''}</div>` : ''}
+                                ${entries.length ? entries.map(([pid, hid]) => {
                                     const p = s.postes.find(x => x.id == pid);
-                                    return `<div>${E(p ? p.numero + (p.nom ? ' ' + p.nom : '') : 'Poste')} → <b>${E(hn(H(hid)) || '—')}</b></div>`;
-                                }).join('')}</div>` : '<div class="text-slate-400 pl-1">Aucun poste attribué.</div>'}
-                                ${trList.length ? `<div class="text-[11px] text-slate-600 pl-1">Traqueurs : <b>${trList.map(t => E(hn(H(t.hunterId)) || 'Traqueur')).join(', ')}</b></div>` : ''}
-                                ${kList.length ? `<div class="space-y-1 pt-1 border-t border-[#e2eae4]">${kList.map(kcard).join('')}</div>` : ''}
+                                    const h = H(hid);
+                                    return `<div class="text-xs py-0.5">${p ? `<b>${E(p.numero)}</b> ${E(p.nom)} : ` : ''}${E(hn(h) || 'Libre')}${h && h.permis ? ` <span class="text-slate-500">(Permis ${E(h.permis)})</span>` : ''}</div>`;
+                                }).join('') : '<div class="text-[11px] text-slate-400">Aucun poste affecté.</div>'}
                             </div>`;
                         };
-
-                        const count1 = Object.keys(s1.as || {}).length + ks1.length;
-                        const count2 = Object.keys(s2.as || {}).length + ks2.length;
-
-                        return `<details open class="card">
-                            <summary class="flex items-center justify-between gap-2 font-bold">
-                                <span>${fd(d)} <span class="font-normal text-xs text-slate-500">· Matin (${count1}) · Après-midi (${count2})</span></span>
-                                <button type="button" class="btn btn-soft text-[11px] py-1 px-2 np" onclick="event.preventDefault();event.stopPropagation();deleteDayHistory('${E(d)}')">Suppr. jour</button>
-                            </summary>
-                            <div class="mt-2 text-xs space-y-2">
-                                ${renderHalfDay('Matin', '1', s1, ks1)}
-                                ${renderHalfDay('Après-midi', '2', s2, ks2)}
-                            </div>
-                        </details>`;
-                    }).join('') || '<p class="text-slate-500 text-center p-4">Aucune partie dans l’historique.</p>');
+                        return `<details class="card"><summary class="font-extrabold flex items-center justify-between gap-2"><span>${fd(d)}</span><span class="text-xs font-bold text-[#2d6a4f]">${[
+                            (Object.keys(s1.as || {}).length || s1.secteur || s1.savedAt) ? 'Matin' : '',
+                            (Object.keys(s2.as || {}).length || s2.secteur || s2.savedAt) ? 'Après-midi' : '',
+                            kl.length ? `${kl.length} gibier(s)` : ''
+                        ].filter(Boolean).join(' · ') || 'Voir'}</span></summary><div class="pt-2">${renderSessBlock('1', s1, 'Matin')}${renderSessBlock('2', s2, 'Après-midi')}${kl.map(kcard).join('')}<div class="flex justify-end gap-3 pt-2 np"><button onclick="deleteDayHistory('${E(d)}')" class="text-xs font-bold text-[#9f2a2a]">Supprimer la journée</button></div></div></details>`;
+                    }).join('') || '<p class="text-slate-500 text-center p-4">Aucun historique.</p>');
             },
             compte() {
                 const curAcc = s.admins.find(a => a.id === activeAdminId) || s.admins[0];
-                const targetEditAcc = editingAdminId ? s.admins.find(a => a.id === editingAdminId) : null;
                 const bioMap = readBiometricMap();
                 const bioSupported = isBiometricSupported();
-                const noticeHtml = accountNotice
-                    ? `<div class="card !border-[#1b4332]/40 !bg-[#eef7f1] text-xs font-extrabold text-[#163829]">${E(accountNotice)}</div>`
-                    : '';
-                accountNotice = '';
+                const curBio = curAcc ? bioMap[curAcc.id] : null;
+                const editingAcc = editingAdminId ? s.admins.find(a => a.id === editingAdminId) : null;
 
-                const editBoxHtml = targetEditAcc ? `
-                    <form onsubmit="saveEditedAdminAccount(event, '${E(targetEditAcc.id)}')" class="card !border-[#1b4332]/40 space-y-2">
-                        <div class="flex items-center justify-between gap-2">
-                            <b>Modifier le compte : ${E(targetEditAcc.prenom)} ${E(targetEditAcc.nom)}</b>
-                            <button type="button" class="btn btn-soft text-xs py-1 px-2.5" onclick="cancelEditAdminAccount()">Annuler</button>
-                        </div>
-                        <div class="grid grid-cols-2 gap-2">
-                            <div><label>Prénom</label><input id="edit-adm-pre" required class="in" value="${E(targetEditAcc.prenom)}"></div>
-                            <div><label>Nom</label><input id="edit-adm-nom" required class="in" value="${E(targetEditAcc.nom)}"></div>
-                        </div>
-                        <div class="grid grid-cols-2 gap-2">
-                            <div><label>Identifiant</label><input id="edit-adm-login" required autocapitalize="none" autocorrect="off" class="in" oninput="this.value=toCleanLogin(this.value)" value="${E(targetEditAcc.identifiant)}"></div>
-                            <div><label>Adresse mail</label><input id="edit-adm-mail" type="email" required class="in" value="${E(targetEditAcc.email)}"></div>
-                        </div>
+                $('v-compte').innerHTML = `<div class="card space-y-2">
+                    <div class="flex items-center justify-between gap-2">
                         <div>
-                            <label>Téléphone (SMS / WhatsApp)</label>
-                            <input id="edit-adm-tel" type="tel" class="in" placeholder="06 00 00 00 00" value="${E(targetEditAcc.telephone || '')}">
+                            <h2 class="font-extrabold text-base text-[#10231b]">Mon compte administrateur</h2>
+                            <div class="text-xs text-slate-500">Connecté en tant que <b>${curAcc ? E(`${curAcc.prenom} ${curAcc.nom}`) : 'Administrateur'}</b></div>
                         </div>
-                        <div>
-                            <label>Générer / définir un mot de passe</label>
-                            <div class="flex gap-1.5">
-                                <input id="edit-adm-pass" type="text" autocomplete="new-password" placeholder="Laisser vide si inchangé" class="in flex-1">
-                                <button type="button" class="btn btn-soft text-xs px-2.5 shrink-0" onclick="const p=generateAdminPassword(10);setInputValue('edit-adm-pass',p);setInputValue('edit-adm-conf',p)">Générer</button>
-                            </div>
-                        </div>
-                        <div>
-                            <label>Confirmer mot de passe</label>
-                            <input id="edit-adm-conf" type="text" autocomplete="new-password" placeholder="Répéter le mot de passe" class="in">
-                        </div>
-                        <button type="submit" class="btn w-full">Enregistrer les modifications</button>
-                    </form>
-                ` : '';
-
-                $('v-compte').innerHTML = noticeHtml + `
-                    <form onsubmit="saveCurrentAccountProfile(event)" class="card space-y-2">
-                        <div class="flex items-center justify-between gap-2">
-                            <div>
-                                <div class="text-xs font-bold text-slate-500">Compte connecté (personnalisation)</div>
-                                <b class="text-base text-[#10231b]">${E(curAcc.prenom)} ${E(curAcc.nom)}</b>
-                            </div>
-                            <button type="button" class="btn btn-soft text-xs py-1.5 px-2.5" onclick="logoutAdmin()">Déconnexion</button>
-                        </div>
+                        <button type="button" onclick="logoutAdmin()" class="btn btn-soft text-xs py-1.5 px-2.5">Se déconnecter</button>
+                    </div>
+                    ${accountNotice ? `<div class="p-2.5 rounded-xl bg-[#eef7f1] border border-[#1b4332]/30 text-xs font-extrabold text-[#163829]">${E(accountNotice)}</div>` : ''}
+                    ${curAcc ? `<form onsubmit="saveCurrentAccountProfile(event)" class="space-y-2 pt-1">
                         <div class="grid grid-cols-2 gap-2">
                             <div><label>Prénom</label><input id="acc-pre" class="in" value="${E(curAcc.prenom)}"></div>
                             <div><label>Nom</label><input id="acc-nom" class="in" value="${E(curAcc.nom)}"></div>
                         </div>
                         <div class="grid grid-cols-2 gap-2">
-                            <div><label>Identifiant</label><input id="acc-login" autocapitalize="none" autocorrect="off" class="in" oninput="this.value=toCleanLogin(this.value)" value="${E(curAcc.identifiant)}"></div>
-                            <div><label>Adresse mail</label><input id="acc-mail" type="email" class="in" value="${E(curAcc.email)}"></div>
+                            <div><label>Identifiant</label><input id="acc-login" class="in" value="${E(curAcc.identifiant)}" autocapitalize="none" autocorrect="off" oninput="this.value=toCleanLogin(this.value)"></div>
+                            <div><label>Téléphone</label><input id="acc-tel" type="tel" class="in" value="${E(curAcc.telephone || '')}" placeholder="Ex. 06 12 34 56 78"></div>
                         </div>
-                        <div>
-                            <label>Téléphone (SMS / WhatsApp)</label>
-                            <input id="acc-tel" type="tel" class="in" placeholder="06 00 00 00 00" value="${E(curAcc.telephone || '')}">
-                        </div>
-                        <div class="p-2.5 rounded-xl bg-[#f4f8f5] border border-[#dce6df] text-xs">
-                            <span class="font-bold text-slate-600">Mot de passe actuel :</span>
-                            <b class="text-[#163829]">${E(curAcc.plainPass || DEFAULT_BOOTSTRAP_PASS)}</b>
-                        </div>
-                        <div class="pt-1 border-t border-[#e2eae4]">
-                            <label>Personnaliser mon mot de passe (6 caractères min.)</label>
-                            <div class="flex gap-1.5">
-                                <input id="acc-new-pass" type="text" autocomplete="new-password" placeholder="Nouveau mot de passe personnalisé" class="in flex-1">
-                                <button type="button" class="btn btn-soft text-xs px-2.5 shrink-0" onclick="const p=generateAdminPassword(10);setInputValue('acc-new-pass',p);setInputValue('acc-conf-pass',p)">Générer</button>
-                            </div>
-                        </div>
-                        <div>
-                            <label>Confirmer le nouveau mot de passe</label>
-                            <input id="acc-conf-pass" type="text" autocomplete="new-password" placeholder="Confirmer" class="in">
-                        </div>
-                        <div class="p-2.5 rounded-xl bg-[#f4f8f5] border border-[#dce6df] space-y-1.5">
-                            <div class="flex items-center justify-between gap-2">
-                                <div>
-                                    <div class="text-xs font-extrabold text-[#163829]">Connexion Face ID / Empreinte</div>
-                                    <div class="text-[11px] text-slate-600">${bioMap[curAcc.id] ? `Activé sur cet appareil (${E(bioMap[curAcc.id].enrolledAt || '')})` : (bioSupported ? 'Non activé sur cet appareil' : 'Disponible uniquement en HTTPS')}</div>
-                                </div>
-                                <div class="flex gap-1">
-                                    <button type="button" class="btn text-xs py-1 px-2.5" onclick="enrollAdminBiometric('${E(curAcc.id)}')">${bioMap[curAcc.id] ? 'Réenregistrer' : 'Activer'}</button>
-                                    ${bioMap[curAcc.id] ? `<button type="button" class="btn btn-soft text-xs py-1 px-2" onclick="revokeAdminBiometric('${E(curAcc.id)}')">Retirer</button>` : ''}
-                                </div>
+                        <div><label>Adresse mail</label><input id="acc-mail" type="email" class="in" value="${E(curAcc.email)}"></div>
+                        <div class="pt-2 border-t border-[#e2eae4] space-y-2">
+                            <div class="text-xs font-extrabold text-[#163829]">Changer / personnaliser mon mot de passe</div>
+                            <div class="grid grid-cols-2 gap-2">
+                                <div><label>Nouveau mot de passe</label><input id="acc-new-pass" type="password" class="in" placeholder="6 caractères min."></div>
+                                <div><label>Confirmer le mot de passe</label><input id="acc-conf-pass" type="password" class="in" placeholder="Répéter le mot de passe"></div>
                             </div>
                         </div>
                         <button type="submit" class="btn w-full">Enregistrer mon compte</button>
                     </form>
-
-                    ${editBoxHtml}
-
-                    <div class="card space-y-2">
-                        <div class="flex items-center justify-between">
-                            <b>Administrateurs autorisés (${s.admins.length})</b>
+                    <div class="pt-2 border-t border-[#e2eae4] flex items-center justify-between gap-2 text-xs">
+                        <div>
+                            <div class="font-extrabold text-[#163829]">Face ID / Empreinte sur cet appareil</div>
+                            <div class="text-slate-500">${curBio ? `Activé (${E(curBio.enrolledAt || 'enregistré')})` : (bioSupported ? 'Non activé sur ce téléphone' : 'Non disponible (HTTPS requis)')}</div>
                         </div>
-                        ${s.admins.map(a => {
-                            const hasBio = !!bioMap[a.id];
-                            return `<div class="p-2.5 rounded-xl bg-[#f4f8f5] border border-[#dce6df] space-y-1.5 text-xs">
-                                <div class="flex items-center justify-between gap-2">
-                                    <div class="min-w-0">
-                                        <div><b>${E(a.prenom)} ${E(a.nom)}</b> ${a.id === activeAdminId ? '<span class="text-[#1b4332] font-extrabold">(Connecté)</span>' : ''} ${hasBio ? '<span class="text-[#2d6a4f] font-extrabold">· Face ID</span>' : ''}</div>
-                                        <div class="text-slate-600 truncate">ID : <b>${E(a.identifiant)}</b> · ${E(a.email)}</div>
-                                        <div class="text-slate-600">Mot de passe : <b>${E(a.plainPass || DEFAULT_BOOTSTRAP_PASS)}</b>${a.telephone ? ` · Tél : ${E(a.telephone)}` : ''}</div>
-                                    </div>
-                                    <div class="flex items-center gap-1 shrink-0">
-                                        <button type="button" class="btn btn-soft py-1 px-2 text-xs" onclick="startEditAdminAccount('${E(a.id)}')">Modifier</button>
-                                        ${a.id !== activeAdminId ? `<button type="button" class="btn btn-soft py-1 px-2 text-xs" onclick="removeAdminAccount('${E(a.id)}')">Suppr.</button>` : ''}
-                                    </div>
-                                </div>
-                                <div class="flex flex-wrap gap-1.5 pt-1 border-t border-[#e2eae4]">
-                                    <button type="button" class="btn btn-soft py-1 px-2 text-[11px]" onclick="sendAdminInviteSms('${E(a.id)}')">SMS accès</button>
-                                    <button type="button" class="btn btn-soft py-1 px-2 text-[11px]" onclick="sendAdminInviteWhatsapp('${E(a.id)}')">WhatsApp accès</button>
-                                    <button type="button" class="btn btn-soft py-1 px-2 text-[11px]" onclick="sendAdminInviteEmail('${E(a.id)}')">Mail accès</button>
-                                </div>
-                            </div>`;
-                        }).join('')}
+                        <div class="flex gap-1.5 shrink-0">
+                            ${bioSupported ? `<button type="button" class="btn btn-soft text-xs py-1 px-2.5" onclick="enrollAdminBiometric('${E(curAcc.id)}')">${curBio ? 'Renouveler' : 'Activer'}</button>` : ''}
+                            ${curBio ? `<button type="button" class="btn btn-soft text-xs py-1 px-2.5 text-[#9f2a2a]" onclick="revokeAdminBiometric('${E(curAcc.id)}')">Désactiver</button>` : ''}
+                        </div>
+                    </div>` : ''}
+                </div>
+                ${editingAcc ? `<div class="card space-y-2 !border-[#1b4332]">
+                    <div class="flex items-center justify-between gap-2">
+                        <h3 class="font-extrabold text-sm text-[#10231b]">Modifier le compte de ${E(editingAcc.prenom)} ${E(editingAcc.nom)}</h3>
+                        <button type="button" onclick="cancelEditAdminAccount()" class="btn btn-soft text-xs py-1 px-2">Annuler</button>
                     </div>
-
-                    <form onsubmit="addAdminAccount(event)" class="card space-y-2">
-                        <b>Créer un compte administrateur</b>
+                    <form onsubmit="saveEditedAdminAccount(event, '${E(editingAcc.id)}')" class="space-y-2">
+                        <div class="grid grid-cols-2 gap-2">
+                            <div><label>Prénom</label><input id="edit-adm-pre" class="in" value="${E(editingAcc.prenom)}"></div>
+                            <div><label>Nom</label><input id="edit-adm-nom" class="in" value="${E(editingAcc.nom)}"></div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div><label>Identifiant</label><input id="edit-adm-login" class="in" value="${E(editingAcc.identifiant)}" autocapitalize="none" autocorrect="off" oninput="this.value=toCleanLogin(this.value)"></div>
+                            <div><label>Téléphone</label><input id="edit-adm-tel" type="tel" class="in" value="${E(editingAcc.telephone || '')}" placeholder="Ex. 06 12 34 56 78"></div>
+                        </div>
+                        <div><label>Adresse mail</label><input id="edit-adm-mail" type="email" class="in" value="${E(editingAcc.email)}"></div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div><label>Nouveau mot de passe (optionnel)</label><input id="edit-adm-pass" type="password" class="in" placeholder="Laisser vide pour garder"></div>
+                            <div><label>Confirmer mot de passe</label><input id="edit-adm-conf" type="password" class="in" placeholder="Répéter"></div>
+                        </div>
+                        <button type="submit" class="btn w-full text-xs">Enregistrer les modifications</button>
+                    </form>
+                </div>` : ''}
+                <div class="card space-y-2">
+                    <h3 class="font-extrabold text-sm text-[#10231b]">Comptes administrateurs (${s.admins.length})</h3>
+                    <div class="space-y-1.5">`
+                    + s.admins.map(a => {
+                        const isMe = a.id === activeAdminId;
+                        const hasBio = !!bioMap[a.id];
+                        return `<div class="p-2.5 rounded-xl bg-[#f4f8f5] border border-[#dce6df] space-y-1.5 text-xs">
+                            <div class="flex items-center justify-between gap-2">
+                                <div class="min-w-0">
+                                    <div class="font-extrabold text-[#10231b]">${E(a.prenom)} ${E(a.nom)} ${isMe ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-[#1b4332] text-white ml-1">Actif</span>' : ''} ${hasBio ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-900 ml-1">Face ID / Empreinte</span>' : ''}</div>
+                                    <div class="text-slate-600 truncate">ID : <b>${E(a.identifiant)}</b> · ${E(a.email)}${a.telephone ? ` · <b>${E(a.telephone)}</b>` : ''}</div>
+                                </div>
+                                <div class="flex items-center gap-1 shrink-0">
+                                    <button type="button" onclick="startEditAdminAccount('${E(a.id)}')" class="btn btn-soft py-1 px-2 text-[11px]">Modifier</button>
+                                    ${s.admins.length > 1 && !isMe ? `<button type="button" onclick="removeAdminAccount('${E(a.id)}')" class="btn btn-soft py-1 px-2 text-[11px] text-[#9f2a2a]">✕</button>` : ''}
+                                </div>
+                            </div>
+                            <div class="flex flex-wrap gap-1 pt-1 border-t border-[#e2eae4]">
+                                <button type="button" onclick="sendAdminInviteSms('${E(a.id)}')" class="btn btn-soft py-1 px-2 text-[11px]">Envoyer SMS</button>
+                                <button type="button" onclick="sendAdminInviteWhatsapp('${E(a.id)}')" class="btn btn-soft py-1 px-2 text-[11px]">WhatsApp</button>
+                                <button type="button" onclick="sendAdminInviteEmail('${E(a.id)}')" class="btn btn-soft py-1 px-2 text-[11px]">Envoyer mail</button>
+                            </div>
+                        </div>`;
+                    }).join('')
+                    + `</div>
+                    <form onsubmit="addAdminAccount(event)" class="pt-2 border-t border-[#e2eae4] space-y-2">
+                        <div class="text-xs font-extrabold text-[#163829]">Ajouter un autre administrateur</div>
                         <div class="grid grid-cols-2 gap-2">
                             <input id="new-adm-pre" required placeholder="Prénom" class="in">
                             <input id="new-adm-nom" required placeholder="Nom" class="in">
-                            <input id="new-adm-mail" type="email" required placeholder="Adresse mail" class="in">
-                            <input id="new-adm-tel" type="tel" placeholder="Téléphone (SMS / WhatsApp)" class="in">
-                            <input id="new-adm-login" placeholder="Identifiant (auto)" autocapitalize="none" autocorrect="off" class="in" oninput="this.value=toCleanLogin(this.value)">
-                            <div class="flex gap-1">
-                                <input id="new-adm-pass" type="text" required minlength="6" placeholder="Mot de passe" class="in flex-1">
-                                <button type="button" class="btn btn-soft text-xs px-2 shrink-0" onclick="setInputValue('new-adm-pass', generateAdminPassword(10))">Générer</button>
-                            </div>
                         </div>
-                        <button type="submit" class="btn w-full">Créer le compte administrateur</button>
+                        <div class="grid grid-cols-2 gap-2">
+                            <input id="new-adm-mail" type="email" required placeholder="Adresse mail" class="in">
+                            <input id="new-adm-tel" type="tel" placeholder="Téléphone (SMS/WA)" class="in">
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <input id="new-adm-login" placeholder="Identifiant (auto)" autocapitalize="none" autocorrect="off" class="in" oninput="this.value=toCleanLogin(this.value)">
+                            <input id="new-adm-pass" type="password" required placeholder="Mot de passe (6 car. min.)" class="in">
+                        </div>
+                        <button type="submit" class="btn w-full text-xs">Créer le compte administrateur</button>
                     </form>
-                `;
+                </div>`;
             },
             regl() {
                 const start = s.season || '2026-09-13';
                 const end = s.seasonEnd || '2027-02-28';
-                const currentTpl = getHunterSmsTemplate();
-                const currentUrl = getHunterAppUrl();
-                $('v-regl').innerHTML = `<div class="card space-y-2"><b>Association &amp; saison</b>
-                    <label>Nom de l’ACCA</label><input class="in" value="${E(s.name)}" oninput="s.name=this.value;save();$('ttl').textContent=this.value">
-                    <label>Nom de la saison en cours</label><input class="in" value="${E(s.seasonLabel || '2026-2027')}" oninput="s.seasonLabel=this.value;save();updateHeaderDateHighlight()">
+                const sampleSms = buildSampleHunterSms(getHunterSmsTemplate());
+                $('v-regl').innerHTML = `<div class="card space-y-2">
+                    <label>Nom de l’association</label><input class="in" value="${E(s.name)}" onchange="s.name=this.value.trim()||'ACCA MOSSET';save();render()">
                     <div class="grid grid-cols-2 gap-2">
-                        <div><label>Ouverture saison</label><input type="date" class="in" value="${E(start)}" onchange="s.season=this.value;save()"></div>
-                        <div><label>Clôture saison</label><input type="date" class="in" value="${E(end)}" onchange="s.seasonEnd=this.value;save()"></div>
+                        <div><label>Saison (libellé)</label><input class="in" value="${E(s.seasonLabel || '2026-2027')}" onchange="s.seasonLabel=this.value.trim()||'2026-2027';save();render()"></div>
+                        <div><label>Seuil alerte bagues</label><input type="number" min="0" class="in" value="${E(s.bagAlertThreshold ?? 2)}" onchange="const n=parseInt(this.value,10);s.bagAlertThreshold=Number.isFinite(n)&&n>=0?n:2;save();render()"></div>
                     </div>
-                    <label>Seuil d’alerte bagues restantes</label><input type="number" min="0" class="in" value="${E(s.bagAlertThreshold ?? 2)}" onchange="s.bagAlertThreshold=Math.max(0,parseInt(this.value,10)||0);save()">
-                    <button type="button" class="btn btn-danger w-full text-xs" onclick="endCurrentSeason()">Terminer la saison en cours (${E(s.seasonLabel || '2026-2027')})</button>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div><label>Début de saison</label><input type="date" class="in" value="${E(start)}" onchange="s.season=this.value;save();render()"></div>
+                        <div><label>Fin de saison</label><input type="date" class="in" value="${E(end)}" onchange="s.seasonEnd=this.value;save();render()"></div>
+                    </div>
+                    <button class="btn btn-soft w-full text-xs" onclick="go('histo')">Gérer / Clôturer la saison (Historique)</button>
                 </div>
                 <div class="card space-y-2">
                     <div class="flex items-center justify-between gap-2">
-                        <b>Modèle SMS &amp; lien App Chasseur</b>
-                        <button type="button" class="btn btn-soft text-xs py-1 px-2" onclick="resetSmsTemplateToDefault()">Défaut</button>
+                        <b>Modèle SMS d’accès Chasseur</b>
+                        <button type="button" class="btn btn-soft text-xs py-1 px-2.5" onclick="resetSmsTemplateToDefault()">Réinitialiser</button>
                     </div>
-                    <p class="text-xs text-slate-600">Personnalisez le message envoyé par SMS ou WhatsApp aux chasseurs (onglet Équipe). Cliquez sur une balise pour l’insérer :</p>
-                    <label>Lien de l’application Chasseurs ({url})</label>
-                    <input id="sms-url-input" type="url" class="in text-xs" value="${E(currentUrl)}" oninput="saveSmsTemplateFromSettings(false)" placeholder="https://acca-mosset-chasseurs.vercel.app/">
-                    <div class="flex flex-wrap gap-1 pt-1">
-                        ${['{prenom}', '{nom}', '{identifiant}', '{pin}', '{url}', '{acca}'].map(tok => `<button type="button" class="btn btn-soft text-[11px] py-1 px-2" onclick="insertSmsVariable('${tok}')">${tok}</button>`).join('')}
+                    <label>Lien application Chasseurs ({url})</label>
+                    <input id="sms-url-input" type="url" class="in text-xs" value="${E(getHunterAppUrl())}" oninput="saveSmsTemplateFromSettings(false)">
+                    <label>Cliquer pour insérer une variable</label>
+                    <div class="flex flex-wrap gap-1">
+                        ${['{prenom}', '{nom}', '{identifiant}', '{pin}', '{url}', '{acca}'].map(tok => `<button type="button" class="btn btn-soft py-1 px-2 text-[11px]" onclick="insertSmsVariable('${tok}')">${tok}</button>`).join('')}
                     </div>
-                    <label>Texte du message SMS / WhatsApp</label>
-                    <textarea id="sms-tpl-input" rows="5" class="in text-xs" oninput="saveSmsTemplateFromSettings(false)">${E(currentTpl)}</textarea>
+                    <textarea id="sms-tpl-input" rows="5" class="in text-xs" oninput="saveSmsTemplateFromSettings(false)">${E(getHunterSmsTemplate())}</textarea>
                     <div class="p-2.5 rounded-xl bg-[#f4f8f5] border border-[#dce6df] space-y-1">
-                        <div class="text-[11px] font-extrabold text-[#163829]">Aperçu sur téléphone :</div>
-                        <pre id="sms-tpl-preview" class="text-[11px] text-slate-700 whitespace-pre-wrap font-sans m-0">${E(buildSampleHunterSms(currentTpl))}</pre>
+                        <div class="text-[11px] font-extrabold text-[#163829]">Aperçu du SMS envoyé</div>
+                        <pre id="sms-tpl-preview" class="text-xs text-slate-700 whitespace-pre-wrap font-sans m-0">${E(sampleSms)}</pre>
                     </div>
                     <div class="flex items-center justify-between gap-2">
-                        <button type="button" class="btn text-xs flex-1" onclick="saveSmsTemplateFromSettings(true)">Enregistrer le modèle SMS</button>
+                        <span id="sms-tpl-status" class="text-xs font-extrabold text-[#1b4332]"></span>
+                        <button type="button" class="btn text-xs py-1.5 px-3 ml-auto" onclick="saveSmsTemplateFromSettings(true)">Enregistrer le modèle</button>
                     </div>
-                    <div id="sms-tpl-status" class="text-xs font-extrabold text-[#1b4332]"></div>
                 </div>
                 <div class="card space-y-2">
-                    <b>Application Chasseur &amp; synchronisation</b>
-                    <p class="text-xs text-slate-600">Générez la page dédiée aux chasseurs ou forcez la synchronisation hors ligne / en ligne.</p>
-                    <div class="flex flex-wrap gap-2">
-                        <button type="button" class="btn flex-1 text-xs" onclick="openHunterAppPreview()">Ouvrir App Chasseur</button>
-                        <button type="button" class="btn btn-soft flex-1 text-xs" onclick="downloadHunterAppFile()">Télécharger chasseurs.html</button>
-                    </div>
-                    <div class="flex flex-wrap gap-2">
-                        <button type="button" class="btn btn-soft flex-1 text-xs" onclick="toggleOnlineMode()">${manualOfflineMode ? 'Repasser en ligne' : 'Activer mode hors ligne'}</button>
-                        <button type="button" class="btn btn-soft flex-1 text-xs" onclick="forceSyncNow()">Synchroniser maintenant</button>
+                    <b>Application Chasseur</b>
+                    <p class="text-xs text-slate-600">Les messages collectifs s'envoient directement sur l'application Chasseur et chaque chasseur reçoit ses notifications personnelles (poste, zone chassée, consignes) dans l'onglet en haut à droite.</p>
+                    <div class="flex gap-2">
+                        <button class="btn flex-1 text-xs" onclick="openHunterAppPreview()">Ouvrir l'App Chasseur</button>
+                        <button class="btn btn-soft flex-1 text-xs" onclick="downloadHunterAppFile()">Télécharger chasseurs.html</button>
                     </div>
                 </div>
-                <div class="card space-y-2"><b>Sauvegarde &amp; restauration</b>
-                    <button class="btn w-full" onclick="exp()">Télécharger sauvegarde JSON</button>
-                    <label>Restaurer un fichier JSON</label><input type="file" accept=".json" onchange="imp(this)">
-                    <button class="btn btn-danger w-full" onclick="if(confirm('Effacer toutes les données ?')){localStorage.removeItem(K);location.reload()}">Réinitialiser</button>
+                <div class="card space-y-2">
+                    <b>Synchronisation &amp; Sauvegarde</b>
+                    <button class="btn w-full" onclick="forceSyncNow()">Synchroniser maintenant (${isOnlineNow() ? 'En ligne' : 'Hors ligne'})</button>
+                    <button class="btn btn-soft w-full" onclick="const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(s,null,2)],{type:'application/json'}));a.download='acca-mosset-'+D+'.json';a.click()">Exporter sauvegarde (.json)</button>
+                    <label class="btn btn-soft w-full text-center cursor-pointer">Importer sauvegarde (.json)<input type="file" accept="application/json" class="hidden" onchange="const f=this.files[0];if(!f)return;const r=new FileReader();r.onload=e=>{try{const parsed=JSON.parse(e.target.result);if(!parsed||typeof parsed!=='object')return alert('Sauvegarde invalide.');s=normalizeState(parsed);setPendingFlag(true);save(true);render();zones();alert('Sauvegarde importée.');}catch(err){alert('Fichier JSON invalide.');}};r.readAsText(f)"></label>
+                    <button class="btn btn-danger w-full" onclick="if(confirm('Effacer toutes les données locales et distantes ?')){s=DEF();setPendingFlag(false);save(true);render();zones()}">Réinitialiser toutes les données</button>
                 </div>`;
             }
         };
 
+        const kcard = k => `<div class="card flex gap-2 items-center">${k.photo ? `<img src="${E(k.photo)}" onclick="big(this.src)" class="w-16 h-16 object-cover rounded shrink-0">` : ''}<div class="flex-1 min-w-0"><b>${E(k.sp)}</b> ${k.code ? `(${E(k.code)})` : ''} ${k.br ? `· n°${E(k.br)}` : ''}<div class="text-xs text-slate-500">${fd(k.date)}${k.session ? ` (${sessLabel(k.session)})` : ''}${k.poste ? ` · ${E(k.poste)}` : ''}${k.tireur ? ` · ${E(k.tireur)}` : ''}${k.w ? ` · ${E(k.w)} kg` : ''}</div></div><button onclick="delK('${E(k.id)}')" class="text-xs text-slate-400 px-2 np">✕</button></div>`;
+
+        function kform(prefPostId = '', prefHunterId = '') {
+            PH = '';
+            const a = day().as || {};
+            const defaultPostId = prefPostId || Object.keys(a).find(pid => prefHunterId && a[pid] == prefHunterId) || '';
+            const defaultHunterId = prefHunterId || (defaultPostId ? a[defaultPostId] : '') || '';
+            const defaultSrc = gs == 'O' ? 'O' : 'A';
+            M(`<h3 class="font-extrabold text-base">Déclarer un prélèvement (${sessLabel(SESS)})</h3>
+            <label>Espèce</label><select id="ks" class="in" onchange="kch()">${ANI.map(([n, c]) => `<option value="${E(n)}" data-c="${E(c)}">${E(n)}</option>`).join('')}</select>
+            <div id="kb"><label>Code bracelet</label><select id="kc" class="in"><option value="">— Aucun —</option>${s.tags.map(t => `<option value="${E(t.c)}">${E(t.c)} – ${E(t.l)}</option>`).join('')}</select><label>N° de bracelet</label><input id="kn" class="in" placeholder="Ex. 1245"></div>
+            <label>Origine du bracelet</label><select id="ksrc" class="in"><option value="A" ${defaultSrc == 'A' ? 'selected' : ''}>ACCA</option><option value="O" ${defaultSrc == 'O' ? 'selected' : ''}>ONF</option></select>
+            <label>Poste</label><select id="kp" class="in"><option value="">—</option>${s.postes.map(p => `<option value="${E(p.id)}" data-label="${E(p.numero + ' ' + p.nom)}" ${p.id == defaultPostId ? 'selected' : ''}>${E(p.numero)} ${E(p.nom)}</option>`).join('')}</select>
+            <label>Tireur</label><select id="kh" class="in"><option value="">—</option>${s.hunters.map(h => `<option value="${E(h.id)}" data-label="${E(hn(h))}" ${h.id == defaultHunterId ? 'selected' : ''}>${E(hn(h))}</option>`).join('')}</select>
+            <label>Poids (kg)</label><input id="kw" type="number" step="0.1" class="in">
+            <label>Photo</label><input type="file" accept="image/*" onchange="photo(this,'ki')"><img id="ki" onclick="big(this.src)" class="hidden w-full h-36 object-cover rounded mt-1">
+            <div class="flex gap-2 pt-2"><button class="btn btn-soft ml-auto" onclick="closeM()">Annuler</button><button class="btn btn-accent" onclick="saveK()">Enregistrer</button></div>`);
+            kch();
+        }
+
+        function kch() {
+            const o = $('ks').selectedOptions[0];
+            const c = o.dataset.c;
+            const isBoar = o.value == 'Sanglier';
+            $('kb').classList.toggle('hidden', isBoar);
+            if (!isBoar && c) $('kc').value = c;
+        }
+
+        function saveK() {
+            const sp = $('ks').value;
+            const isBoar = sp == 'Sanglier';
+            const pSel = $('kp').selectedOptions[0];
+            const hSel = $('kh').selectedOptions[0];
+            const entry = {
+                id: 'k' + Date.now(), date: D, session: SESS, src: isBoar ? 'B' : ($('ksrc').value || 'A'), sp,
+                code: isBoar ? '' : $('kc').value, br: isBoar ? '' : $('kn').value.trim(),
+                posteId: $('kp').value || '', poste: pSel ? (pSel.dataset.label || '').trim() : '',
+                hunterId: $('kh').value || '', tireur: hSel ? (hSel.dataset.label || '').trim() : '',
+                w: $('kw').value, photo: PH
+            };
+            s.kills.push(entry);
+            if (isBoar) {
+                s.boarSeasonTotal = (Number(s.boarSeasonTotal) || 0) + 1;
+            }
+            closeM();
+            save();
+            render();
+        }
+
+        function delK(id) {
+            if (!confirm('Supprimer ce prélèvement ?')) return;
+            s.kills = s.kills.filter(k => k.id != id);
+            save();
+            render();
+        }
+
         function addH(e) {
             e.preventDefault();
-            const id = 'h' + Date.now();
-            const nom = $('hn').value.trim();
             const prenom = $('hp').value.trim();
-            const telephone = $('htel').value.trim();
-            const identifiant = toCleanLogin($('hlogin').value) || slugifyLogin(prenom, nom, id);
-            const rawPin = $('hpin').value.replace(/\D/g, '');
-            const pin = rawPin.length >= 4 ? rawPin.slice(0, 6) : randomPin4();
+            const nom = $('hn').value.trim();
+            const id = 'h' + Date.now();
+            const requestedLogin = toCleanLogin($('hlogin') ? $('hlogin').value : '');
+            const baseLogin = requestedLogin || slugifyLogin(prenom, nom, id);
+            let finalLogin = baseLogin;
+            if (s.hunters.some(x => toCleanLogin(x.identifiant) === finalLogin)) {
+                finalLogin = `${baseLogin}.${String(Date.now()).slice(-2)}`;
+            }
+            const rawPin = ($('hpin') ? $('hpin').value : '').replace(/\D/g, '');
+            const finalPin = rawPin.length >= 4 ? rawPin.slice(0, 6) : randomPin4();
             s.hunters.push({
-                id, nom, prenom, telephone,
+                id, nom, prenom,
+                telephone: $('htel').value.trim(),
                 inviteSentAt: '',
-                identifiant, pin,
+                identifiant: finalLogin,
+                pin: finalPin,
                 permis: $('hperm').value.trim(),
                 email: $('hmail').value.trim(),
                 adresse: $('hadr').value.trim(),
@@ -4359,7 +4612,6 @@ CFG.team.forEach(h => {
                 present: false
             });
             PH = '';
-            e.target.reset();
             save();
             render();
         }
@@ -4368,51 +4620,55 @@ CFG.team.forEach(h => {
             const h = H(id);
             if (!h) return;
             PH = h.permisPhoto || '';
-            M(`<h3 class="font-extrabold text-base">Modifier chasseur</h3>
-            <div class="flex items-center justify-between gap-2 my-1">
-                <input id="eh-scan-inp" type="file" accept="image/*" capture="environment" class="hidden" onchange="scanPermisFile(this,'eh','eh-scan-img','eh-scan-st','eh-scan-raw')">
-                <button type="button" class="btn btn-soft text-xs py-1.5 px-2.5" onclick="$('eh-scan-inp').click()">Scanner permis</button>
-                <span id="eh-scan-st" class="text-[11px] font-bold text-[#1b4332]"></span>
+            const roleLabel = normalizeRoleLabel(h.role);
+            M(`<h3 class="font-extrabold text-base">Modifier le chasseur</h3>
+            <div class="flex items-center justify-between gap-2 mt-1">
+                <span class="text-xs font-bold text-slate-500">Scan / photo permis</span>
+                <input id="eh-scan-inp" type="file" accept="image/*" capture="environment" class="hidden" onchange="scanPermisFile(this,'eh','eh-i','eh-scan-st','eh-scan-raw')">
+                <button type="button" class="btn btn-soft text-xs py-1 px-2.5" onclick="$('eh-scan-inp').click()">Scanner permis</button>
             </div>
-            <img id="eh-scan-img" src="${E(PH)}" onclick="big(this.src)" class="${PH ? '' : 'hidden'} w-full h-24 object-cover rounded-xl border">
-            <div class="grid grid-cols-2 gap-2">
+            <div id="eh-scan-st" class="text-[11px] font-bold text-[#1b4332]"></div>
+            <div class="grid grid-cols-2 gap-2 mt-1">
                 <div><label>Nom</label><input id="ehn" class="in" value="${E(h.nom)}"></div>
                 <div><label>Prénom</label><input id="ehp" class="in" value="${E(h.prenom)}"></div>
-                <div>
-                    <label>Téléphone</label>
-                    <div class="flex gap-1">
-                        <input id="ehtel" type="tel" class="in flex-1" value="${E(h.telephone || '')}">
-                        <button type="button" class="btn btn-soft px-2.5 text-xs shrink-0" onclick="pickContactForForm('eh')">Contacts</button>
-                    </div>
-                </div>
-                <div><label>N° de permis</label><input id="ehperm" class="in" value="${E(h.permis)}"></div>
-                <div><label>Adresse mail (facultatif)</label><input id="ehmail" type="email" class="in" value="${E(h.email)}"></div>
-                <div><label>Adresse</label><input id="ehadr" class="in" value="${E(h.adresse)}"></div>
-                <div><label>Identifiant Chasseur</label><input id="ehlogin" autocapitalize="none" autocorrect="off" class="in" oninput="this.value=toCleanLogin(this.value)" value="${E(h.identifiant || '')}"></div>
-                <div><label>Code PIN</label><input id="ehpin" maxlength="6" class="in" value="${E(h.pin || '')}"></div>
             </div>
-            <label>Rôle</label><select id="ehr" class="in">${ROLES.map(r => `<option ${normalizeRoleLabel(h.role) == r ? 'selected' : ''}>${E(r)}</option>`).join('')}</select>
+            <div class="grid grid-cols-2 gap-2">
+                <div><label>Téléphone</label><div class="flex gap-1"><input id="ehtel" type="tel" class="in flex-1" value="${E(h.telephone || '')}"><button type="button" class="btn btn-soft px-2 text-xs shrink-0" onclick="pickContactForForm('eh')">Carnet</button></div></div>
+                <div><label>N° de permis</label><input id="ehperm" class="in" value="${E(h.permis || '')}"></div>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+                <div><label>Adresse mail</label><input id="ehmail" type="email" class="in" value="${E(h.email || '')}"></div>
+                <div><label>Adresse</label><input id="ehadr" class="in" value="${E(h.adresse || '')}"></div>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+                <div><label>Identifiant appli</label><input id="ehlogin" class="in" value="${E(h.identifiant || '')}" autocapitalize="none" autocorrect="off" oninput="this.value=toCleanLogin(this.value)"></div>
+                <div><label>Code PIN (4-6 chiffres)</label><input id="ehpin" class="in" maxlength="6" value="${E(h.pin || '')}"></div>
+            </div>
+            <label>Rôle</label><select id="ehr" class="in">${ROLES.map(r => `<option ${roleLabel == r ? 'selected' : ''}>${E(r)}</option>`).join('')}</select>
+            <label class="flex items-center gap-2 cursor-pointer mt-2"><input id="ehpres" type="checkbox" ${h.present ? 'checked' : ''}><span>Présent aujourd’hui (${fd(D)})</span></label>
+            <label>Photo du permis</label><input type="file" accept="image/*" onchange="photo(this,'eh-i')"><img id="eh-i" src="${E(PH)}" onclick="big(this.src)" class="${PH ? '' : 'hidden'} w-full h-36 object-cover rounded mt-1">
             <textarea id="eh-scan-raw" rows="2" class="hidden in text-xs"></textarea>
-            <div class="flex gap-2 pt-3">
-                ${PH ? `<button type="button" class="btn btn-danger text-xs" onclick="PH='';$('eh-scan-img').classList.add('hidden')">Retirer photo</button>` : ''}
-                <button type="button" class="btn btn-soft ml-auto" onclick="closeM()">Annuler</button>
-                <button type="button" class="btn" onclick="saveEditH('${E(id)}')">Enregistrer</button>
-            </div>`);
+            <div class="flex gap-2 pt-3"><button class="btn btn-soft ml-auto" onclick="closeM()">Annuler</button><button class="btn" onclick="saveH('${E(id)}')">Enregistrer</button></div>`);
         }
 
-        function saveEditH(id) {
+        function saveH(id) {
             const h = H(id);
             if (!h) return;
-            h.nom = $('ehn').value.trim();
-            h.prenom = $('ehp').value.trim();
+            const nom = $('ehn').value.trim();
+            const prenom = $('ehp').value.trim();
+            if (!nom || !prenom) return alert('Nom et prénom requis.');
+            const rawLogin = toCleanLogin($('ehlogin') ? $('ehlogin').value : '') || slugifyLogin(prenom, nom, h.id);
+            const rawPin = ($('ehpin') ? $('ehpin').value : '').replace(/\D/g, '');
+            h.nom = nom;
+            h.prenom = prenom;
             h.telephone = $('ehtel').value.trim();
-            h.identifiant = toCleanLogin($('ehlogin').value) || slugifyLogin(h.prenom, h.nom, h.id);
-            const cleanPin = $('ehpin').value.replace(/\D/g, '');
-            h.pin = cleanPin.length >= 4 ? cleanPin.slice(0, 6) : (h.pin || randomPin4());
+            h.identifiant = rawLogin;
+            h.pin = rawPin.length >= 4 ? rawPin.slice(0, 6) : (h.pin || randomPin4());
             h.permis = $('ehperm').value.trim();
             h.email = $('ehmail').value.trim();
             h.adresse = $('ehadr').value.trim();
             h.role = normalizeRoleLabel($('ehr').value);
+            h.present = $('ehpres').checked;
             h.permisPhoto = PH;
             PH = '';
             closeM();
@@ -4420,141 +4676,51 @@ CFG.team.forEach(h => {
             render();
         }
 
-        function tp(id) {
+        const tp = id => {
             const h = H(id);
             h.present = !h.present;
             if (!h.present) {
-                const a = day().as;
-                for (const k in a) if (a[k] == id) delete a[k];
-                day().trackers = (day().trackers || []).filter(t => t.hunterId != id);
+                for (const k in day().as) if (day().as[k] == id) delete day().as[k];
             }
-            battueSaveBanner = '';
             save();
             render();
-        }
+        };
 
-        function allP(v) {
-            s.hunters.forEach(h => h.present = !!v);
-            if (!v) {
-                day().as = {};
-                day().trackers = [];
-            }
-            battueSaveBanner = '';
-            save();
-            render();
-        }
-
-        function delH(id) {
-            if (!confirm('Supprimer ce chasseur ?')) return;
-            s.hunters = s.hunters.filter(h => h && h.id != id);
-            Object.values(s.battues).forEach(rec => {
-                if (!rec) return;
-                if (rec.as) for (const k in rec.as) if (rec.as[k] == id) delete rec.as[k];
-                if (rec.sessions) {
-                    Object.values(rec.sessions).forEach(sess => {
-                        if (!sess) return;
-                        if (sess.as) for (const k in sess.as) if (sess.as[k] == id) delete sess.as[k];
-                        if (Array.isArray(sess.trackers)) sess.trackers = sess.trackers.filter(t => t.hunterId != id);
-                    });
-                }
+        const allP = v => {
+            s.hunters.forEach(h => {
+                h.present = !!v;
+                if (!v) for (const k in day().as) if (day().as[k] == h.id) delete day().as[k];
             });
             save();
             render();
-        }
-
-        function kform(pid = '', hid = '') {
-            PH = '';
-            const prePost = s.postes.find(x => x.id == pid);
-            const prePostLbl = prePost ? (prePost.numero + ' ' + prePost.nom).trim() : '';
-            const resolvedHid = hid || (pid ? (day().as[pid] || '') : '');
-            M(`<h3 class="font-extrabold text-base">Déclarer un prélèvement (${sessLabel(SESS)})</h3>
-            <label>Bague / attribution</label><select id="ksrc" class="in"><option value="A">ACCA</option><option value="O">ONF</option></select>
-            <label>Date</label><input id="kd" type="date" class="in" value="${D}">
-            <label>Espèce</label><select id="ks" class="in" onchange="$('kc').value=this.selectedOptions[0].dataset.c">${ANI.map(([a, c]) => `<option data-c="${c}">${E(a)}</option>`).join('')}</select>
-            <label>Bague</label><select id="kc" class="in"><option value="">Aucune (Sanglier)</option>${BR.map(([c, l]) => `<option value="${c}">${c} – ${E(l)}</option>`).join('')}</select>
-            <label>Numéro de bague</label><input id="kb" class="in">
-            <label>Poste</label><select id="kp" class="in"><option value="">—</option>${s.postes.map(p => { const lbl = (p.numero + ' ' + p.nom).trim(); return `<option data-pid="${E(p.id)}" ${p.id == pid || lbl == prePostLbl ? 'selected' : ''}>${E(lbl)}</option>`; }).join('')}</select>
-            <label>Tireur</label><select id="kt" class="in"><option value="">—</option>${s.hunters.map(h => `<option data-hid="${E(h.id)}" ${h.id == resolvedHid ? 'selected' : ''}>${E(hn(h))}</option>`).join('')}</select>
-            <label>Poids (kg)</label><input id="kw" type="number" class="in">
-            <label>Photo</label><input type="file" accept="image/*" onchange="photo(this,'ki')"><img id="ki" onclick="big(this.src)" class="hidden w-full h-40 object-cover rounded mt-1">
-            <div class="flex gap-2 pt-3"><button class="btn btn-soft ml-auto" onclick="closeM()">Annuler</button><button class="btn btn-accent" onclick="saveK()">Enregistrer</button></div>`);
-        }
-
-        function saveK() {
-            const sp = $('ks').value;
-            const c = sp == 'Sanglier' ? '' : $('kc').value;
-            const src = $('ksrc').value;
-            const pSel = $('kp');
-            const tSel = $('kt');
-            const pid = pSel && pSel.selectedOptions[0] ? (pSel.selectedOptions[0].dataset.pid || '') : '';
-            const hid = tSel && tSel.selectedOptions[0] ? (tSel.selectedOptions[0].dataset.hid || '') : '';
-            if (c) {
-                const f = src == 'O' ? 'o' : 'q';
-                const q = s.tags.find(x => x.c == c)[f];
-                const u = s.kills.filter(x => x.code == c && x.src == src && x.sp != 'Sanglier' && x.date >= s.season).length;
-                if (u >= q && !confirm('Quota ' + (src == 'O' ? 'ONF' : 'ACCA') + ' atteint pour ' + c + '. Continuer ?')) return;
-            }
-            if (sp == 'Sanglier') {
-                s.boarSeasonTotal = (Number(s.boarSeasonTotal) || 0) + 1;
-            }
-            s.kills.push({ id: 'k' + Date.now(), date: $('kd').value, session: SESS, src, sp, code: c, br: $('kb').value, posteId: pid, poste: pSel.value, hunterId: hid, tireur: tSel.value, w: $('kw').value, photo: PH });
-            closeM();
-            save();
-            render();
-        }
-
-        function delK(id) {
-            if (!confirm('Supprimer ce prélèvement ?')) return;
-            const target = s.kills.find(k => k && k.id == id);
-            if (target && target.sp == 'Sanglier' && (Number(s.boarSeasonTotal) || 0) > 0) {
-                s.boarSeasonTotal = Math.max(0, (Number(s.boarSeasonTotal) || 0) - 1);
-            }
-            s.kills = s.kills.filter(k => k && k.id != id);
-            save();
-            render();
-        }
-
-        const kcard = k => `<div class="card flex gap-2 items-center"><div class="flex-1"><b>${E(k.sp)}</b> <span class="text-xs px-1.5 py-0.5 rounded bg-[#eef4f0] text-[#163829]">${k.src == 'O' ? 'ONF' : 'ACCA'}</span> ${k.code ? `<span class="text-xs px-1.5 py-0.5 rounded bg-[#f3ead8] text-[#9a5b13]">${E(k.code)}${k.br ? ' n°' + E(k.br) : ''}</span>` : ''}<div class="text-xs text-slate-500">${fd(k.date)} · ${sessLabel(k.session || '1')}${k.poste ? ' · ' + E(k.poste) : ''}${k.tireur ? ' · ' + E(k.tireur) : ''}${k.w ? ' · ' + E(k.w) + ' kg' : ''}</div></div>${k.photo ? `<img src="${E(k.photo)}" onclick="big(this.src)" class="w-16 h-12 object-cover rounded">` : ''}<button onclick="delK('${E(k.id)}')">Suppr.</button></div>`;
-
-        const exp = () => {
-            const a = document.createElement('a');
-            a.href = URL.createObjectURL(new Blob([JSON.stringify(s, null, 2)], { type: 'application/json' }));
-            a.download = 'acca-mosset-' + D + '.json';
-            a.click();
         };
 
-        function imp(i) {
-            const r = new FileReader();
-            r.onload = e => {
-                try {
-                    const loaded = JSON.parse(e.target.result);
-                    s = normalizeState(loaded);
-                    save();
-                    render();
-                    alert('Importation réussie.');
-                } catch {
-                    alert('Fichier invalide.');
-                }
-            };
-            r.readAsText(i.files[0]);
-        }
+        const delH = id => {
+            if (!confirm('Supprimer ce chasseur ?')) return;
+            s.hunters = s.hunters.filter(h => h.id != id);
+            Object.values(s.battues).forEach(rec => {
+                if (!rec) return;
+                if (rec.as) for (const k in rec.as) if (rec.as[k] == id) delete rec.as[k];
+                if (rec.trackers) rec.trackers = rec.trackers.filter(t => t.hunterId != id);
+                if (rec.sessions) Object.values(rec.sessions).forEach(sess => {
+                    if (!sess) return;
+                    if (sess.as) for (const k in sess.as) if (sess.as[k] == id) delete sess.as[k];
+                    if (sess.trackers) sess.trackers = sess.trackers.filter(t => t.hunterId != id);
+                });
+            });
+            save();
+            render();
+        };
 
         $('dt').value = D;
+        if ($('ses-sel')) $('ses-sel').value = SESS;
         $('dt').onchange = e => applyDateChange(e.target.value);
-        $('ses-sel').value = SESS;
-
         injectWebManifest();
-        if (manualOfflineMode) {
-            try { db.goOffline(); } catch (e) {}
-            setFbBadge('Hors-ligne', false);
-        } else if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-            setFbBadge('Hors-ligne', false);
-        }
-        ensureDefaultAdminHashes().then(() => {
-            syncAuthGateUi();
-            initMap();
-            go('carte');
-        });
+        initMap();
+        go('carte');
+        syncAuthGateUi();
+        ensureDefaultAdminHashes();
+        setFbBadge(isOnlineNow() ? (pendingCloudPush ? 'En attente' : '● En ligne') : 'Hors-ligne', false);
     </script>
 </body>
 </html>
