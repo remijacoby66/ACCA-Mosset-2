@@ -4508,6 +4508,116 @@ const save = async (pushCloud = true, forceOverwrite = false) => {
                 </div>`;
             }
         };
+        function shareOrDownloadZoneCard(zid) {
+    const z = s.zones.find(x => x.id == zid);
+    if (!z || !Array.isArray(z.pts) || z.pts.length < 3) {
+        return alert('Zone introuvable ou tracé incomplet.');
+    }
+    selectDayZone(zid);
+    go('carte');
+    setTimeout(() => {
+        if (map) {
+            map.invalidateSize();
+            map.fitBounds(L.latLngBounds(z.pts), { padding: [24, 24] });
+        }
+    }, 80);
+
+    const w = 900, h = 620;
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+
+    ctx.fillStyle = '#eaf0ec';
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.fillStyle = '#0f2e24';
+    ctx.fillRect(0, 0, w, 72);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 24px Manrope, sans-serif';
+    ctx.fillText(`${s.name || 'ACCA MOSSET'} – ${z.nom}`, 24, 44);
+    ctx.font = 'bold 15px Manrope, sans-serif';
+    ctx.fillStyle = '#d1fae5';
+    ctx.fillText(`${fd(D)} · ${sessLabel(SESS)}`, w - 210, 43);
+
+    const mapTop = 88, mapLeft = 24, mapW = w - 48, mapH = h - 160;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(mapLeft, mapTop, mapW, mapH);
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(mapLeft, mapTop, mapW, mapH);
+
+    const zPostes = s.postes.filter(p => posteZones(p).includes(zid) && Number.isFinite(+p.lat) && Number.isFinite(+p.lng));
+    const allPts = [...z.pts, ...zPostes.map(p => [+p.lat, +p.lng])];
+    const lats = allPts.map(p => p[0]);
+    const lngs = allPts.map(p => p[1]);
+    const minLat = Math.min(...lats), maxLat = Math.max(...lats);
+    const minLng = Math.min(...lngs), maxLng = Math.max(...lngs);
+    const pad = 36;
+    const toXY = (lat, lng) => {
+        const rx = maxLng === minLng ? 0.5 : (lng - minLng) / (maxLng - minLng);
+        const ry = maxLat === minLat ? 0.5 : (maxLat - lat) / (maxLat - minLat);
+        const x = mapLeft + pad + rx * (mapW - pad * 2);
+        const y = mapTop + mapH - pad - ry * (mapH - pad * 2);
+        return [x, y];
+    };
+
+    ctx.beginPath();
+    z.pts.forEach((pt, idx) => {
+        const [x, y] = toXY(+pt[0], +pt[1]);
+        if (idx === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+    });
+    ctx.closePath();
+    ctx.fillStyle = (z.col || '#16a34a') + '33';
+    ctx.fill();
+    ctx.lineWidth = 3.5;
+    ctx.strokeStyle = z.col || '#16a34a';
+    ctx.stroke();
+
+    const a = day().as || {};
+    zPostes.forEach(p => {
+        const [x, y] = toXY(+p.lat, +p.lng);
+        const occ = !!a[p.id];
+        ctx.beginPath();
+        ctx.arc(x, y, 7, 0, Math.PI * 2);
+        ctx.fillStyle = occ ? '#ea580c' : '#16a34a';
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#ffffff';
+        ctx.stroke();
+
+        ctx.font = 'bold 12px Manrope, sans-serif';
+        ctx.fillStyle = '#10231b';
+        ctx.fillText(p.numero || '', x + 10, y + 4);
+    });
+
+    ctx.fillStyle = '#163829';
+    ctx.font = 'bold 14px Manrope, sans-serif';
+    ctx.fillText(`Postes dans la zone : ${zPostes.length} · Occupés : ${zPostes.filter(p => a[p.id]).length}`, 24, h - 28);
+
+    canvas.toBlob(async blob => {
+        if (!blob) return;
+        const fileName = `zone-${(z.nom || 'mosset').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${D}.png`;
+        const file = new File([blob], fileName, { type: 'image/png' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            try {
+                await navigator.share({
+                    title: `${z.nom} – ${fd(D)}`,
+                    text: `${s.name || 'ACCA Mosset'} – Zone ${z.nom} (${fd(D)} · ${sessLabel(SESS)})`,
+                    files: [file]
+                });
+                return;
+            } catch (e) {}
+        }
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = fileName;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+    }, 'image/png');
+}
 
         const kcard = k => `<div class="card flex gap-2 items-center">${k.photo ? `<img src="${E(k.photo)}" onclick="big(this.src)" class="w-16 h-16 object-cover rounded shrink-0">` : ''}<div class="flex-1 min-w-0"><b>${E(k.sp)}</b> ${k.code ? `(${E(k.code)})` : ''} ${k.br ? `· n°${E(k.br)}` : ''}<div class="text-xs text-slate-500">${fd(k.date)}${k.session ? ` (${sessLabel(k.session)})` : ''}${k.poste ? ` · ${E(k.poste)}` : ''}${k.tireur ? ` · ${E(k.tireur)}` : ''}${k.w ? ` · ${E(k.w)} kg` : ''}</div></div><button onclick="delK('${E(k.id)}')" class="text-xs text-slate-400 px-2 np">✕</button></div>`;
 
