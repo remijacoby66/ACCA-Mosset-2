@@ -4754,6 +4754,83 @@ function renderFieldNoteBox() {
         </div>
     `;
 }
+function enableLongPressMoveOnPosteMarker(marker, posteObj) {
+    if (!marker || !posteObj) return;
+    let pressTimer = null;
+    let dragArmed = false;
+
+    const armDrag = () => {
+        if (dragArmed) return;
+        dragArmed = true;
+        if (map && map.dragging) map.dragging.disable();
+        if (marker.dragging) {
+            marker.dragging.enable();
+        } else if (typeof marker.setLatLng === 'function' && map) {
+            const onMove = ev => {
+                if (ev && ev.latlng) {
+                    marker.setLatLng(ev.latlng);
+                    posteObj.lat = +ev.latlng.lat.toFixed(6);
+                    posteObj.lng = +ev.latlng.lng.toFixed(6);
+                }
+            };
+            const onUp = () => {
+                map.off('mousemove', onMove);
+                map.off('mouseup', onUp);
+                map.off('touchmove', onMove);
+                map.off('touchend', onUp);
+                if (map && map.dragging) map.dragging.enable();
+                dragArmed = false;
+                if (typeof save === 'function') save(true);
+                if (typeof zones === 'function') zones();
+                if (typeof render === 'function') render();
+            };
+            map.on('mousemove', onMove);
+            map.on('mouseup', onUp);
+            map.on('touchmove', onMove);
+            map.on('touchend', onUp);
+        }
+        const el = marker.getElement ? marker.getElement() : null;
+        if (el) el.style.outline = '3px solid #f59e0b';
+    };
+
+    const cancelPress = () => {
+        if (pressTimer) {
+            clearTimeout(pressTimer);
+            pressTimer = null;
+        }
+    };
+
+    marker.on('mousedown', () => {
+        cancelPress();
+        pressTimer = setTimeout(armDrag, 450);
+    });
+    marker.on('touchstart', () => {
+        cancelPress();
+        pressTimer = setTimeout(armDrag, 450);
+    });
+    marker.on('mouseup', cancelPress);
+    marker.on('touchend', cancelPress);
+    marker.on('dragstart', () => {
+        cancelPress();
+        if (map && map.dragging) map.dragging.disable();
+    });
+    marker.on('dragend', ev => {
+        cancelPress();
+        const ll = (ev && ev.target && ev.target.getLatLng) ? ev.target.getLatLng() : (marker.getLatLng ? marker.getLatLng() : null);
+        if (ll) {
+            posteObj.lat = +ll.lat.toFixed(6);
+            posteObj.lng = +ll.lng.toFixed(6);
+        }
+        if (marker.dragging) marker.dragging.disable();
+        if (map && map.dragging) map.dragging.enable();
+        const el = marker.getElement ? marker.getElement() : null;
+        if (el) el.style.outline = '';
+        dragArmed = false;
+        if (typeof save === 'function') save(true);
+        if (typeof zones === 'function') zones();
+        if (typeof render === 'function') render();
+    });
+}
         
         const kcard = k => `<div class="card flex gap-2 items-center">${k.photo ? `<img src="${E(k.photo)}" onclick="big(this.src)" class="w-16 h-16 object-cover rounded shrink-0">` : ''}<div class="flex-1 min-w-0"><b>${E(k.sp)}</b> ${k.code ? `(${E(k.code)})` : ''} ${k.br ? `· n°${E(k.br)}` : ''}<div class="text-xs text-slate-500">${fd(k.date)}${k.session ? ` (${sessLabel(k.session)})` : ''}${k.poste ? ` · ${E(k.poste)}` : ''}${k.tireur ? ` · ${E(k.tireur)}` : ''}${k.w ? ` · ${E(k.w)} kg` : ''}</div></div><button onclick="delK('${E(k.id)}')" class="text-xs text-slate-400 px-2 np">✕</button></div>`;
 
