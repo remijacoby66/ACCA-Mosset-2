@@ -4714,7 +4714,46 @@ const save = async (pushCloud = true, forceOverwrite = false) => {
         ctx.drawImage(img, x1, y1, Math.max(1, x2 - x1), Math.max(1, y2 - y1));
     })).then(finalizeImage).catch(finalizeImage);
 }
+function getFieldNoteText() {
+    const d = typeof day === 'function' ? day() : null;
+    if (d && typeof d.fieldNote === 'string') return d.fieldNote;
+    if (s && s.fieldNotes && typeof s.fieldNotes === 'object') {
+        const key = `${D || ''}_${SESS || 'AM'}`;
+        return s.fieldNotes[key] || '';
+    }
+    return '';
+}
 
+function saveFieldNoteText(val) {
+    const clean = String(val || '');
+    const d = typeof day === 'function' ? day() : null;
+    if (d && typeof d === 'object') {
+        d.fieldNote = clean;
+    } else if (s && typeof s === 'object') {
+        if (!s.fieldNotes || typeof s.fieldNotes !== 'object') s.fieldNotes = {};
+        const key = `${D || ''}_${SESS || 'AM'}`;
+        s.fieldNotes[key] = clean;
+    }
+    if (typeof save === 'function') save(true);
+}
+
+function renderFieldNoteBox() {
+    const note = getFieldNoteText();
+    return `
+        <div class="card space-y-2">
+            <div class="flex items-center justify-between gap-2">
+                <b>Édition terrain (consignes &amp; remarques)</b>
+                <span class="text-[11px] font-bold text-[#2d6a4f]">${E(sessLabel ? sessLabel(SESS) : (SESS || ''))}</span>
+            </div>
+            <textarea id="field-note-input" rows="3" class="in text-xs" placeholder="Ex. : Vent fort, poste 4 avancé de 15 m, lâcher à 8h45, chemin glissant...">${E(note)}</textarea>
+            <div class="flex items-center justify-between gap-2">
+                <span id="field-note-status" class="text-[11px] text-slate-500">Enregistré automatiquement ou via le bouton</span>
+                <button type="button" class="btn text-xs py-1.5 px-3" onclick="saveFieldNoteText(document.getElementById('field-note-input')?.value || '');const st=document.getElementById('field-note-status');if(st)st.textContent='Note enregistrée';">Enregistrer la note</button>
+            </div>
+        </div>
+    `;
+}
+        
         const kcard = k => `<div class="card flex gap-2 items-center">${k.photo ? `<img src="${E(k.photo)}" onclick="big(this.src)" class="w-16 h-16 object-cover rounded shrink-0">` : ''}<div class="flex-1 min-w-0"><b>${E(k.sp)}</b> ${k.code ? `(${E(k.code)})` : ''} ${k.br ? `· n°${E(k.br)}` : ''}<div class="text-xs text-slate-500">${fd(k.date)}${k.session ? ` (${sessLabel(k.session)})` : ''}${k.poste ? ` · ${E(k.poste)}` : ''}${k.tireur ? ` · ${E(k.tireur)}` : ''}${k.w ? ` · ${E(k.w)} kg` : ''}</div></div><button onclick="delK('${E(k.id)}')" class="text-xs text-slate-400 px-2 np">✕</button></div>`;
 
         function kform(prefPostId = '', prefHunterId = '') {
