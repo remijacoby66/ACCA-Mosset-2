@@ -4452,62 +4452,152 @@ const save = async (pushCloud = true, forceOverwrite = false) => {
                 </div>`;
             },
             regl() {
-                const start = s.season || '2026-09-13';
-                const end = s.seasonEnd || '2027-02-28';
-                const sampleSms = buildSampleHunterSms(getHunterSmsTemplate());
-                $('v-regl').innerHTML = `<div class="card space-y-2">
-                    <label>Nom de l’association</label><input class="in" value="${E(s.name)}" onchange="s.name=this.value.trim()||'ACCA MOSSET';save();render()">
-                    <div class="grid grid-cols-2 gap-2">
-                        <div><label>Saison (libellé)</label><input class="in" value="${E(s.seasonLabel || '2026-2027')}" onchange="s.seasonLabel=this.value.trim()||'2026-2027';save();render()"></div>
-                        <div><label>Seuil alerte bagues</label><input type="number" min="0" class="in" value="${E(s.bagAlertThreshold ?? 2)}" onchange="const n=parseInt(this.value,10);s.bagAlertThreshold=Number.isFinite(n)&&n>=0?n:2;save();render()"></div>
-                    </div>
-                    <div class="grid grid-cols-2 gap-2">
-                        <div><label>Début de saison</label><input type="date" class="in" value="${E(start)}" onchange="s.season=this.value;save();render()"></div>
-                        <div><label>Fin de saison</label><input type="date" class="in" value="${E(end)}" onchange="s.seasonEnd=this.value;save();render()"></div>
-                    </div>
-                    <button class="btn btn-soft w-full text-xs" onclick="go('histo')">Gérer / Clôturer la saison (Historique)</button>
-                </div>
-                <div class="card space-y-2">
-                    <div class="flex items-center justify-between gap-2">
-                        <b>Modèle SMS d’accès Chasseur</b>
-                        <button type="button" class="btn btn-soft text-xs py-1 px-2.5" onclick="resetSmsTemplateToDefault()">Réinitialiser</button>
-                    </div>
-                    <label>Lien application Chasseurs ({url})</label>
-                    <input id="sms-url-input" type="url" class="in text-xs" value="${E(getHunterAppUrl())}" oninput="saveSmsTemplateFromSettings(false)">
-                    <label>Cliquer pour insérer une variable</label>
-                    <div class="flex flex-wrap gap-1">
-                        ${['{prenom}', '{nom}', '{identifiant}', '{pin}', '{url}', '{acca}'].map(tok => `<button type="button" class="btn btn-soft py-1 px-2 text-[11px]" onclick="insertSmsVariable('${tok}')">${tok}</button>`).join('')}
-                    </div>
-                    <textarea id="sms-tpl-input" rows="5" class="in text-xs" oninput="saveSmsTemplateFromSettings(false)">${E(getHunterSmsTemplate())}</textarea>
-                    <div class="p-2.5 rounded-xl bg-[#f4f8f5] border border-[#dce6df] space-y-1">
-                        <div class="text-[11px] font-extrabold text-[#163829]">Aperçu du SMS envoyé</div>
-                        <pre id="sms-tpl-preview" class="text-xs text-slate-700 whitespace-pre-wrap font-sans m-0">${E(sampleSms)}</pre>
-                    </div>
-                    <div class="flex items-center justify-between gap-2">
-                        <span id="sms-tpl-status" class="text-xs font-extrabold text-[#1b4332]"></span>
-                        <button type="button" class="btn text-xs py-1.5 px-3 ml-auto" onclick="saveSmsTemplateFromSettings(true)">Enregistrer le modèle</button>
-                    </div>
-                </div>
-                <div class="card space-y-2">
-                    <b>Application Chasseur</b>
-                    <p class="text-xs text-slate-600">Les messages collectifs s'envoient directement sur l'application Chasseur et chaque chasseur reçoit ses notifications personnelles (poste, zone chassée, consignes) dans l'onglet en haut à droite.</p>
-                    <div class="flex gap-2">
-                        <button class="btn flex-1 text-xs" onclick="openHunterAppPreview()">Ouvrir l'App Chasseur</button>
-                        <button class="btn btn-soft flex-1 text-xs" onclick="downloadHunterAppFile()">Télécharger chasseurs.html</button>
-                    </div>
-                </div>
-                <div class="card space-y-2">
-                    <b>Synchronisation &amp; Sauvegarde</b>
-                    <div class="flex gap-2">
-                        <button class="btn flex-1 text-xs" onclick="forceSyncNow()">Synchroniser (${isOnlineNow() ? 'En ligne' : 'Hors ligne'})</button>
-                        <button class="btn btn-soft flex-1 text-xs" onclick="toggleOnlineMode()">${manualOfflineMode ? 'Repasser en ligne' : 'Mode hors ligne'}</button>
-                    </div>
-                    <button class="btn btn-soft w-full" onclick="const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(s,null,2)],{type:'application/json'}));a.download='acca-mosset-'+D+'.json';a.click()">Exporter sauvegarde (.json)</button>
-                    <label class="btn btn-soft w-full text-center cursor-pointer">Importer sauvegarde (.json)<input type="file" accept="application/json" class="hidden" onchange="const f=this.files[0];if(!f)return;const r=new FileReader();r.onload=e=>{try{const parsed=JSON.parse(e.target.result);if(!parsed||typeof parsed!=='object')return alert('Sauvegarde invalide.');s=normalizeState(parsed);setPendingFlag(true);save(true);render();zones();alert('Sauvegarde importée.');}catch(err){alert('Fichier JSON invalide.');}};r.readAsText(f)"></label>
-                    <button class="btn btn-danger w-full" onclick="if(confirm('Effacer toutes les données locales et distantes ?')){s=DEF();setPendingFlag(false);save(true);render();zones()}">Réinitialiser toutes les données</button>
-                </div>`;
-            }
-        };
+    const start = s.season || '2026-09-13';
+    const end = s.seasonEnd || '2027-02-28';
+    const sampleSms = buildSampleHunterSms(getHunterSmsTemplate());
+    const padCard = s.compactUi ? '!p-2 space-y-1.5' : 'space-y-2';
+
+    $('v-regl').innerHTML = `
+        <div class="card ${padCard}">
+            <div class="flex items-center justify-between gap-2">
+                <b>1. Général &amp; Saison</b>
+                <span class="text-[11px] font-bold text-[#2d6a4f]">${E(s.seasonLabel || '2026-2027')}</span>
+            </div>
+            <label>Nom de l’association</label>
+            <input class="in" value="${E(s.name)}" onchange="s.name=this.value.trim()||'ACCA MOSSET';save();render()">
+            <div class="grid grid-cols-2 gap-2">
+                <div><label>Saison (libellé)</label><input class="in" value="${E(s.seasonLabel || '2026-2027')}" onchange="s.seasonLabel=this.value.trim()||'2026-2027';save();render()"></div>
+                <div><label>Seuil alerte bagues</label><input type="number" min="0" class="in" value="${E(s.bagAlertThreshold ?? 2)}" onchange="const n=parseInt(this.value,10);s.bagAlertThreshold=Number.isFinite(n)&&n>=0?n:2;save();render()"></div>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+                <div><label>Début de saison</label><input type="date" class="in" value="${E(start)}" onchange="s.season=this.value;save();render()"></div>
+                <div><label>Fin de saison</label><input type="date" class="in" value="${E(end)}" onchange="s.seasonEnd=this.value;save();render()"></div>
+            </div>
+            <button type="button" class="btn btn-soft w-full text-xs" onclick="go('histo')">Gérer / Clôturer la saison (Historique)</button>
+        </div>
+
+        <div class="card ${padCard}">
+            <b>2. Affichage &amp; Confort</b>
+            <label class="flex items-center justify-between gap-2 cursor-pointer py-1">
+                <span class="text-xs font-bold text-[#163829]">Grand texte (lecture facilitée)</span>
+                <input type="checkbox" ${s.largeText ? 'checked' : ''} onchange="toggleUiPref('largeText', this.checked)">
+            </label>
+            <label class="flex items-center justify-between gap-2 cursor-pointer py-1">
+                <span class="text-xs font-bold text-[#163829]">Mode compact (cartes plus serrées)</span>
+                <input type="checkbox" ${s.compactUi ? 'checked' : ''} onchange="toggleUiPref('compactUi', this.checked)">
+            </label>
+            <label class="flex items-center justify-between gap-2 cursor-pointer py-1">
+                <span class="text-xs font-bold text-[#163829]">Verrouiller manuellement Matin / Après-midi</span>
+                <input type="checkbox" ${manualSessionLock ? 'checked' : ''} onchange="manualSessionLock=this.checked;save(false);render()">
+            </label>
+            <label class="flex items-center justify-between gap-2 cursor-pointer py-1">
+                <span class="text-xs font-bold text-[#163829]">Afficher toutes les zones sur la carte</span>
+                <input type="checkbox" ${s.showAllZones ? 'checked' : ''} onchange="s.showAllZones=this.checked;save();zones();render()">
+            </label>
+        </div>
+
+        <div class="card ${padCard}">
+            <b>3. Raccourcis rapides</b>
+            <div class="grid grid-cols-2 gap-1.5">
+                <button type="button" class="btn btn-soft text-xs py-2" onclick="go('carte')">Carte</button>
+                <button type="button" class="btn btn-soft text-xs py-2" onclick="go('equipe')">Équipe</button>
+                <button type="button" class="btn btn-soft text-xs py-2" onclick="go('gibier')">Gibier &amp; Bagues</button>
+                <button type="button" class="btn btn-soft text-xs py-2" onclick="go('histo')">Historique</button>
+            </div>
+        </div>
+
+        <div class="card ${padCard}">
+            <div class="flex items-center justify-between gap-2">
+                <b>4. Modèle SMS d’accès Chasseur</b>
+                <button type="button" class="btn btn-soft text-xs py-1 px-2.5" onclick="resetSmsTemplateToDefault()">Réinitialiser</button>
+            </div>
+            <label>Lien application Chasseurs ({url})</label>
+            <input id="sms-url-input" type="url" class="in text-xs" value="${E(getHunterAppUrl())}" oninput="saveSmsTemplateFromSettings(false)">
+            <label>Variables rapides</label>
+            <div class="flex flex-wrap gap-1">
+                ${['{prenom}', '{nom}', '{identifiant}', '{pin}', '{url}', '{acca}'].map(tok => `<button type="button" class="btn btn-soft py-1 px-2 text-[11px]" onclick="insertSmsVariable('${tok}')">${tok}</button>`).join('')}
+            </div>
+            <textarea id="sms-tpl-input" rows="4" class="in text-xs" oninput="saveSmsTemplateFromSettings(false)">${E(getHunterSmsTemplate())}</textarea>
+            <div class="p-2.5 rounded-xl bg-[#f4f8f5] border border-[#dce6df] space-y-1">
+                <div class="text-[11px] font-extrabold text-[#163829]">Aperçu du message</div>
+                <pre id="sms-tpl-preview" class="text-xs text-slate-700 whitespace-pre-wrap font-sans m-0">${E(sampleSms)}</pre>
+            </div>
+            <div class="flex items-center justify-between gap-2">
+                <span id="sms-tpl-status" class="text-xs font-extrabold text-[#1b4332]"></span>
+                <button type="button" class="btn text-xs py-1.5 px-3 ml-auto" onclick="saveSmsTemplateFromSettings(true)">Enregistrer</button>
+            </div>
+        </div>
+
+        <div class="card ${padCard}">
+            <b>5. Application Chasseur</b>
+            <div class="flex gap-2">
+                <button type="button" class="btn flex-1 text-xs" onclick="openHunterAppPreview()">Ouvrir l'App Chasseur</button>
+                <button type="button" class="btn btn-soft flex-1 text-xs" onclick="downloadHunterAppFile()">Télécharger chasseurs.html</button>
+            </div>
+        </div>
+
+        <div class="card ${padCard}">
+            <b>6. Données, Sauvegarde &amp; Système</b>
+            <div class="text-[11px] text-slate-500">
+                Local : <b>${s.zones.length}</b> zone(s) · <b>${s.postes.length}</b> poste(s) · <b>${s.hunters.length}</b> chasseur(s) · <b>${s.kills.length}</b> prélèvement(s)
+            </div>
+            <div class="flex gap-2">
+                <button type="button" class="btn flex-1 text-xs" onclick="forceSyncNow()">Synchroniser (${isOnlineNow() ? 'En ligne' : 'Hors ligne'})</button>
+                <button type="button" class="btn btn-soft flex-1 text-xs" onclick="toggleOnlineMode()">${manualOfflineMode ? 'Repasser en ligne' : 'Mode hors ligne'}</button>
+            </div>
+            <button type="button" class="btn btn-soft w-full text-xs" onclick="const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(s,null,2)],{type:'application/json'}));a.download='acca-mosset-'+D+'.json';a.click()">Exporter sauvegarde (.json)</button>
+            <label class="btn btn-soft w-full text-center cursor-pointer text-xs">Importer sauvegarde (.json)<input type="file" accept="application/json" class="hidden" onchange="const f=this.files[0];if(!f)return;const r=new FileReader();r.onload=e=>{try{const parsed=JSON.parse(e.target.result);if(!parsed||typeof parsed!=='object')return alert('Sauvegarde invalide.');s=normalizeState(parsed);setPendingFlag(true);save(true);render();zones();alert('Sauvegarde importée.');}catch(err){alert('Fichier JSON invalide.');}};r.readAsText(f)"></label>
+            <div class="grid grid-cols-2 gap-1.5">
+                <button type="button" class="btn btn-soft text-xs py-1.5" onclick="copyAppLink()">Copier lien appli</button>
+                <button type="button" class="btn btn-soft text-xs py-1.5" onclick="clearUiCacheOnly()">Nettoyer affichage</button>
+            </div>
+            <button type="button" class="btn btn-soft w-full text-xs" onclick="showAppAboutModal()">À propos &amp; Aide</button>
+            <button type="button" class="btn btn-danger w-full text-xs" onclick="if(confirm('Effacer toutes les données locales et distantes ?')){s=DEF();setPendingFlag(false);save(true);render();zones()}">Réinitialiser toutes les données</button>
+        </div>
+    `;
+}        
+ function applyUiSettings() {
+    document.body.style.fontSize = s.largeText ? '16px' : '';
+}
+
+function toggleUiPref(key, enabled) {
+    s[key] = !!enabled;
+    applyUiSettings();
+    save(true);
+    render();
+}
+
+function copyAppLink() {
+    const url = window.location.href.split('#')[0];
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(() => alert('Lien copié : ' + url)).catch(() => prompt('Copiez ce lien :', url));
+    } else {
+        prompt('Copiez ce lien :', url);
+    }
+}
+
+function clearUiCacheOnly() {
+    if (!confirm("Réinitialiser uniquement les préférences d'affichage et filtres locaux (sans effacer vos données) ?")) return;
+    eqFilter = '';
+    postFilter = 'all';
+    manualSessionLock = false;
+    s.largeText = false;
+    s.compactUi = false;
+    applyUiSettings();
+    save(false);
+    render();
+    alert("Affichage réinitialisé.");
+}
+
+function showAppAboutModal() {
+    M(`<h3 class="font-extrabold text-base text-[#10231b]">À propos – ${E(s.name || 'ACCA MOSSET')}</h3>
+    <div class="mt-2 p-3 rounded-2xl bg-[#f4f8f5] border border-[#dce6df] space-y-1.5 text-xs">
+        <div><b>Saison :</b> ${E(s.seasonLabel || '2026-2027')} (${fd(s.season)} – ${fd(s.seasonEnd)})</div>
+        <div><b>Zones :</b> ${s.zones.length} · <b>Postes :</b> ${s.postes.length} · <b>Chasseurs :</b> ${s.hunters.length}</div>
+        <div><b>Conseil :</b> utilisez un seul appareil connecté sur le compte admin à la fois et exportez en <b>.json</b> après vos mises à jour.</div>
+    </div>
+    <div class="flex gap-2 pt-3"><button type="button" class="btn btn-soft ml-auto" onclick="closeM()">Fermer</button></div>`);
+}       
 
         const kcard = k => `<div class="card flex gap-2 items-center">${k.photo ? `<img src="${E(k.photo)}" onclick="big(this.src)" class="w-16 h-16 object-cover rounded shrink-0">` : ''}<div class="flex-1 min-w-0"><b>${E(k.sp)}</b> ${k.code ? `(${E(k.code)})` : ''} ${k.br ? `· n°${E(k.br)}` : ''}<div class="text-xs text-slate-500">${fd(k.date)}${k.session ? ` (${sessLabel(k.session)})` : ''}${k.poste ? ` · ${E(k.poste)}` : ''}${k.tireur ? ` · ${E(k.tireur)}` : ''}${k.w ? ` · ${E(k.w)} kg` : ''}</div></div><button onclick="delK('${E(k.id)}')" class="text-xs text-slate-400 px-2 np">✕</button></div>`;
 
