@@ -4523,101 +4523,196 @@ const save = async (pushCloud = true, forceOverwrite = false) => {
         }
     }, 80);
 
-    const w = 900, h = 620;
+    const w = 900, h = 640;
     const canvas = document.createElement('canvas');
     canvas.width = w;
     canvas.height = h;
     const ctx = canvas.getContext('2d');
 
-    ctx.fillStyle = '#eaf0ec';
-    ctx.fillRect(0, 0, w, h);
-
-    ctx.fillStyle = '#0f2e24';
-    ctx.fillRect(0, 0, w, 72);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 24px Manrope, sans-serif';
-    ctx.fillText(`${s.name || 'ACCA MOSSET'} – ${z.nom}`, 24, 44);
-    ctx.font = 'bold 15px Manrope, sans-serif';
-    ctx.fillStyle = '#d1fae5';
-    ctx.fillText(`${fd(D)} · ${sessLabel(SESS)}`, w - 210, 43);
-
-    const mapTop = 88, mapLeft = 24, mapW = w - 48, mapH = h - 160;
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(mapLeft, mapTop, mapW, mapH);
-    ctx.strokeStyle = '#cbd5e1';
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(mapLeft, mapTop, mapW, mapH);
-
+    const mapTop = 84, mapLeft = 24, mapW = w - 48, mapH = h - 152;
     const zPostes = s.postes.filter(p => posteZones(p).includes(zid) && Number.isFinite(+p.lat) && Number.isFinite(+p.lng));
     const allPts = [...z.pts, ...zPostes.map(p => [+p.lat, +p.lng])];
     const lats = allPts.map(p => p[0]);
     const lngs = allPts.map(p => p[1]);
     const minLat = Math.min(...lats), maxLat = Math.max(...lats);
     const minLng = Math.min(...lngs), maxLng = Math.max(...lngs);
-    const pad = 36;
+
+    const latSpan = Math.max(0.002, (maxLat - minLat) * 1.25);
+    const lngSpan = Math.max(0.003, (maxLng - minLng) * 1.25);
+    const centerLat = (minLat + maxLat) / 2;
+    const centerLng = (minLng + maxLng) / 2;
+    const viewMinLat = centerLat - latSpan / 2;
+    const viewMaxLat = centerLat + latSpan / 2;
+    const viewMinLng = centerLng - lngSpan / 2;
+    const viewMaxLng = centerLng + lngSpan / 2;
+
     const toXY = (lat, lng) => {
-        const rx = maxLng === minLng ? 0.5 : (lng - minLng) / (maxLng - minLng);
-        const ry = maxLat === minLat ? 0.5 : (maxLat - lat) / (maxLat - minLat);
-        const x = mapLeft + pad + rx * (mapW - pad * 2);
-        const y = mapTop + mapH - pad - ry * (mapH - pad * 2);
-        return [x, y];
+        const rx = (lng - viewMinLng) / Math.max(1e-9, viewMaxLng - viewMinLng);
+        const ry = (lat - viewMinLat) / Math.max(1e-9, viewMaxLat - viewMinLat);
+        return [mapLeft + rx * mapW, mapTop + mapH - ry * mapH];
     };
 
-    ctx.beginPath();
-    z.pts.forEach((pt, idx) => {
-        const [x, y] = toXY(+pt[0], +pt[1]);
-        if (idx === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-    });
-    ctx.closePath();
-    ctx.fillStyle = (z.col || '#16a34a') + '33';
-    ctx.fill();
-    ctx.lineWidth = 3.5;
-    ctx.strokeStyle = z.col || '#16a34a';
-    ctx.stroke();
+    const lon2tile = (lon, zoom) => Math.floor(((lon + 180) / 360) * Math.pow(2, zoom));
+    const lat2tile = (lat, zoom) => {
+        const rad = (lat * Math.PI) / 180;
+        return Math.floor(((1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2) * Math.pow(2, zoom));
+    };
+    const tile2lon = (x, zoom) => (x / Math.pow(2, zoom)) * 360 - 180;
+    const tile2lat = (y, zoom) => {
+        const n = Math.PI - (2 * Math.PI * y) / Math.pow(2, zoom);
+        return (180 / Math.PI) * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)));
+    };
 
-    const a = day().as || {};
-    zPostes.forEach(p => {
-        const [x, y] = toXY(+p.lat, +p.lng);
-        const occ = !!a[p.id];
+    let zoom = 15;
+    for (let zTry = 17; zTry >= 11; zTry--) {
+        const txCount = Math.abs(lon2tile(viewMaxLng, zTry) - lon2tile(viewMinLng, zTry)) + 1;
+        const tyCount = Math.abs(lat2tile(viewMinLat, zTry) - lat2tile(viewMaxLat, zTry)) + 1;
+        if (txCount <= 5 && tyCount <= 5) {
+            zoom = zTry;
+            break;
+        }
+    }
+
+    const xMin = lon2tile(viewMinLng, zoom);
+    const xMax = lon2tile(viewMaxLng, zoom);
+    const yMin = lat2tile(viewMaxLat, zoom);
+    const yMax = lat2tile(viewMinLat, zoom);
+
+    const isSatelliteMode = typeof curBaseLayer !== 'undefined' && /sat|hyb|esri|google/i.test(String(curBaseLayer || ''));
+    const tileUrlsFor = (tx, ty, zLvl) => [
+        `https://mt1.google.com/vt/lyrs=${isSatelliteMode ? 'y' : 's'}&x=${tx}&y=${ty}&z=${zLvl}`,
+        `https://mt0.google.com/vt/lyrs=y&x=${tx}&y=${ty}&z=${zLvl}`,
+        `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${zLvl}/${ty}/${tx}`
+    ];
+
+    const loadTileImage = (tx, ty, zLvl) => new Promise(resolve => {
+        const urls = tileUrlsFor(tx, ty, zLvl);
+        let idx = 0;
+        const tryNext = () => {
+            if (idx >= urls.length) return resolve(null);
+            const img = new Image();
+            img.crossOrigin = 'anonymous';
+            img.onload = () => resolve(img);
+            img.onerror = () => {
+                idx += 1;
+                tryNext();
+            };
+            img.src = urls[idx];
+        };
+        tryNext();
+    });
+
+    const finalizeImage = () => {
         ctx.beginPath();
-        ctx.arc(x, y, 7, 0, Math.PI * 2);
-        ctx.fillStyle = occ ? '#ea580c' : '#16a34a';
+        z.pts.forEach((pt, i) => {
+            const [px, py] = toXY(+pt[0], +pt[1]);
+            if (i === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+        });
+        ctx.closePath();
+        ctx.fillStyle = (z.col || '#22c55e') + '2b';
         ctx.fill();
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = '#fde047';
         ctx.stroke();
 
-        ctx.font = 'bold 12px Manrope, sans-serif';
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = z.col || '#16a34a';
+        ctx.stroke();
+
+        const a = day().as || {};
+        zPostes.forEach(p => {
+            const [px, py] = toXY(+p.lat, +p.lng);
+            if (px < mapLeft - 20 || px > mapLeft + mapW + 20 || py < mapTop - 20 || py > mapTop + mapH + 20) return;
+            const occ = !!a[p.id];
+            ctx.beginPath();
+            ctx.arc(px, py, 8, 0, Math.PI * 2);
+            ctx.fillStyle = occ ? '#f97316' : '#16a34a';
+            ctx.fill();
+            ctx.lineWidth = 2.5;
+            ctx.strokeStyle = '#ffffff';
+            ctx.stroke();
+
+            const label = String(p.numero || p.nom || '');
+            if (label) {
+                ctx.font = 'bold 13px Manrope, sans-serif';
+                ctx.lineWidth = 4;
+                ctx.strokeStyle = 'rgba(15, 23, 42, 0.85)';
+                ctx.strokeText(label, px + 11, py + 4);
+                ctx.fillStyle = '#ffffff';
+                ctx.fillText(label, px + 11, py + 4);
+            }
+        });
+
+        ctx.restore();
+
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(mapLeft, mapTop, mapW, mapH);
+
+        ctx.fillStyle = '#0f2e24';
+        ctx.fillRect(0, 0, w, 72);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 23px Manrope, sans-serif';
+        ctx.fillText(`${s.name || 'ACCA MOSSET'} – ${z.nom}`, 24, 44);
+        ctx.font = 'bold 14px Manrope, sans-serif';
+        ctx.fillStyle = '#d1fae5';
+        ctx.fillText(`${fd(D)} · ${sessLabel(SESS)}`, w - 220, 43);
+
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(0, h - 56, w, 56);
         ctx.fillStyle = '#10231b';
-        ctx.fillText(p.numero || '', x + 10, y + 4);
-    });
+        ctx.font = 'bold 14px Manrope, sans-serif';
+        ctx.fillText(`Vue satellite/hybride · Postes : ${zPostes.length} · Occupés : ${zPostes.filter(p => a[p.id]).length}`, 24, h - 22);
 
-    ctx.fillStyle = '#163829';
-    ctx.font = 'bold 14px Manrope, sans-serif';
-    ctx.fillText(`Postes dans la zone : ${zPostes.length} · Occupés : ${zPostes.filter(p => a[p.id]).length}`, 24, h - 28);
+        canvas.toBlob(async blob => {
+            if (!blob) return;
+            const fileName = `zone-${(z.nom || 'mosset').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${D}.png`;
+            const file = new File([blob], fileName, { type: 'image/png' });
+            if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                try {
+                    await navigator.share({
+                        title: `${z.nom} – ${fd(D)}`,
+                        text: `${s.name || 'ACCA Mosset'} – Zone ${z.nom} (${fd(D)} · ${sessLabel(SESS)})`,
+                        files: [file]
+                    });
+                    return;
+                } catch (e) {}
+            }
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = fileName;
+            link.click();
+            setTimeout(() => URL.revokeObjectURL(url), 2000);
+        }, 'image/png');
+    };
 
-    canvas.toBlob(async blob => {
-        if (!blob) return;
-        const fileName = `zone-${(z.nom || 'mosset').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${D}.png`;
-        const file = new File([blob], fileName, { type: 'image/png' });
-        if (navigator.canShare && navigator.canShare({ files: [file] })) {
-            try {
-                await navigator.share({
-                    title: `${z.nom} – ${fd(D)}`,
-                    text: `${s.name || 'ACCA Mosset'} – Zone ${z.nom} (${fd(D)} · ${sessLabel(SESS)})`,
-                    files: [file]
-                });
-                return;
-            } catch (e) {}
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(mapLeft, mapTop, mapW, mapH);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(mapLeft, mapTop, mapW, mapH);
+    ctx.clip();
+
+    const jobs = [];
+    for (let tx = xMin; tx <= xMax; tx++) {
+        for (let ty = yMin; ty <= yMax; ty++) {
+            jobs.push({ tx, ty });
         }
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = fileName;
-        link.click();
-        setTimeout(() => URL.revokeObjectURL(url), 2000);
-    }, 'image/png');
+    }
+
+    Promise.all(jobs.map(async ({ tx, ty }) => {
+        const img = await loadTileImage(tx, ty, zoom);
+        if (!img) return;
+        const tWest = tile2lon(tx, zoom);
+        const tEast = tile2lon(tx + 1, zoom);
+        const tNorth = tile2lat(ty, zoom);
+        const tSouth = tile2lat(ty + 1, zoom);
+        const [x1, y1] = toXY(tNorth, tWest);
+        const [x2, y2] = toXY(tSouth, tEast);
+        ctx.drawImage(img, x1, y1, Math.max(1, x2 - x1), Math.max(1, y2 - y1));
+    })).then(finalizeImage).catch(finalizeImage);
 }
 
         const kcard = k => `<div class="card flex gap-2 items-center">${k.photo ? `<img src="${E(k.photo)}" onclick="big(this.src)" class="w-16 h-16 object-cover rounded shrink-0">` : ''}<div class="flex-1 min-w-0"><b>${E(k.sp)}</b> ${k.code ? `(${E(k.code)})` : ''} ${k.br ? `· n°${E(k.br)}` : ''}<div class="text-xs text-slate-500">${fd(k.date)}${k.session ? ` (${sessLabel(k.session)})` : ''}${k.poste ? ` · ${E(k.poste)}` : ''}${k.tireur ? ` · ${E(k.tireur)}` : ''}${k.w ? ` · ${E(k.w)} kg` : ''}</div></div><button onclick="delK('${E(k.id)}')" class="text-xs text-slate-400 px-2 np">✕</button></div>`;
