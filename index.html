@@ -4106,7 +4106,8 @@ const save = async (pushCloud = true, forceOverwrite = false) => {
                             </div>`;
                         }).join('')}
                     </div>
-                <button class="btn btn-accent w-full np" onclick="kform()">Déclarer un prélèvement</button>`;
+                <button class="btn btn-accent w-full np" onclick="kform()">Déclarer un prélèvement</button>
+               ${renderFieldNoteBox()} `;
             },
             equipe() {
                 PH = '';
