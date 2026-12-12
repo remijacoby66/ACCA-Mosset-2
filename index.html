@@ -2995,12 +2995,16 @@ const save = async (pushCloud = true, forceOverwrite = false) => {
                 const pk = postKillsToday(p.id, hid);
                 const kTag = pk.length ? ` · ${pk.map(x => E(x.sp)).join(', ')}` : '';
                 const bg = pk.length ? '#dc2626' : (h ? '#ea580c' : '#16a34a');
-                L.marker([p.lat, p.lng], {
-                    icon: L.divIcon({
-                        className: 'lf', iconSize: [0, 0],
-                        html: `<div class="pm"><b style="background:${bg}">${E(p.numero)}${p.photo ? ' · photo' : ''}</b>${(h || pk.length) ? `<i>${h ? E(hn(h)) : ''}${kTag}</i>` : ''}</div>`
-                    })
-                }).on('click', () => pform(p.id)).addTo(ML);
+                const mk = L.marker([p.lat, p.lng], {
+    icon: L.divIcon({
+        className: 'lf', iconSize: [0, 0],
+        html: `<div class="pm"><b style="background:${bg}">...`
+    })
+});
+mk.on('click', () => pform(p.id));
+mk.addTo(ML);
+enableLongPressMoveOnPosteMarker(mk, p);
+                
             });
         }
 
