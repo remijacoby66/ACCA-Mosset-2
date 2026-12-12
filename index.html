@@ -2791,20 +2791,25 @@ const save = async (pushCloud = true, forceOverwrite = false) => {
         }
 
         function editTrackerModal(tid) {
-            const b = day();
-            const tr = (b.trackers || []).find(x => x.id == tid);
-            if (!tr) return;
-            const h = H(tr.hunterId);
-            M(`<h3 class="font-extrabold text-base">Traqueur : ${E(hn(h) || 'Traqueur')}</h3>
-            <p class="text-xs text-slate-500">Session : <b>${sessLabel(SESS)}</b></p>
-            <label>Rayon (mètres)</label>
-            <input id="et-r" type="number" min="20" max="2000" step="10" class="in" value="${E(tr.radius || 150)}">
-            <div class="flex gap-2 pt-3">
-                <button class="btn btn-danger text-xs" onclick="removeTracker('${E(tid)}')">Retirer</button>
-                <button class="btn btn-soft ml-auto" onclick="closeM()">Annuler</button>
-                <button class="btn" onclick="saveTrackerRadius('${E(tid)}')">Enregistrer</button>
-            </div>`);
-        }
+    const b = day();
+    const tr = (b.trackers || []).find(x => x.id == tid);
+    if (!tr) return;
+    const h = H(tr.hunterId);
+    const hid = tr.hunterId || '';
+    M(`<h3 class="font-extrabold text-base">Traqueur : ${E(hn(h) || 'Traqueur')}</h3>
+    <p class="text-xs text-slate-500">Session : <b>${sessLabel(SESS)}</b></p>
+    <div class="mt-2 p-2.5 rounded-xl bg-[#f4f8f5] border border-[#dce6df] flex items-center justify-between gap-2">
+        <span class="text-xs font-extrabold text-[#163829]">Prélèvement du ${fd(D)}</span>
+        <button type="button" class="btn btn-accent text-xs py-1 px-2.5" onclick="closeM();kform('', '${E(hid)}')">+ Prélèvement</button>
+    </div>
+    <label>Rayon (mètres)</label>
+    <input id="et-r" type="number" min="20" max="2000" step="10" class="in" value="${E(tr.radius || 150)}">
+    <div class="flex gap-2 pt-3">
+        <button class="btn btn-danger text-xs" onclick="removeTracker('${E(tid)}')">Retirer</button>
+        <button class="btn btn-soft ml-auto" onclick="closeM()">Annuler</button>
+        <button class="btn" onclick="saveTrackerRadius('${E(tid)}')">Enregistrer</button>
+    </div>`);
+}
 
         function saveTrackerRadius(tid) {
             const b = day();
