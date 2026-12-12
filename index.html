@@ -2263,29 +2263,47 @@ renderPersonalNotifications();
             } catch (e) {}
         };
 
-        const save = (pushCloud = true) => {
-            try {
-                localStorage.setItem(K, JSON.stringify(s));
-            } catch (e) {
-                alert('Mémoire pleine : faites une sauvegarde (Réglages) puis supprimez des photos.');
+        function hasMeaningfulData(obj) {
+    if (!obj || typeof obj !== 'object') return false;
+    return (
+        (Array.isArray(obj.hunters) && obj.hunters.length > 0) ||
+        (Array.isArray(obj.postes) && obj.postes.length > 0) ||
+        (Array.isArray(obj.zones) && obj.zones.length > 0) ||
+        (Array.isArray(obj.kills) && obj.kills.length > 0) ||
+        (obj.battues && typeof obj.battues === 'object' && Object.keys(obj.battues).length > 0)
+    );
+}
+
+const save = async (pushCloud = true, forceOverwrite = false) => {
+    try {
+        localStorage.setItem(K, JSON.stringify(s));
+    } catch (e) {
+        alert('Mémoire pleine : faites une sauvegarde (Réglages) puis supprimez des photos.');
+    }
+    if (!pushCloud || fbApplying) return;
+
+    setPendingFlag(true);
+    if (!initialRemoteDone && !forceOverwrite) return;
+    if (!isOnlineNow()) {
+        setFbBadge('Hors-ligne', false);
+        return;
+    }
+
+    try {
+        if (!forceOverwrite && !hasMeaningfulData(s)) {
+            const snap = await fbRef.once('value');
+            if (hasMeaningfulData(snap.val())) {
+                return;
             }
-            if (pushCloud && !fbApplying) {
-                setPendingFlag(true);
-                if (!isOnlineNow()) {
-                    setFbBadge('Hors-ligne', false);
-                    return;
-                }
-                setFbBadge('Synchro...', false);
-                fbRef.set(s)
-                    .then(() => {
-                        setPendingFlag(false);
-                        setFbBadge('● En ligne', false);
-                    })
-                    .catch(() => {
-                        setFbBadge('Hors-ligne', false);
-                    });
-            }
-        };
+        }
+        setFbBadge('Synchro...', false);
+        await fbRef.update(s);
+        setPendingFlag(false);
+        setFbBadge('● En ligne', false);
+    } catch (e) {
+        setFbBadge('Hors-ligne', false);
+    }
+};
 
         function forceSyncNow() {
             if (manualOfflineMode) {
