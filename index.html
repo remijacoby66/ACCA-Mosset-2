@@ -3979,6 +3979,7 @@ const save = async (pushCloud = true, forceOverwrite = false) => {
                         <div class="flex flex-wrap gap-1.5">
                             <button class="btn ${day().zoneId == z.id ? 'btn-accent' : ''} text-xs py-1.5 px-2.5" onclick="selectDayZone('${E(z.id)}')">${day().zoneId == z.id ? 'Sélectionnée' : 'Choisir'}</button>
                             <button class="btn btn-soft text-xs py-1.5 px-2.5" onclick="startEditZone('${E(z.id)}')">Modifier tracé</button>
+                            <button class="btn btn-soft text-xs py-1.5 px-2.5" onclick="shareOrDownloadZoneCard('${E(z.id)}')">Partager / Image</button>
                             <button class="btn btn-soft text-xs py-1.5 px-2.5" onclick="go('carte');setTimeout(()=>{if(map){const zObj=s.zones.find(x=>x.id=='${E(z.id)}');if(zObj&&zObj.pts&&zObj.pts.length){map.invalidateSize();map.fitBounds(L.latLngBounds(zObj.pts),{padding:[20,20]})}}},100)">Carte</button>
                         </div>
                     </div>`).join('') : '<p class="text-center text-slate-500 p-4">Aucune zone.</p>');
