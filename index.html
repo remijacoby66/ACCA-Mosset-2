@@ -2258,6 +2258,15 @@ renderTeamCards();
                 communeLabel: 'Mosset (66500)',
                 hunterAlerts: [],
                 hunterNotifications: {},
+                keepScreenAwake: false,
+                confirmBeforeDelete: true,
+                readOnlyMode: false,
+                remindUnackedBeforeSave: true,
+                adminAutoLockMinutes: 0,
+                preferredSessionMode: 'auto',
+                preferredInviteChannel: 'sms',
+                collectiveMsgTemplate: "⚠️ RAPPEL CONSIGNES DE SÉCURITÉ – {acca} ({date} · {seance})\nZone / Secteur : {zone}\nConsignes : {consignes}",
+                bilanMsgTemplate: "📋 BILAN BATTUE – {acca} ({date} · {seance})\nZone : {zone}\nPrésents : {presents} · Postes occupés : {postes}\nPrélèvements : {prelevements}\nIncidents : {incidents}",
                 postes: [
                     P(1, 'Col de Jau', 42.6882, 2.3174),
                     P(2, 'Forêt de Cobazet', 42.6775, 2.3320),
@@ -2327,6 +2336,15 @@ renderTeamCards();
             base.communeLabel = String(base.communeLabel || '').trim() || 'Mosset (66500)';
             if (!Array.isArray(base.hunterAlerts)) base.hunterAlerts = [];
             if (!base.hunterNotifications || typeof base.hunterNotifications !== 'object') base.hunterNotifications = {};
+            if (base.keepScreenAwake === undefined) base.keepScreenAwake = false;
+            if (base.confirmBeforeDelete === undefined) base.confirmBeforeDelete = true;
+            if (base.readOnlyMode === undefined) base.readOnlyMode = false;
+            if (base.remindUnackedBeforeSave === undefined) base.remindUnackedBeforeSave = true;
+            base.adminAutoLockMinutes = parseInt(base.adminAutoLockMinutes, 10) || 0;
+            if (!['auto', '1', '2'].includes(base.preferredSessionMode)) base.preferredSessionMode = 'auto';
+            if (!['sms', 'whatsapp', 'mail'].includes(base.preferredInviteChannel)) base.preferredInviteChannel = 'sms';
+            base.collectiveMsgTemplate = String(base.collectiveMsgTemplate || '').trim() || "⚠️ RAPPEL CONSIGNES DE SÉCURITÉ – {acca} ({date} · {seance})\nZone / Secteur : {zone}\nConsignes : {consignes}";
+            base.bilanMsgTemplate = String(base.bilanMsgTemplate || '').trim() || "📋 BILAN BATTUE – {acca} ({date} · {seance})\nZone : {zone}\nPrésents : {presents} · Postes occupés : {postes}\nPrélèvements : {prelevements}\nIncidents : {incidents}";
             const thr = parseInt(base.bagAlertThreshold, 10);
             base.bagAlertThreshold = Number.isFinite(thr) && thr >= 0 ? thr : 2;
             if (!Array.isArray(base.archivedSeasons)) base.archivedSeasons = [];
@@ -5522,101 +5540,168 @@ renderTeamCards();
                         const editingAcc = editingAdminId ? s.admins.find(a => a.id === editingAdminId) : null;
                         inner.innerHTML = `
                         <div class="flex items-center justify-between gap-2">
-                            <div class="text-xs text-slate-600">Connecté : <b>${curAcc ? E(`${curAcc.prenom} ${curAcc.nom}`) : 'Administrateur'}</b></div>
-                            <button type="button" onclick="logoutAdmin()" class="btn btn-soft text-xs py-1 px-2.5">Se déconnecter</button>
+                            <div>
+                                <div class="text-[11px] font-extrabold text-[#2d6a4f]">ESPACE ADMINISTRATEUR</div>
+                                <h2 class="font-extrabold text-base text-[#10231b]">Mon compte &amp; Équipe admin</h2>
+                            </div>
+                            <button type="button" onclick="logoutAdmin()" class="btn btn-soft text-xs py-1.5 px-2.5">Se déconnecter</button>
                         </div>
                         ${accountNotice ? `<div class="p-2.5 rounded-xl bg-[#eef7f1] border border-[#1b4332]/30 text-xs font-extrabold text-[#163829]">${E(accountNotice)}</div>` : ''}
-                        ${curAcc ? `<form onsubmit="saveCurrentAccountProfile(event)" class="space-y-2">
-                            <div class="grid grid-cols-2 gap-2">
-                                <div><label>Prénom</label><input id="acc-pre" class="in" value="${E(curAcc.prenom)}"></div>
-                                <div><label>Nom</label><input id="acc-nom" class="in" value="${E(curAcc.nom)}"></div>
+
+                        <details class="card" open>
+                            <summary class="flex items-center justify-between font-extrabold text-sm text-[#10231b]">
+                                <span>👤 Profil &amp; Connexion rapide</span>
+                                <span class="text-[11px] font-bold text-[#2d6a4f]">${curAcc ? E(curAcc.prenom + ' ' + curAcc.nom) : 'Ouvrir'}</span>
+                            </summary>
+                            <div class="pt-2.5 space-y-2.5">
+                                ${curAcc ? `<form onsubmit="saveCurrentAccountProfile(event)" class="space-y-2">
+                                    <div class="grid grid-cols-2 gap-2">
+                                        <div><label>Prénom</label><input id="acc-pre" class="in" value="${E(curAcc.prenom)}"></div>
+                                        <div><label>Nom</label><input id="acc-nom" class="in" value="${E(curAcc.nom)}"></div>
+                                    </div>
+                                    <div class="grid grid-cols-2 gap-2">
+                                        <div><label>Identifiant</label><input id="acc-login" class="in" value="${E(curAcc.identifiant)}" autocapitalize="none" autocorrect="off" oninput="this.value=toCleanLogin(this.value)"></div>
+                                        <div><label>Téléphone</label><input id="acc-tel" type="tel" class="in" value="${E(curAcc.telephone || '')}" placeholder="Ex. 06 12 34 56 78"></div>
+                                    </div>
+                                    <div><label>Adresse mail</label><input id="acc-mail" type="email" class="in" value="${E(curAcc.email)}"></div>
+                                    <div class="pt-2 border-t border-[#e2eae4] space-y-2">
+                                        <div class="text-xs font-extrabold text-[#163829]">Changer / personnaliser mon mot de passe</div>
+                                        <div class="grid grid-cols-2 gap-2">
+                                            <div><label>Nouveau mot de passe</label><input id="acc-new-pass" type="password" class="in" placeholder="6 caractères min."></div>
+                                            <div><label>Confirmer le mot de passe</label><input id="acc-conf-pass" type="password" class="in" placeholder="Répéter le mot de passe"></div>
+                                        </div>
+                                    </div>
+                                    <button type="submit" class="btn w-full">Enregistrer mon compte</button>
+                                </form>
+                                <div class="pt-2 border-t border-[#e2eae4] flex items-center justify-between gap-2 text-xs">
+                                    <div>
+                                        <div class="font-extrabold text-[#163829]">Face ID / Empreinte sur cet appareil</div>
+                                        <div class="text-slate-500">${curBio ? `Activé (${E(curBio.enrolledAt || 'enregistré')})` : (bioSupported ? 'Non activé sur ce téléphone' : 'Non disponible (HTTPS requis)')}</div>
+                                    </div>
+                                    <div class="flex gap-1.5 shrink-0">
+                                        ${bioSupported ? `<button type="button" class="btn btn-soft text-xs py-1 px-2.5" onclick="enrollAdminBiometric('${E(curAcc.id)}')">${curBio ? 'Renouveler' : 'Activer'}</button>` : ''}
+                                        ${curBio ? `<button type="button" class="btn btn-soft text-xs py-1 px-2.5 text-[#9f2a2a]" onclick="revokeAdminBiometric('${E(curAcc.id)}')">Désactiver</button>` : ''}
+                                    </div>
+                                </div>` : ''}
                             </div>
-                            <div class="grid grid-cols-2 gap-2">
-                                <div><label>Identifiant</label><input id="acc-login" class="in" value="${E(curAcc.identifiant)}" autocapitalize="none" autocorrect="off" oninput="this.value=toCleanLogin(this.value)"></div>
-                                <div><label>Téléphone</label><input id="acc-tel" type="tel" class="in" value="${E(curAcc.telephone || '')}" placeholder="Ex. 06 12 34 56 78"></div>
-                            </div>
-                            <div><label>Adresse mail</label><input id="acc-mail" type="email" class="in" value="${E(curAcc.email)}"></div>
-                            <div class="pt-2 border-t border-[#e2eae4] space-y-2">
-                                <div class="text-xs font-extrabold text-[#163829]">Changer / personnaliser mon mot de passe</div>
-                                <div class="grid grid-cols-2 gap-2">
-                                    <div><label>Nouveau mot de passe</label><input id="acc-new-pass" type="password" class="in" placeholder="6 caractères min."></div>
-                                    <div><label>Confirmer le mot de passe</label><input id="acc-conf-pass" type="password" class="in" placeholder="Répéter le mot de passe"></div>
+                        </details>
+
+                        <details class="card">
+                            <summary class="flex items-center justify-between font-extrabold text-sm text-[#10231b]">
+                                <span>🔐 Sécurité du compte &amp; Verrouillage</span>
+                                <span class="text-[11px] font-bold text-[#2d6a4f]">Ouvrir</span>
+                            </summary>
+                            <div class="pt-2.5 space-y-2 text-xs">
+                                <div>
+                                    <label>Verrouillage automatique du compte</label>
+                                    <select class="in text-xs" onchange="s.adminAutoLockMinutes=+this.value||0;save()">
+                                        <option value="0" ${(s.adminAutoLockMinutes||0)==0?'selected':''}>Jamais (manuel via Sortir)</option>
+                                        <option value="5" ${s.adminAutoLockMinutes==5?'selected':''}>Après 5 minutes</option>
+                                        <option value="15" ${s.adminAutoLockMinutes==15?'selected':''}>Après 15 minutes</option>
+                                        <option value="30" ${s.adminAutoLockMinutes==30?'selected':''}>Après 30 minutes</option>
+                                    </select>
+                                </div>
+                                <div class="flex gap-2 pt-1">
+                                    <button type="button" class="btn btn-soft flex-1 text-xs" onclick="openForgotPasswordModal()">Récupérer / réinitialiser mot de passe</button>
+                                    <button type="button" class="btn btn-danger text-xs" onclick="logoutAdmin()">Verrouiller maintenant</button>
                                 </div>
                             </div>
-                            <button type="submit" class="btn w-full">Enregistrer mon compte</button>
-                        </form>
-                        <div class="pt-2 border-t border-[#e2eae4] flex items-center justify-between gap-2 text-xs">
-                            <div>
-                                <div class="font-extrabold text-[#163829]">Face ID / Empreinte sur cet appareil</div>
-                                <div class="text-slate-500">${curBio ? `Activé (${E(curBio.enrolledAt || 'enregistré')})` : (bioSupported ? 'Non activé sur ce téléphone' : 'Non disponible (HTTPS requis)')}</div>
-                            </div>
-                            <div class="flex gap-1.5 shrink-0">
-                                ${bioSupported ? `<button type="button" class="btn btn-soft text-xs py-1 px-2.5" onclick="enrollAdminBiometric('${E(curAcc.id)}')">${curBio ? 'Renouveler' : 'Activer'}</button>` : ''}
-                                ${curBio ? `<button type="button" class="btn btn-soft text-xs py-1 px-2.5 text-[#9f2a2a]" onclick="revokeAdminBiometric('${E(curAcc.id)}')">Désactiver</button>` : ''}
-                            </div>
-                        </div>` : ''}
-                        ${editingAcc ? `<div class="p-2.5 rounded-xl bg-[#f4f8f5] border border-[#1b4332] space-y-2">
-                            <div class="flex items-center justify-between gap-2">
-                                <b class="text-xs text-[#10231b]">Modifier ${E(editingAcc.prenom)} ${E(editingAcc.nom)}</b>
-                                <button type="button" onclick="cancelEditAdminAccount()" class="btn btn-soft text-xs py-1 px-2">Annuler</button>
-                            </div>
-                            <form onsubmit="saveEditedAdminAccount(event, '${E(editingAcc.id)}')" class="space-y-2">
-                                <div class="grid grid-cols-2 gap-2">
-                                    <div><label>Prénom</label><input id="edit-adm-pre" class="in" value="${E(editingAcc.prenom)}"></div>
-                                    <div><label>Nom</label><input id="edit-adm-nom" class="in" value="${E(editingAcc.nom)}"></div>
-                                </div>
-                                <div class="grid grid-cols-2 gap-2">
-                                    <div><label>Identifiant</label><input id="edit-adm-login" class="in" value="${E(editingAcc.identifiant)}" autocapitalize="none" autocorrect="off" oninput="this.value=toCleanLogin(this.value)"></div>
-                                    <div><label>Téléphone</label><input id="edit-adm-tel" type="tel" class="in" value="${E(editingAcc.telephone || '')}" placeholder="Ex. 06 12 34 56 78"></div>
-                                </div>
-                                <div><label>Adresse mail</label><input id="edit-adm-mail" type="email" class="in" value="${E(editingAcc.email)}"></div>
-                                <div class="grid grid-cols-2 gap-2">
-                                    <div><label>Nouveau mot de passe</label><input id="edit-adm-pass" type="password" class="in" placeholder="Optionnel"></div>
-                                    <div><label>Confirmer</label><input id="edit-adm-conf" type="password" class="in" placeholder="Répéter"></div>
-                                </div>
-                                <button type="submit" class="btn w-full text-xs">Enregistrer</button>
-                            </form>
-                        </div>` : ''}
-                        <div class="pt-2 border-t border-[#e2eae4] space-y-1.5">
-                            <div class="text-xs font-extrabold text-[#10231b]">Comptes administrateurs (${s.admins.length})</div>
-                            ${s.admins.map(a => {
-                                const isMe = a.id === activeAdminId;
-                                const hasBio = !!bioMap[a.id];
-                                return `<div class="p-2.5 rounded-xl bg-[#f4f8f5] border border-[#dce6df] space-y-1.5 text-xs">
+                        </details>
+
+                        <details class="card">
+                            <summary class="flex items-center justify-between font-extrabold text-sm text-[#10231b]">
+                                <span>🛡️ Rôles &amp; Administrateurs (${s.admins.length})</span>
+                                <span class="text-[11px] font-bold text-[#2d6a4f]">Ouvrir</span>
+                            </summary>
+                            <div class="pt-2.5 space-y-2">
+                                ${editingAcc ? `<div class="p-2.5 rounded-xl bg-[#f4f8f5] border border-[#1b4332] space-y-2">
                                     <div class="flex items-center justify-between gap-2">
-                                        <div class="min-w-0">
-                                            <div class="font-extrabold text-[#10231b]">${E(a.prenom)} ${E(a.nom)} ${isMe ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-[#1b4332] text-white ml-1">Actif</span>' : ''} ${hasBio ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-900 ml-1">Face ID / Empreinte</span>' : ''}</div>
-                                            <div class="text-slate-600 truncate">ID : <b>${E(a.identifiant)}</b> · ${E(a.email)}${a.telephone ? ` · <b>${E(a.telephone)}</b>` : ''}</div>
-                                        </div>
-                                        <div class="flex items-center gap-1 shrink-0">
-                                            <button type="button" onclick="startEditAdminAccount('${E(a.id)}')" class="btn btn-soft py-1 px-2 text-[11px]">Modifier</button>
-                                            ${s.admins.length > 1 && !isMe ? `<button type="button" onclick="removeAdminAccount('${E(a.id)}')" class="btn btn-soft py-1 px-2 text-[11px] text-[#9f2a2a]">✕</button>` : ''}
-                                        </div>
+                                        <b class="text-xs text-[#10231b]">Modifier ${E(editingAcc.prenom)} ${E(editingAcc.nom)}</b>
+                                        <button type="button" onclick="cancelEditAdminAccount()" class="btn btn-soft text-xs py-1 px-2">Annuler</button>
                                     </div>
-                                    <div class="flex flex-wrap gap-1 pt-1 border-t border-[#e2eae4]">
-                                        <button type="button" onclick="sendAdminInviteSms('${E(a.id)}')" class="btn btn-soft py-1 px-2 text-[11px]">Envoyer SMS</button>
-                                        <button type="button" onclick="sendAdminInviteWhatsapp('${E(a.id)}')" class="btn btn-soft py-1 px-2 text-[11px]">WhatsApp</button>
-                                        <button type="button" onclick="sendAdminInviteEmail('${E(a.id)}')" class="btn btn-soft py-1 px-2 text-[11px]">Envoyer mail</button>
+                                    <form onsubmit="saveEditedAdminAccount(event, '${E(editingAcc.id)}')" class="space-y-2">
+                                        <div class="grid grid-cols-2 gap-2">
+                                            <div><label>Prénom</label><input id="edit-adm-pre" class="in" value="${E(editingAcc.prenom)}"></div>
+                                            <div><label>Nom</label><input id="edit-adm-nom" class="in" value="${E(editingAcc.nom)}"></div>
+                                        </div>
+                                        <div class="grid grid-cols-2 gap-2">
+                                            <div><label>Identifiant</label><input id="edit-adm-login" class="in" value="${E(editingAcc.identifiant)}" autocapitalize="none" autocorrect="off" oninput="this.value=toCleanLogin(this.value)"></div>
+                                            <div><label>Téléphone</label><input id="edit-adm-tel" type="tel" class="in" value="${E(editingAcc.telephone || '')}" placeholder="Ex. 06 12 34 56 78"></div>
+                                        </div>
+                                        <div><label>Adresse mail</label><input id="edit-adm-mail" type="email" class="in" value="${E(editingAcc.email)}"></div>
+                                        <div class="grid grid-cols-2 gap-2">
+                                            <div><label>Nouveau mot de passe</label><input id="edit-adm-pass" type="password" class="in" placeholder="Optionnel"></div>
+                                            <div><label>Confirmer</label><input id="edit-adm-conf" type="password" class="in" placeholder="Répéter"></div>
+                                        </div>
+                                        <button type="submit" class="btn w-full text-xs">Enregistrer</button>
+                                    </form>
+                                </div>` : ''}
+                                <div class="space-y-1.5">
+                                    ${s.admins.map(a => {
+                                        const isMe = a.id === activeAdminId;
+                                        const hasBio = !!bioMap[a.id];
+                                        return `<div class="p-2.5 rounded-xl bg-[#f4f8f5] border border-[#dce6df] space-y-1.5 text-xs">
+                                            <div class="flex items-center justify-between gap-2">
+                                                <div class="min-w-0">
+                                                    <div class="font-extrabold text-[#10231b]">${E(a.prenom)} ${E(a.nom)} ${isMe ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-[#1b4332] text-white ml-1">Actif</span>' : ''} ${hasBio ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-900 ml-1">Face ID / Empreinte</span>' : ''}</div>
+                                                    <div class="text-slate-600 truncate">${E(a.role || 'Administrateur')} · ID : <b>${E(a.identifiant)}</b> · ${E(a.email)}${a.telephone ? ` · <b>${E(a.telephone)}</b>` : ''}</div>
+                                                </div>
+                                                <div class="flex items-center gap-1 shrink-0">
+                                                    <button type="button" onclick="startEditAdminAccount('${E(a.id)}')" class="btn btn-soft py-1 px-2 text-[11px]">Modifier</button>
+                                                    ${s.admins.length > 1 && !isMe ? `<button type="button" onclick="removeAdminAccount('${E(a.id)}')" class="btn btn-soft py-1 px-2 text-[11px] text-[#9f2a2a]">✕</button>` : ''}
+                                                </div>
+                                            </div>
+                                            <div class="flex flex-wrap gap-1 pt-1 border-t border-[#e2eae4]">
+                                                <button type="button" onclick="sendAdminInviteSms('${E(a.id)}')" class="btn btn-soft py-1 px-2 text-[11px]">Envoyer SMS</button>
+                                                <button type="button" onclick="sendAdminInviteWhatsapp('${E(a.id)}')" class="btn btn-soft py-1 px-2 text-[11px]">WhatsApp</button>
+                                                <button type="button" onclick="sendAdminInviteEmail('${E(a.id)}')" class="btn btn-soft py-1 px-2 text-[11px]">Envoyer mail</button>
+                                            </div>
+                                        </div>`;
+                                    }).join('')}
+                                </div>
+                                <form onsubmit="addAdminAccount(event)" class="pt-2 border-t border-[#e2eae4] space-y-2">
+                                    <div class="text-xs font-extrabold text-[#163829]">Ajouter un autre administrateur</div>
+                                    <div class="grid grid-cols-2 gap-2">
+                                        <input id="new-adm-pre" required placeholder="Prénom" class="in">
+                                        <input id="new-adm-nom" required placeholder="Nom" class="in">
                                     </div>
-                                </div>`;
-                            }).join('')}
-                            <form onsubmit="addAdminAccount(event)" class="pt-2 border-t border-[#e2eae4] space-y-2">
-                                <div class="text-xs font-extrabold text-[#163829]">Ajouter un autre administrateur</div>
-                                <div class="grid grid-cols-2 gap-2">
-                                    <input id="new-adm-pre" required placeholder="Prénom" class="in">
-                                    <input id="new-adm-nom" required placeholder="Nom" class="in">
+                                    <div class="grid grid-cols-2 gap-2">
+                                        <input id="new-adm-mail" type="email" required placeholder="Adresse mail" class="in">
+                                        <input id="new-adm-tel" type="tel" placeholder="Téléphone (SMS/WA)" class="in">
+                                    </div>
+                                    <div class="grid grid-cols-2 gap-2">
+                                        <input id="new-adm-login" placeholder="Identifiant (auto)" autocapitalize="none" autocorrect="off" class="in" oninput="this.value=toCleanLogin(this.value)">
+                                        <input id="new-adm-pass" type="password" required placeholder="Mot de passe (6 car. min.)" class="in">
+                                    </div>
+                                    <button type="submit" class="btn w-full text-xs">Créer le compte administrateur</button>
+                                </form>
+                            </div>
+                        </details>
+
+                        <details class="card">
+                            <summary class="flex items-center justify-between font-extrabold text-sm text-[#10231b]">
+                                <span>⚙️ Préférences personnelles</span>
+                                <span class="text-[11px] font-bold text-[#2d6a4f]">Ouvrir</span>
+                            </summary>
+                            <div class="pt-2.5 space-y-2 text-xs">
+                                <div>
+                                    <label>Séance préférée au démarrage</label>
+                                    <select class="in text-xs" onchange="s.preferredSessionMode=this.value;if(this.value==='1'||this.value==='2'){setSession(this.value,true)}else{manualSessionLock=false;save()}">
+                                        <option value="auto" ${(s.preferredSessionMode||'auto')==='auto'?'selected':''}>Automatique (Matin avant 12h, Après-midi dès 12h)</option>
+                                        <option value="1" ${s.preferredSessionMode==='1'?'selected':''}>Matin</option>
+                                        <option value="2" ${s.preferredSessionMode==='2'?'selected':''}>Après-midi</option>
+                                    </select>
                                 </div>
-                                <div class="grid grid-cols-2 gap-2">
-                                    <input id="new-adm-mail" type="email" required placeholder="Adresse mail" class="in">
-                                    <input id="new-adm-tel" type="tel" placeholder="Téléphone (SMS/WA)" class="in">
+                                <div>
+                                    <label>Canal d'envoi privilégié</label>
+                                    <select class="in text-xs" onchange="s.preferredInviteChannel=this.value;save()">
+                                        <option value="sms" ${(s.preferredInviteChannel||'sms')==='sms'?'selected':''}>SMS</option>
+                                        <option value="whatsapp" ${s.preferredInviteChannel==='whatsapp'?'selected':''}>WhatsApp</option>
+                                        <option value="mail" ${s.preferredInviteChannel==='mail'?'selected':''}>Mail</option>
+                                    </select>
                                 </div>
-                                <div class="grid grid-cols-2 gap-2">
-                                    <input id="new-adm-login" placeholder="Identifiant (auto)" autocapitalize="none" autocorrect="off" class="in" oninput="this.value=toCleanLogin(this.value)">
-                                    <input id="new-adm-pass" type="password" required placeholder="Mot de passe (6 car. min.)" class="in">
-                                </div>
-                                <button type="submit" class="btn w-full text-xs">Créer le compte administrateur</button>
-                            </form>
-                        </div>`;
+                            </div>
+                        </details>`;
                     }
                 }, 0);
             },
@@ -5848,6 +5933,66 @@ renderTeamCards();
                     </div>
                 </details>
 
+                <!-- COMPORTEMENT & ERGONOMIE TERRAIN -->
+                <details class="card">
+                    <summary class="flex items-center justify-between font-extrabold text-sm text-[#10231b]">
+                        <span>🛡️ Comportement &amp; Ergonomie terrain</span>
+                        <span class="text-[11px] font-bold text-[#2d6a4f]">Ouvrir</span>
+                    </summary>
+                    <div class="pt-2.5 space-y-2">
+                        <label class="flex items-center justify-between gap-2 cursor-pointer">
+                            <span class="text-xs font-bold text-[#10231b]">Garder l'écran allumé si possible (Wake Lock)</span>
+                            <input type="checkbox" ${s.keepScreenAwake ? 'checked' : ''} onchange="s.keepScreenAwake=this.checked;syncKeepScreenAwake();save()">
+                        </label>
+                        <label class="flex items-center justify-between gap-2 cursor-pointer">
+                            <span class="text-xs font-bold text-[#10231b]">Demander confirmation avant suppression</span>
+                            <input type="checkbox" ${s.confirmBeforeDelete !== false ? 'checked' : ''} onchange="s.confirmBeforeDelete=this.checked;save()">
+                        </label>
+                        <label class="flex items-center justify-between gap-2 cursor-pointer">
+                            <span class="text-xs font-bold text-[#10231b]">Rappel si des présents n'ont pas émargé</span>
+                            <input type="checkbox" ${s.remindUnackedBeforeSave !== false ? 'checked' : ''} onchange="s.remindUnackedBeforeSave=this.checked;save()">
+                        </label>
+                        <label class="flex items-center justify-between gap-2 cursor-pointer">
+                            <span class="text-xs font-bold text-[#10231b]">Mode lecture seule (consultation terrain)</span>
+                            <input type="checkbox" ${s.readOnlyMode ? 'checked' : ''} onchange="s.readOnlyMode=this.checked;save()">
+                        </label>
+                    </div>
+                </details>
+
+                <!-- MODÈLES DE MESSAGES & RAPPORTS -->
+                <details class="card">
+                    <summary class="flex items-center justify-between font-extrabold text-sm text-[#10231b]">
+                        <span>📝 Modèles de messages &amp; Rapports</span>
+                        <span class="text-[11px] font-bold text-[#2d6a4f]">Ouvrir</span>
+                    </summary>
+                    <div class="pt-2.5 space-y-2">
+                        <label>Modèle message collectif / sécurité</label>
+                        <textarea rows="3" class="in text-xs" onchange="s.collectiveMsgTemplate=this.value;save(true)">${E(s.collectiveMsgTemplate || '')}</textarea>
+                        <label>Modèle bilan de fin de battue</label>
+                        <textarea rows="3" class="in text-xs" onchange="s.bilanMsgTemplate=this.value;save(true)">${E(s.bilanMsgTemplate || '')}</textarea>
+                    </div>
+                </details>
+
+                <!-- DONNÉES, EXPORT & MAINTENANCE -->
+                <details class="card">
+                    <summary class="flex items-center justify-between font-extrabold text-sm text-[#10231b]">
+                        <span>🩺 Santé des données &amp; Maintenance</span>
+                        <span class="text-[11px] font-bold text-[#2d6a4f]">Ouvrir</span>
+                    </summary>
+                    <div class="pt-2.5 space-y-2">
+                        ${(() => {
+                            const hStat = buildDataHealthSummary();
+                            return `<div class="grid grid-cols-3 gap-1.5 text-xs bg-[#f4f8f5] p-2.5 rounded-xl border border-[#dce6df]">
+                                <div><b>Sans tél. :</b> ${hStat.noTel}</div>
+                                <div><b>Sans permis :</b> ${hStat.noPermis}</div>
+                                <div><b>Postes libres de zone :</b> ${hStat.noZonePosts}</div>
+                            </div>`;
+                        })()}
+                        <button type="button" class="btn btn-soft w-full text-xs" onclick="exportAllBundle()">Export complet (JSON + CSV ACCA &amp; ONF)</button>
+                        <button type="button" class="btn btn-soft w-full text-xs text-[#9f2a2a]" onclick="purgeOldPhotosFromState()">Nettoyer les photos enregistrées (${storageUsedKb} Ko)</button>
+                    </div>
+                </details>
+
                 <!-- 7. SYNCHRONISATION, SAUVEGARDES & DIAGNOSTIC -->
                 <details class="card">
                     <summary class="flex items-center justify-between font-extrabold text-sm text-[#10231b]">
@@ -5872,6 +6017,49 @@ renderTeamCards();
                 </details>`;
             }
         };
+
+        let _wakeLockSentinel = null;
+        async function syncKeepScreenAwake() {
+            if (!('wakeLock' in navigator) || typeof navigator.wakeLock.request !== 'function') return;
+            try {
+                if (s && s.keepScreenAwake && document.visibilityState === 'visible') {
+                    if (!_wakeLockSentinel) {
+                        _wakeLockSentinel = await navigator.wakeLock.request('screen');
+                    }
+                } else if (_wakeLockSentinel) {
+                    await _wakeLockSentinel.release();
+                    _wakeLockSentinel = null;
+                }
+            } catch (e) {}
+        }
+
+        function buildDataHealthSummary() {
+            const noTel = s.hunters.filter(h => !normalizePhone(h.telephone)).length;
+            const noPermis = s.hunters.filter(h => !String(h.permis || '').trim()).length;
+            const noZonePosts = s.postes.filter(p => posteZones(p).length === 0).length;
+            return { noTel, noPermis, noZonePosts };
+        }
+
+        function purgeOldPhotosFromState() {
+            if (!confirm("Retirer les photos enregistrées sur les postes, permis et prélèvements pour libérer de la mémoire ?")) return;
+            s.postes.forEach(p => { if (p) p.photo = ''; });
+            s.hunters.forEach(h => { if (h) h.permisPhoto = ''; });
+            s.kills.forEach(k => { if (k) k.photo = ''; });
+            save(true);
+            R.regl();
+            alert("Photos nettoyées.");
+        }
+
+        function exportAllBundle() {
+            const blob = new Blob([JSON.stringify(s, null, 2)], { type: 'application/json' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `ACCA-Mosset-Complet-${D}.json`;
+            a.click();
+            setTimeout(() => { exportSeasonCsv('A'); }, 200);
+            setTimeout(() => { exportSeasonCsv('O'); }, 450);
+        }
+
         function shareOrDownloadZoneCard(zid) {
             const z = s.zones.find(x => x.id == zid);
             if (!z || !Array.isArray(z.pts) || z.pts.length < 3) {
