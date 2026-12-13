@@ -223,6 +223,38 @@
                 display: none !important;
             }
         }
+            .swipe-row {
+            position: relative;
+            overflow: hidden;
+            border-radius: 20px;
+        }
+        .swipe-delete-bg {
+            position: absolute;
+            top: 0;
+            right: 0;
+            bottom: 0;
+            width: 88px;
+            background: linear-gradient(135deg, #b91c1c, #dc2626);
+            color: #fff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 800;
+            font-size: 12px;
+            border-radius: 0 20px 20px 0;
+            cursor: pointer;
+            user-select: none;
+            z-index: 1;
+        }
+        .swipe-content {
+            position: relative;
+            z-index: 2;
+            transition: transform .18s cubic-bezier(.22,.61,.36,1);
+            touch-action: pan-y;
+        }
+        .swipe-content.is-dragging {
+            transition: none;
+        }
     </style>
 </head>
 <body class="flex flex-col text-sm" style="height:100dvh">
@@ -5094,13 +5126,13 @@ renderTeamCards();
                     <div class="text-xs text-slate-500">Présents : ${tr.map(h => E(hn(h))).join(' · ') || 'Aucun'}</div>
                     ${trList.map(item => {
                         const hObj = H(item.hunterId);
-                        return `<div class="flex items-center justify-between gap-2 bg-[#f4f8f5] rounded-xl px-2.5 py-1.5 text-xs">
+                        return swipeRow(`<div class="flex items-center justify-between gap-2 bg-[#f4f8f5] rounded-xl px-2.5 py-1.5 text-xs">
                             <div><b>${E(hn(hObj) || 'Traqueur')}</b> · ${E(item.radius || 150)} m</div>
                             <div class="flex gap-1 np">
                                 <button class="btn btn-soft py-1 px-2 text-[11px]" onclick="editTrackerModal('${E(item.id)}')">Rayon</button>
                                 <button class="btn btn-soft py-1 px-2 text-[11px]" onclick="removeTracker('${E(item.id)}')">✕</button>
                             </div>
-                        </div>`;
+                        </div>`, `removeTracker('${E(item.id)}')`);
                     }).join('')}
                 </div>
 
@@ -5178,14 +5210,14 @@ renderTeamCards();
                         <button type="button" class="btn text-xs shrink-0" onclick="addBattueIncident()">Ajouter</button>
                     </div>
                     <div class="space-y-1.5">
-                        ${(b.incidents || []).length ? b.incidents.map(inc => `<div class="p-2 rounded-xl bg-[#fdf6f6] border border-[#9f2a2a]/25 text-xs flex items-start justify-between gap-2">
+                        ${(b.incidents || []).length ? b.incidents.map(inc => swipeRow(`<div class="p-2 rounded-xl bg-[#fdf6f6] border border-[#9f2a2a]/25 text-xs flex items-start justify-between gap-2">
                             <div>
                                 <div class="font-extrabold text-[#9f2a2a]">[${E(inc.time)}] ${E(inc.type)}</div>
                                 <div class="text-[#10231b] mt-0.5">${E(inc.detail)}</div>
                                 ${inc.action ? `<div class="text-slate-600 mt-0.5"><b>Suite :</b> ${E(inc.action)}</div>` : ''}
                             </div>
                             <button type="button" onclick="delBattueIncident('${E(inc.id)}')" class="text-xs font-bold text-[#9f2a2a] np">✕</button>
-                        </div>`).join('') : '<div class="text-xs text-slate-400">Aucun incident signalé sur cette séance.</div>'}
+                        </div>`, `delBattueIncident('${E(inc.id)}')`)).join('') : '<div class="text-xs text-slate-400">Aucun incident signalé sur cette séance.</div>'}
                     </div>
                 </div>
 
@@ -5374,7 +5406,7 @@ renderTeamCards();
                         const hasPermis = !!String(h.permis || '').trim();
                         const isMissing = !hasPhone || !hasPermis;
                         const alreadySent = !!h.inviteSentAt;
-                        return `<div class="card !p-2 !rounded-2xl cursor-pointer text-xs ${isMissing ? '!border-[#9f2a2a] !bg-[#fdf6f6]' : ''}" onclick="openHunterProfile('${E(h.id)}')">
+                        return swipeRow(`<div class="card !p-2 !rounded-2xl cursor-pointer text-xs ${isMissing ? '!border-[#9f2a2a] !bg-[#fdf6f6]' : ''}" onclick="if(this.closest('.swipe-content')?.dataset.swipeSuppressClick==='1')return;openHunterProfile('${E(h.id)}')">
                             <div class="flex items-center justify-between gap-1.5">
                                 <div class="min-w-0 flex-1">
                                     <div class="flex flex-wrap items-center gap-1 leading-tight">
@@ -5403,7 +5435,7 @@ renderTeamCards();
                                     <button type="button" class="btn btn-soft py-0.5 px-1.5 text-[10px]" onclick="sendHunterInviteWhatsapp('${E(h.id)}', ${alreadySent})">WhatsApp</button>
                                 </div>
                             </div>` : ''}
-                        </div>`;
+                        </div>`, `delH('${E(h.id)}')`);
                     }).join('') + `</div>` : `<p class="text-center text-slate-500 p-4">Aucun chasseur.</p>`);
             },
             gibier() {
@@ -6035,6 +6067,116 @@ renderTeamCards();
             }
         };
 
+
+        let _activeSwipedEl = null;
+
+        function closeAllSwipes(exceptEl = null) {
+            if (_activeSwipedEl && _activeSwipedEl !== exceptEl) {
+                _activeSwipedEl.style.transform = '';
+                _activeSwipedEl.dataset.swipeOpen = '0';
+                _activeSwipedEl = null;
+            }
+            document.querySelectorAll('.swipe-content[data-swipe-open="1"]').forEach(el => {
+                if (el !== exceptEl) {
+                    el.style.transform = '';
+                    el.dataset.swipeOpen = '0';
+                }
+            });
+        }
+
+        document.addEventListener('pointerdown', e => {
+            if (_activeSwipedEl && !_activeSwipedEl.parentElement?.contains(e.target)) {
+                closeAllSwipes(null);
+            }
+        }, { passive: true });
+
+        function swipeRow(innerHtml, onDeleteExpr, extraRowClass = '', extraContentClass = '') {
+            return `<div class="swipe-row ${extraRowClass}">
+                <div class="swipe-delete-bg" onclick="event.stopPropagation();${onDeleteExpr}">Supprimer</div>
+                <div class="swipe-content ${extraContentClass}" data-swipe-open="0"
+                     onpointerdown="handleSwipeStart(event, this)"
+                     onpointermove="handleSwipeMove(event, this)"
+                     onpointerup="handleSwipeEnd(event, this, '${onDeleteExpr.replace(/'/g, "\\'")}')"
+                     onpointercancel="handleSwipeCancel(this)">
+                    ${innerHtml}
+                </div>
+            </div>`;
+        }
+
+        function handleSwipeStart(e, el) {
+            if (!el) return;
+            if (e.pointerType === 'mouse' && e.buttons !== 1) return;
+            if (['INPUT', 'SELECT', 'TEXTAREA', 'BUTTON', 'LABEL'].includes((e.target?.tagName || '').toUpperCase())) return;
+            closeAllSwipes(el);
+            el.classList.add('is-dragging');
+            el._sx = e.clientX;
+            el._sy = e.clientY;
+            el._locked = null;
+            el._baseX = el.dataset.swipeOpen === '1' ? -88 : 0;
+            el._curX = el._baseX;
+        }
+
+        function handleSwipeMove(e, el) {
+            if (!el || el._sx == null) return;
+            const dx = e.clientX - el._sx;
+            const dy = e.clientY - el._sy;
+            if (!el._locked) {
+                if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) {
+                    el._locked = 'v';
+                    return;
+                }
+                if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) {
+                    el._locked = 'h';
+                    el.dataset.swipeSuppressClick = '1';
+                }
+            }
+            if (el._locked !== 'h') return;
+            const nextX = Math.max(-165, Math.min(0, (el._baseX || 0) + dx));
+            el._curX = nextX;
+            el.style.transform = `translateX(${nextX}px)`;
+        }
+
+        function handleSwipeEnd(e, el, onDeleteExpr) {
+            if (!el || el._sx == null) return;
+            el.classList.remove('is-dragging');
+            const finalX = el._curX ?? (el._baseX || 0);
+            el._sx = null;
+            el._sy = null;
+            if (el._locked !== 'h') {
+                el._locked = null;
+                return;
+            }
+            el._locked = null;
+            setTimeout(() => { el.dataset.swipeSuppressClick = '0'; }, 120);
+
+            if (finalX <= -145 && onDeleteExpr) {
+                el.style.transform = 'translateX(-100%)';
+                setTimeout(() => {
+                    try { new Function(onDeleteExpr)(); } catch (err) {}
+                }, 140);
+                return;
+            }
+
+            if (finalX <= -44) {
+                el.style.transform = 'translateX(-88px)';
+                el.dataset.swipeOpen = '1';
+                _activeSwipedEl = el;
+            } else {
+                el.style.transform = '';
+                el.dataset.swipeOpen = '0';
+                if (_activeSwipedEl === el) _activeSwipedEl = null;
+            }
+        }
+
+        function handleSwipeCancel(el) {
+            if (!el) return;
+            el.classList.remove('is-dragging');
+            el._sx = null;
+            el._sy = null;
+            el._locked = null;
+            el.style.transform = el.dataset.swipeOpen === '1' ? 'translateX(-88px)' : '';
+        }
+
         let _wakeLockSentinel = null;
         async function syncKeepScreenAwake() {
             if (!('wakeLock' in navigator) || typeof navigator.wakeLock.request !== 'function') return;
@@ -6323,7 +6465,7 @@ renderTeamCards();
             `;
         }
         
-        const kcard = k => `<div class="card flex gap-2 items-center">${k.photo ? `<img src="${E(k.photo)}" onclick="big(this.src)" class="w-16 h-16 object-cover rounded shrink-0">` : ''}<div class="flex-1 min-w-0"><b>${E(k.sp)}</b> ${k.code ? `(${E(k.code)})` : ''} ${k.br ? `· n°${E(k.br)}` : ''}<div class="text-xs text-slate-500">${fd(k.date)}${k.session ? ` (${sessLabel(k.session)})` : ''}${k.poste ? ` · ${E(k.poste)}` : ''}${k.tireur ? ` · ${E(k.tireur)}` : ''}${k.w ? ` · ${E(k.w)} kg` : ''}</div></div><button onclick="delK('${E(k.id)}')" class="text-xs text-slate-400 px-2 np">✕</button></div>`;
+        const kcard = k => swipeRow(`<div class="card flex gap-2 items-center">${k.photo ? `<img src="${E(k.photo)}" onclick="big(this.src)" class="w-16 h-16 object-cover rounded shrink-0">` : ''}<div class="flex-1 min-w-0"><b>${E(k.sp)}</b> ${k.code ? `(${E(k.code)})` : ''} ${k.br ? `· n°${E(k.br)}` : ''}<div class="text-xs text-slate-500">${fd(k.date)}${k.session ? ` (${sessLabel(k.session)})` : ''}${k.poste ? ` · ${E(k.poste)}` : ''}${k.tireur ? ` · ${E(k.tireur)}` : ''}${k.w ? ` · ${E(k.w)} kg` : ''}</div></div><button onclick="delK('${E(k.id)}')" class="text-xs text-slate-400 px-2 np">✕</button></div>`, `delK('${E(k.id)}')`);
 
         function kform(prefPostId = '', prefHunterId = '') {
             PH = '';
