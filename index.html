@@ -268,7 +268,7 @@
         </div>
     </div>
 
-    <header class="relative w-full px-3.5 sm:px-6 py-3 text-white flex items-center justify-between gap-2.5 shrink-0" style="background:linear-gradient(135deg,#0c261d 0%,#1b4332 55%,#2d6a4f 100%);border-radius:0 0 26px 26px;box-shadow:0 8px 24px rgba(12, 38, 29, 0.24);z-index:5">
+    <header id="main-hdr" class="relative w-full px-3.5 sm:px-6 py-3 text-white flex items-center justify-between gap-2.5 shrink-0 transition-all duration-200" style="background:linear-gradient(135deg,#0c261d 0%,#1b4332 55%,#2d6a4f 100%);border-radius:0 0 26px 26px;box-shadow:0 8px 24px rgba(12, 38, 29, 0.24);z-index:5">
         <div class="flex items-center gap-2.5 flex-1 min-w-0">
             <div class="catalan-badge w-11 h-11 sm:w-13 sm:h-13 rounded-2xl flex items-center justify-center text-2xl shrink-0">
                 <span>🐗</span>
@@ -3020,10 +3020,27 @@ renderTeamCards();
             go('compte');
         }
 
+        function syncHeaderForTab(t) {
+            const hdr = $('main-hdr');
+            const ttl = $('ttl');
+            if (!hdr) return;
+            const isCarte = t === 'carte';
+            hdr.classList.toggle('!px-4', isCarte);
+            hdr.classList.toggle('sm:!px-8', isCarte);
+            hdr.classList.toggle('!py-4', isCarte);
+            hdr.classList.toggle('sm:!py-5', isCarte);
+            hdr.classList.toggle('!rounded-b-[32px]', isCarte);
+            if (ttl) {
+                ttl.classList.toggle('!text-lg', isCarte);
+                ttl.classList.toggle('sm:!text-2xl', isCarte);
+            }
+        }
+
         function go(t) {
             if (t === 'battue') t = 'carnet';
             if (t === 'postes') t = 'zones';
             tab = t;
+            syncHeaderForTab(t);
             ALL_SECTIONS.forEach(k => {
                 const el = $('v-' + k);
                 if (el) el.classList.toggle('hidden', k != t);
