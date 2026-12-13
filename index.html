@@ -279,8 +279,9 @@
             </div>
         </div>
         <div class="flex items-center gap-1.5 shrink-0">
-            <button type="button" onclick="openHunterAppPreview()" class="hidden sm:inline-block top-ctrl !bg-amber-600/80 !border-amber-200/40">App Chasseur</button>
-            <input type="date" id="dt" class="top-ctrl w-[124px] sm:w-auto" style="color-scheme:dark">
+            <button type="button" onclick="go('carnet')" class="top-ctrl !bg-emerald-950/55 !border-emerald-200/35">Carnet</button>
+            <button type="button" onclick="openHunterAppPreview()" class="hidden sm:inline-block top-ctrl !bg-amber-600/85 !border-amber-200/40">App Chasseur</button>
+            <input type="date" id="dt" class="top-ctrl w-[116px] sm:w-auto" style="color-scheme:dark">
             <select id="ses-sel" title="Moment de la journée" class="top-ctrl" onchange="setSession(this.value, true)">
                 <option value="1" class="text-slate-900">Matin</option>
                 <option value="2" class="text-slate-900">Après-midi</option>
