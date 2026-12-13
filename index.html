@@ -2210,6 +2210,10 @@ renderPersonalNotifications();
 
         try {
             s = JSON.parse(localStorage.getItem(K));
+            if (!hasMeaningfulData(s)) {
+                const bak = JSON.parse(localStorage.getItem('acca_mosset_v3_autosave_backup') || 'null');
+                if (hasMeaningfulData(bak)) s = bak;
+            }
         } catch (e) {}
         s = normalizeState(s);
 
@@ -2300,9 +2304,15 @@ renderPersonalNotifications();
             );
         }
 
+        const BACKUP_LOCAL_KEY = 'acca_mosset_v3_autosave_backup';
+
         const save = async (pushCloud = true, forceOverwrite = false) => {
+            const serialized = JSON.stringify(s);
             try {
-                localStorage.setItem(K, JSON.stringify(s));
+                localStorage.setItem(K, serialized);
+                if (hasMeaningfulData(s)) {
+                    localStorage.setItem(BACKUP_LOCAL_KEY, serialized);
+                }
             } catch (e) {
                 alert('Mémoire pleine : faites une sauvegarde (Réglages) puis supprimez des photos.');
             }
@@ -2323,7 +2333,7 @@ renderPersonalNotifications();
                     }
                 }
                 setFbBadge('Synchro...', false);
-                await fbRef.update(s);
+                await fbRef.set(s);
                 setPendingFlag(false);
                 setFbBadge('● En ligne', false);
             } catch (e) {
@@ -2372,9 +2382,9 @@ renderPersonalNotifications();
             if (manualOfflineMode) return;
             const remote = snap.val();
             if (remote && typeof remote === 'object') {
-                if (pendingCloudPush && !initialRemoteDone) {
+                if (pendingCloudPush && hasMeaningfulData(s)) {
                     initialRemoteDone = true;
-                    save(true);
+                    save(true, true);
                     return;
                 }
                 fbApplying = true;
