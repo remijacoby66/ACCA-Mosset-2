@@ -20,54 +20,71 @@
         }
         body {
             font-family: 'Manrope', system-ui, sans-serif;
-            background: #eaf0ec;
+            background: radial-gradient(circle at top, #f3f7f4 0%, #e4ece6 100%);
             color: #10231b;
+            -webkit-font-smoothing: antialiased;
         }
         .in {
             width: 100%;
-            border: 1.5px solid #d5e0d8;
-            border-radius: 12px;
-            padding: 9px 11px;
-            background: #fff;
+            border: 1.5px solid #d2dfd6;
+            border-radius: 13px;
+            padding: 9px 12px;
+            background: #ffffff;
             font-size: 14px;
             color: #10231b;
-            transition: .15s;
+            transition: border-color .16s, box-shadow .16s, background .16s;
         }
         .in:focus {
             outline: 0;
             border-color: #2d6a4f;
-            box-shadow: 0 0 0 3px #2d6a4f1f;
+            box-shadow: 0 0 0 3px rgba(45, 106, 79, 0.16);
         }
         .btn {
             color: #fff;
             font-weight: 800;
-            padding: 9px 13px;
-            border-radius: 12px;
-            background: #1b4332;
-            box-shadow: 0 2px 6px rgba(15, 46, 36, 0.18);
-            transition: transform .1s, background .15s;
+            padding: 9px 14px;
+            border-radius: 13px;
+            background: linear-gradient(135deg, #163829, #255c43);
+            box-shadow: 0 3px 10px rgba(15, 46, 36, 0.18);
+            transition: transform .12s ease, box-shadow .16s ease, filter .16s ease;
+            cursor: pointer;
+        }
+        .btn:hover {
+            filter: brightness(1.04);
+            box-shadow: 0 5px 14px rgba(15, 46, 36, 0.22);
         }
         .btn:active {
-            transform: scale(.98);
+            transform: scale(.97);
         }
         .btn-soft {
-            background: #eef4f0;
+            background: #f2f7f4;
             color: #163829;
             box-shadow: none;
-            border: 1px solid #d5e0d8;
+            border: 1.5px solid #d3e0d7;
+        }
+        .btn-soft:hover {
+            background: #e6efe9;
+            box-shadow: none;
         }
         .btn-accent {
-            background: #9a5b13;
+            background: linear-gradient(135deg, #8f500b, #b46914);
         }
         .btn-danger {
-            background: #9f2a2a;
+            background: linear-gradient(135deg, #8e2121, #b83232);
         }
         .card {
-            background: #fff;
-            border: 1.5px solid #e2eae4;
-            border-radius: 18px;
-            padding: 12px;
-            box-shadow: 0 4px 16px rgba(15, 46, 36, 0.06);
+            background: rgba(255, 255, 255, 0.96);
+            border: 1.5px solid #dde7e0;
+            border-radius: 20px;
+            padding: 13px 14px;
+            box-shadow: 0 6px 20px rgba(15, 46, 36, 0.06);
+            transition: border-color .16s ease, box-shadow .16s ease;
+        }
+        .stat-chip {
+            background: #f5f9f6;
+            border: 1px solid #d9e5dd;
+            border-radius: 14px;
+            padding: 8px 10px;
         }
         label {
             display: block;
@@ -4705,6 +4722,25 @@ renderTeamCards();
                 ${!huntInfo.isHuntDay ? `<div class="p-2.5 rounded-xl bg-amber-50 border border-amber-300 text-xs font-extrabold text-amber-950">⚠️ Attention : ${fd(D)} (${E(huntInfo.dayName)}) n'est pas un jour habituel de battue (mercredi, samedi, dimanche ou jour férié légal). Vérifiez l'arrêté / autorisation en vigueur.</div>` : ''}
                 ${battueSaveBanner ? `<div class="card np !border-[#1b4332]/40 !bg-[#eef7f1] text-xs font-extrabold text-[#163829]">✓ ${E(battueSaveBanner)}</div>` : ''}
 
+                <div class="grid grid-cols-4 gap-1.5 np">
+                    <button type="button" onclick="go('equipe')" class="stat-chip text-left hover:border-[#2d6a4f]">
+                        <div class="text-[10px] font-bold text-slate-500">Présents</div>
+                        <div class="text-base font-extrabold text-[#163829]">${presentHuntersCount}</div>
+                    </button>
+                    <button type="button" onclick="go('postes')" class="stat-chip text-left hover:border-[#2d6a4f]">
+                        <div class="text-[10px] font-bold text-slate-500">Postes pris</div>
+                        <div class="text-base font-extrabold text-[#163829]">${n}</div>
+                    </button>
+                    <div class="stat-chip text-left">
+                        <div class="text-[10px] font-bold text-slate-500">Émargés</div>
+                        <div class="text-base font-extrabold text-[#9a5b13]">${ackCount}/${participants.length}</div>
+                    </div>
+                    <button type="button" onclick="kform()" class="stat-chip text-left hover:border-[#9a5b13]">
+                        <div class="text-[10px] font-bold text-slate-500">Prélèvements</div>
+                        <div class="text-base font-extrabold text-[#9a5b13]">${dayKills.length}</div>
+                    </button>
+                </div>
+
                 ${renderWeatherCard('mosset-weather-box')}
 
                 <div class="card space-y-2">
@@ -5016,9 +5052,11 @@ renderTeamCards();
                     if (cmpNom !== 0) return cmpNom;
                     return (x.prenom || '').localeCompare(y.prenom || '', 'fr', { sensitivity: 'base' });
                 });
-                const filteredHunters = q
-                    ? sortedHunters.filter(h => (`${h.nom || ''} ${h.prenom || ''} ${h.identifiant || ''} ${h.telephone || ''} ${h.permis || ''} ${h.email || ''} ${normalizeRoleLabel(h.role)}`).toLowerCase().includes(q))
-                    : sortedHunters;
+                const filteredHunters = eqFilter === '__presents__'
+                    ? sortedHunters.filter(h => !!h.present)
+                    : (q
+                        ? sortedHunters.filter(h => (`${h.nom || ''} ${h.prenom || ''} ${h.identifiant || ''} ${h.telephone || ''} ${h.permis || ''} ${h.email || ''} ${normalizeRoleLabel(h.role)}`).toLowerCase().includes(q))
+                        : sortedHunters);
                 $('v-equipe').innerHTML = `<form onsubmit="addH(event)" class="card space-y-2">
                     <div class="flex items-center justify-between gap-2">
                         <b>Nouveau chasseur</b>
@@ -5049,7 +5087,19 @@ renderTeamCards();
                         <b class="text-xs">Listing (${s.hunters.length})</b>
                         <span class="text-[11px] font-bold text-slate-500">${presentCount} présent(s) · ${fd(D)}</span>
                     </div>
-                    <input id="eq-search" type="search" value="${E(eqFilter)}" oninput="eqFilter=this.value;R.equipe();setTimeout(()=>{const el=$('eq-search');if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length);}},0)" placeholder="Rechercher..." class="in !py-1.5 !px-2.5 !text-xs">
+                    <input id="eq-search" type="search" value="${E(eqFilter)}" oninput="eqFilter=this.value;R.equipe();setTimeout(()=>{const el=$('eq-search');if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length);}},0)" placeholder="Rechercher un chasseur, téléphone, permis..." class="in !py-1.5 !px-2.5 !text-xs">
+                    <div class="flex gap-1 flex-wrap">
+                        ${[
+                            ['', 'Tous'],
+                            ['__presents__', 'Présents'],
+                            ['Posté', 'Postés'],
+                            ['Traqueur', 'Traqueurs'],
+                            ['Chef de battue', 'Chefs']
+                        ].map(([val, lbl]) => {
+                            const active = eqFilter === val;
+                            return `<button type="button" onclick="eqFilter='${val}';R.equipe()" class="px-2.5 py-1 rounded-full text-[11px] font-extrabold ${active ? 'bg-[#1b4332] text-white' : 'bg-[#eef4f0] text-[#163829]'}">${lbl}</button>`;
+                        }).join('')}
+                    </div>
                     <div class="flex gap-1">
                         <button class="btn btn-soft flex-1 text-[11px] py-1" onclick="allP(0)">Tous absents</button>
                         <button class="btn btn-soft flex-1 text-[11px] py-1" onclick="allP(1)">Tous présents</button>
