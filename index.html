@@ -159,31 +159,84 @@
             cursor: grab;
             user-select: none;
             -webkit-user-select: none;
+            filter: drop-shadow(0 5px 12px rgba(10, 28, 20, 0.36));
+            transition: transform .15s ease;
         }
         .pm:active {
             cursor: grabbing;
         }
+        .pm-card {
+            position: relative;
+            display: inline-flex;
+            flex-direction: column;
+            align-items: center;
+            background: rgba(255, 255, 255, 0.98);
+            border: 2px solid #ffffff;
+            border-radius: 13px;
+            padding: 2px;
+            overflow: visible;
+        }
+        .pm-card::after {
+            content: "";
+            position: absolute;
+            bottom: -8px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 0;
+            height: 0;
+            border-left: 7px solid transparent;
+            border-right: 7px solid transparent;
+            border-top: 8px solid var(--pm-accent, #16a34a);
+            filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.25));
+        }
         .pm b {
-            display: block;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
             padding: 4px 10px;
-            border-radius: 99px;
+            border-radius: 10px;
             color: #fff;
-            border: 2px solid #fff;
-            font: 800 12px Manrope, sans-serif;
-            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+            font: 800 11.5px/1.15 Manrope, sans-serif;
+            letter-spacing: .01em;
+            white-space: nowrap;
+        }
+        .pm b::before {
+            content: "";
+            width: 6px;
+            height: 6px;
+            border-radius: 999px;
+            background: #fef08a;
+            box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.35);
+            flex-shrink: 0;
         }
         .pm i {
             display: block;
-            margin-top: 3px;
-            background: rgba(15, 46, 36, 0.92);
+            margin-top: 2px;
+            background: #10231b;
             color: #f3ead8;
-            font: 700 10px Manrope, sans-serif;
-            padding: 2px 7px;
-            border-radius: 7px;
+            font: 700 10px/1.25 Manrope, sans-serif;
+            padding: 2.5px 8px;
+            border-radius: 8px;
+            max-width: 148px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
         }
-        .pm.is-moving b {
-            box-shadow: 0 0 0 4px #facc15, 0 6px 16px rgba(0, 0, 0, 0.45);
-            transform: scale(1.08);
+        .pm-pin-dot {
+            width: 9px;
+            height: 9px;
+            border-radius: 999px;
+            background: #ffffff;
+            border: 2.5px solid var(--pm-accent, #16a34a);
+            margin-top: 7px;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.35);
+        }
+        .pm.is-moving {
+            transform: translateY(-3px) scale(1.06);
+        }
+        .pm.is-moving .pm-card {
+            border-color: #facc15;
+            box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.55);
         }
         .zone-lbl {
             transform: translate(-50%, -50%);
@@ -1203,7 +1256,8 @@ Vous pourrez personnaliser votre mot de passe dans l'onglet Compte.`;
 
         function parseContactsBlob(text) {
             const entries = [];
-            const lines = String(text || '').replace(//g, '
+            const lines = String(text || '').replace(/
+/g, '
 ').split('
 ');
             let curCard = null;
@@ -3694,9 +3748,9 @@ Incidents : {incidents}";
                     autoPan: true,
                     icon: L.divIcon({
                         className: 'lf',
-                        iconSize: [130, hasSub ? 54 : 34],
-                        iconAnchor: [65, hasSub ? 50 : 30],
-                        html: `<div class="pm ${isSelectedForMove ? 'is-moving' : ''}"><b style="background:${bg}">${E(p.numero)}${p.photo ? ' · photo' : ''}</b>${hasSub ? `<i>${h ? E(hn(h)) : ''}${kTag}</i>` : ''}</div>`
+                        iconSize: [156, hasSub ? 74 : 54],
+                        iconAnchor: [78, hasSub ? 68 : 48],
+                        html: `<div class="pm ${isSelectedForMove ? 'is-moving' : ''}" style="--pm-accent:${bg}"><div class="pm-card" style="border-color:${bg}"><b style="background:${bg}">${E(p.numero)}${p.photo ? ' · photo' : ''}</b>${hasSub ? `<i>${h ? E(hn(h)) : ''}${kTag}</i>` : ''}</div><span class="pm-pin-dot"></span></div>`
                     })
                 }).addTo(ML);
 
@@ -4152,7 +4206,8 @@ Incidents : {incidents}";
         }
 
         function parsePermisText(rawText, prefix = '', rawIdPrefix = '') {
-            const txt = String(rawText || '').replace(//g, '
+            const txt = String(rawText || '').replace(/
+/g, '
 ');
             const lines = txt.split('
 ').map(l => cleanFieldLine(l)).filter(Boolean);
