@@ -159,84 +159,31 @@
             cursor: grab;
             user-select: none;
             -webkit-user-select: none;
-            filter: drop-shadow(0 5px 12px rgba(10, 28, 20, 0.36));
-            transition: transform .15s ease;
         }
         .pm:active {
             cursor: grabbing;
         }
-        .pm-card {
-            position: relative;
-            display: inline-flex;
-            flex-direction: column;
-            align-items: center;
-            background: rgba(255, 255, 255, 0.98);
-            border: 2px solid #ffffff;
-            border-radius: 13px;
-            padding: 2px;
-            overflow: visible;
-        }
-        .pm-card::after {
-            content: "";
-            position: absolute;
-            bottom: -8px;
-            left: 50%;
-            transform: translateX(-50%);
-            width: 0;
-            height: 0;
-            border-left: 7px solid transparent;
-            border-right: 7px solid transparent;
-            border-top: 8px solid var(--pm-accent, #16a34a);
-            filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.25));
-        }
         .pm b {
-            display: inline-flex;
-            align-items: center;
-            gap: 5px;
+            display: block;
             padding: 4px 10px;
-            border-radius: 10px;
+            border-radius: 99px;
             color: #fff;
-            font: 800 11.5px/1.15 Manrope, sans-serif;
-            letter-spacing: .01em;
-            white-space: nowrap;
-        }
-        .pm b::before {
-            content: "";
-            width: 6px;
-            height: 6px;
-            border-radius: 999px;
-            background: #fef08a;
-            box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.35);
-            flex-shrink: 0;
+            border: 2px solid #fff;
+            font: 800 12px Manrope, sans-serif;
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
         }
         .pm i {
             display: block;
-            margin-top: 2px;
-            background: #10231b;
+            margin-top: 3px;
+            background: rgba(15, 46, 36, 0.92);
             color: #f3ead8;
-            font: 700 10px/1.25 Manrope, sans-serif;
-            padding: 2.5px 8px;
-            border-radius: 8px;
-            max-width: 148px;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
+            font: 700 10px Manrope, sans-serif;
+            padding: 2px 7px;
+            border-radius: 7px;
         }
-        .pm-pin-dot {
-            width: 9px;
-            height: 9px;
-            border-radius: 999px;
-            background: #ffffff;
-            border: 2.5px solid var(--pm-accent, #16a34a);
-            margin-top: 7px;
-            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.35);
-        }
-        .pm.is-moving {
-            transform: translateY(-3px) scale(1.06);
-        }
-        .pm.is-moving .pm-card {
-            border-color: #facc15;
-            box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.55);
+        .pm.is-moving b {
+            box-shadow: 0 0 0 4px #facc15, 0 6px 16px rgba(0, 0, 0, 0.45);
+            transform: scale(1.08);
         }
         .zone-lbl {
             transform: translate(-50%, -50%);
@@ -525,10 +472,7 @@
         const DEFAULT_BOOTSTRAP_PASS = 'Moset66..';
         const DEFAULT_HUNTER_APP_URL = 'https://acca-mosset-chasseurs.vercel.app/';
         const DEFAULT_HUNTER_SMS_TEMPLATE =
-            "Bonjour {prenom}, voici vos accès pour l'application Chasseurs {acca} :
-- Identifiant : {identifiant}
-- Code PIN : {pin}
-- Lien : {url}";
+            "Bonjour {prenom}, voici vos accès pour l'application Chasseurs {acca} :\n- Identifiant : {identifiant}\n- Code PIN : {pin}\n- Lien : {url}";
 
         let fbApplying = false;
         let initialRemoteDone = false;
@@ -654,7 +598,7 @@
 
         const stripAccentsLower = v => String(v || '')
             .normalize('NFD')
-            .replace(/[̀-ͯ]/g, '')
+            .replace(/[\u0300-\u036f]/g, '')
             .toLowerCase();
 
         function toCleanLogin(v) {
@@ -751,12 +695,7 @@
         function buildAdminInviteMessage(acc, password) {
             const login = toCleanLogin(acc.identifiant) || slugifyLogin(acc.prenom, acc.nom, acc.id);
             const appUrl = window.location.href.split('#')[0];
-            return `Bonjour ${acc.prenom || ''}, voici vos accès administrateur ${s.name || 'ACCA Mosset'} :
-- Identifiant : ${login}
-- Adresse mail : ${acc.email || ''}
-- Mot de passe : ${password}
-- Lien : ${appUrl}
-Vous pourrez personnaliser votre mot de passe dans l'onglet Compte.`;
+            return `Bonjour ${acc.prenom || ''}, voici vos accès administrateur ${s.name || 'ACCA Mosset'} :\n- Identifiant : ${login}\n- Adresse mail : ${acc.email || ''}\n- Mot de passe : ${password}\n- Lien : ${appUrl}\nVous pourrez personnaliser votre mot de passe dans l'onglet Compte.`;
         }
 
         async function sendAdminInviteSms(adminId) {
@@ -1256,10 +1195,7 @@ Vous pourrez personnaliser votre mot de passe dans l'onglet Compte.`;
 
         function parseContactsBlob(text) {
             const entries = [];
-            const lines = String(text || '').replace(/
-/g, '
-').split('
-');
+            const lines = String(text || '').replace(/\r/g, '\n').split('\n');
             let curCard = null;
 
             for (const rawLine of lines) {
@@ -1577,9 +1513,7 @@ Vous pourrez personnaliser votre mot de passe dans l'onglet Compte.`;
             const b = day();
             const z = s.zones.find(x => x.id == b.zoneId);
             const zoneName = z ? z.nom : (b.secteur || 'Secteur du jour');
-            return `⚠️ RAPPEL CONSIGNES DE SÉCURITÉ – ${s.name} (${fd(D)} · ${sessLabel(SESS)})
-Zone / Secteur : ${zoneName}
-Consignes : ${b.consignes || 'Tir fichant 30° - gilet fluo - arme déchargée hors poste'}`;
+            return `⚠️ RAPPEL CONSIGNES DE SÉCURITÉ – ${s.name} (${fd(D)} · ${sessLabel(SESS)})\nZone / Secteur : ${zoneName}\nConsignes : ${b.consignes || 'Tir fichant 30° - gilet fluo - arme déchargée hors poste'}`;
         }
 
         function openCollectiveSafetyModal() {
@@ -1715,7 +1649,7 @@ Consignes : ${b.consignes || 'Tir fichant 30° - gilet fluo - arme déchargée h
                 collectiveAlert: latestCollective,
                 team: teamData,
                 posts: postsData
-            }).replace(/</g, '\u003c');
+            }).replace(/</g, '\\u003c');
 
             return `<!DOCTYPE html>
 <html lang="fr">
@@ -2437,14 +2371,8 @@ renderTeamCards();
                 adminAutoLockMinutes: 0,
                 preferredSessionMode: 'auto',
                 preferredInviteChannel: 'sms',
-                collectiveMsgTemplate: "⚠️ RAPPEL CONSIGNES DE SÉCURITÉ – {acca} ({date} · {seance})
-Zone / Secteur : {zone}
-Consignes : {consignes}",
-                bilanMsgTemplate: "📋 BILAN BATTUE – {acca} ({date} · {seance})
-Zone : {zone}
-Présents : {presents} · Postes occupés : {postes}
-Prélèvements : {prelevements}
-Incidents : {incidents}",
+                collectiveMsgTemplate: "⚠️ RAPPEL CONSIGNES DE SÉCURITÉ – {acca} ({date} · {seance})\nZone / Secteur : {zone}\nConsignes : {consignes}",
+                bilanMsgTemplate: "📋 BILAN BATTUE – {acca} ({date} · {seance})\nZone : {zone}\nPrésents : {presents} · Postes occupés : {postes}\nPrélèvements : {prelevements}\nIncidents : {incidents}",
                 postes: [
                     P(1, 'Col de Jau', 42.6882, 2.3174),
                     P(2, 'Forêt de Cobazet', 42.6775, 2.3320),
@@ -2521,14 +2449,8 @@ Incidents : {incidents}",
             base.adminAutoLockMinutes = parseInt(base.adminAutoLockMinutes, 10) || 0;
             if (!['auto', '1', '2'].includes(base.preferredSessionMode)) base.preferredSessionMode = 'auto';
             if (!['sms', 'whatsapp', 'mail'].includes(base.preferredInviteChannel)) base.preferredInviteChannel = 'sms';
-            base.collectiveMsgTemplate = String(base.collectiveMsgTemplate || '').trim() || "⚠️ RAPPEL CONSIGNES DE SÉCURITÉ – {acca} ({date} · {seance})
-Zone / Secteur : {zone}
-Consignes : {consignes}";
-            base.bilanMsgTemplate = String(base.bilanMsgTemplate || '').trim() || "📋 BILAN BATTUE – {acca} ({date} · {seance})
-Zone : {zone}
-Présents : {presents} · Postes occupés : {postes}
-Prélèvements : {prelevements}
-Incidents : {incidents}";
+            base.collectiveMsgTemplate = String(base.collectiveMsgTemplate || '').trim() || "⚠️ RAPPEL CONSIGNES DE SÉCURITÉ – {acca} ({date} · {seance})\nZone / Secteur : {zone}\nConsignes : {consignes}";
+            base.bilanMsgTemplate = String(base.bilanMsgTemplate || '').trim() || "📋 BILAN BATTUE – {acca} ({date} · {seance})\nZone : {zone}\nPrésents : {presents} · Postes occupés : {postes}\nPrélèvements : {prelevements}\nIncidents : {incidents}";
             const thr = parseInt(base.bagAlertThreshold, 10);
             base.bagAlertThreshold = Number.isFinite(thr) && thr >= 0 ? thr : 2;
             if (!Array.isArray(base.archivedSeasons)) base.archivedSeasons = [];
@@ -3748,9 +3670,9 @@ Incidents : {incidents}";
                     autoPan: true,
                     icon: L.divIcon({
                         className: 'lf',
-                        iconSize: [156, hasSub ? 74 : 54],
-                        iconAnchor: [78, hasSub ? 68 : 48],
-                        html: `<div class="pm ${isSelectedForMove ? 'is-moving' : ''}" style="--pm-accent:${bg}"><div class="pm-card" style="border-color:${bg}"><b style="background:${bg}">${E(p.numero)}${p.photo ? ' · photo' : ''}</b>${hasSub ? `<i>${h ? E(hn(h)) : ''}${kTag}</i>` : ''}</div><span class="pm-pin-dot"></span></div>`
+                        iconSize: [130, hasSub ? 54 : 34],
+                        iconAnchor: [65, hasSub ? 50 : 30],
+                        html: `<div class="pm ${isSelectedForMove ? 'is-moving' : ''}"><b style="background:${bg}">${E(p.numero)}${p.photo ? ' · photo' : ''}</b>${hasSub ? `<i>${h ? E(hn(h)) : ''}${kTag}</i>` : ''}</div>`
                     })
                 }).addTo(ML);
 
@@ -4047,17 +3969,16 @@ Incidents : {incidents}";
                         k.w || ''
                     ]);
                 });
-            const csv = rows.map(r => r.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(';')).join('
-');
+            const csv = rows.map(r => r.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(';')).join('\n');
             const label = srcFilter == 'O' ? 'ONF' : 'ACCA';
             const a = document.createElement('a');
-            a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' }));
+            a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' }));
             a.download = `Bilan_${label}_${s.seasonLabel || 'saison'}.csv`;
             a.click();
         }
 
         const cleanFieldLine = v => String(v || '')
-            .replace(/[\[\]|{}<>~`^_=+*\]+/g, ' ')
+            .replace(/[\[\]|{}<>~`^_=+*\\]+/g, ' ')
             .replace(/\s{2,}/g, ' ')
             .trim();
 
@@ -4065,8 +3986,8 @@ Incidents : {incidents}";
             const t = cleanFieldLine(v);
             if (!t || t.length < 2) return true;
             const upper = stripAccentsLower(t).toUpperCase();
-            return /^(?:RF|REPUBLIC|REPUBLIQUE|MINISTERE|OFFICE NATIONAL|PERMIS DE CHASSER|ORIGINAL|DUPLICATA|NE LE|DATE ET LIEU|NATIONALITE|FRANCAISE|DELIVRE PAR|LE DIRECTEUR|TITULAIRE|SIGNATURE)/.test(upper)
-                || /(?:OFFICE NATIONAL DE LA CHASSE|FAUNE SAUVAGE|REPUBLIQUE FRANCAISE|PERMIS DE CHASSER|DATE ET LIEU DE NAISSANCE|NATIONALITE|SIGNATURE DU TITULAIRE|DIRECTEUR GENERAL)/.test(upper);
+            return /^(?:RF|REPUBLIC|REPUBLIQUE|MINISTERE|OFFICE NATIONAL|PERMIS DE CHASSER|ORIGINAL|DUPLICATA|NE LE|DATE ET LIEU|NATIONALITE|FRANCAISE|DELIVRE PAR|LE DIRECTEUR|TITULAIRE|SIGNATURE)\b/.test(upper)
+                || /\b(?:OFFICE NATIONAL DE LA CHASSE|FAUNE SAUVAGE|REPUBLIQUE FRANCAISE|PERMIS DE CHASSER|DATE ET LIEU DE NAISSANCE|NATIONALITE|SIGNATURE DU TITULAIRE|DIRECTEUR GENERAL)\b/.test(upper);
         };
 
         function cropToCardBounds(srcCanvas) {
@@ -4188,8 +4109,8 @@ Incidents : {incidents}";
 
         function extractPermisNumber(text) {
             const clean = String(text || '').replace(/[—–_]/g, '-');
-            const mOfficial = clean.match(/((?:19|20)\d{10}\s*-\s*\d{2}\s*-\s*[A-Z0-9])/i)
-                || clean.match(/(\d{10,13}\s*-\s*\d{2}\s*-\s*[A-Z])/i);
+            const mOfficial = clean.match(/\b((?:19|20)\d{10}\s*-\s*\d{2}\s*-\s*[A-Z0-9])\b/i)
+                || clean.match(/\b(\d{10,13}\s*-\s*\d{2}\s*-\s*[A-Z])\b/i);
             if (mOfficial) {
                 return mOfficial[1].replace(/\s+/g, '').toUpperCase();
             }
@@ -4197,8 +4118,8 @@ Incidents : {incidents}";
             if (mAfterLabel && /\d{6,}/.test(mAfterLabel[1])) {
                 return mAfterLabel[1].replace(/\s+/g, '').toUpperCase();
             }
-            const mLong = clean.match(/((?:19|20)\d{8,12}(?:-[0-9A-Z]{1,3}){1,2})/i)
-                || clean.match(/((?:19|20)\d{9,12})/);
+            const mLong = clean.match(/\b((?:19|20)\d{8,12}(?:-[0-9A-Z]{1,3}){1,2})\b/i)
+                || clean.match(/\b((?:19|20)\d{9,12})\b/);
             if (mLong) {
                 return mLong[1].replace(/\s+/g, '').toUpperCase();
             }
@@ -4206,11 +4127,8 @@ Incidents : {incidents}";
         }
 
         function parsePermisText(rawText, prefix = '', rawIdPrefix = '') {
-            const txt = String(rawText || '').replace(/
-/g, '
-');
-            const lines = txt.split('
-').map(l => cleanFieldLine(l)).filter(Boolean);
+            const txt = String(rawText || '').replace(/\r/g, '\n');
+            const lines = txt.split('\n').map(l => cleanFieldLine(l)).filter(Boolean);
             const res = {};
 
             const permisNum = extractPermisNumber(txt);
@@ -4222,7 +4140,7 @@ Incidents : {incidents}";
                 let sLine = l;
                 if (res.permis) {
                     const bare = res.permis.replace(/-/g, '');
-                    sLine = sLine.replace(new RegExp(res.permis.replace(/[-\/\^$*+?.()|[\]{}]/g, '\$&'), 'gi'), '')
+                    sLine = sLine.replace(new RegExp(res.permis.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&'), 'gi'), '')
                                  .replace(new RegExp(bare, 'gi'), '')
                                  .replace(/n[°o\.\*]?\s*de\s*permis\s*[:\-]?/gi, '')
                                  .trim();
@@ -4230,7 +4148,7 @@ Incidents : {incidents}";
                 return cleanFieldLine(sLine);
             }).filter(Boolean);
 
-            const nomLabelIdx = contentLines.findIndex(l => /^nom/i.test(l) && l.length <= 28);
+            const nomLabelIdx = contentLines.findIndex(l => /^nom\b/i.test(l) && l.length <= 28);
             if (nomLabelIdx >= 0) {
                 const inlineNom = contentLines[nomLabelIdx].replace(/^nom\s*[:\-]?\s*/i, '').trim();
                 if (inlineNom && inlineNom.length >= 2 && !isPermisNoiseLine(inlineNom)) {
@@ -4238,7 +4156,7 @@ Incidents : {incidents}";
                 } else {
                     for (let i = nomLabelIdx + 1; i <= Math.min(nomLabelIdx + 3, contentLines.length - 1); i++) {
                         const cand = contentLines[i];
-                        if (!isPermisNoiseLine(cand) && !/^pr[ée]noms?/i.test(cand) && /[A-ZÀ-Ÿ]{2,}/.test(cand) && !/\d/.test(cand)) {
+                        if (!isPermisNoiseLine(cand) && !/^pr[ée]noms?\b/i.test(cand) && /[A-ZÀ-Ÿ]{2,}/.test(cand) && !/\d/.test(cand)) {
                             res.nom = cand.replace(/[^A-ZÀ-Ÿ\-\s']/gi, '').trim().toUpperCase();
                             break;
                         }
@@ -4250,20 +4168,20 @@ Incidents : {incidents}";
                 const startScan = headerIdx >= 0 ? headerIdx + 1 : 0;
                 for (let i = startScan; i < Math.min(startScan + 6, contentLines.length); i++) {
                     const cand = contentLines[i];
-                    if (!isPermisNoiseLine(cand) && !/^pr[ée]noms?/i.test(cand) && /^[A-ZÀ-Ÿ\-\s']{2,28}$/.test(cand)) {
+                    if (!isPermisNoiseLine(cand) && !/^pr[ée]noms?\b/i.test(cand) && /^[A-ZÀ-Ÿ\-\s']{2,28}$/.test(cand)) {
                         res.nom = cand.trim().toUpperCase();
                         break;
                     }
                 }
             }
 
-            const preLabelIdx = contentLines.findIndex(l => /^pr[ée]noms?/i.test(l) && l.length <= 32);
+            const preLabelIdx = contentLines.findIndex(l => /^pr[ée]noms?\b/i.test(l) && l.length <= 32);
             if (preLabelIdx >= 0) {
                 let rawPre = contentLines[preLabelIdx].replace(/^pr[ée]noms?\s*[:\-]?\s*/i, '').trim();
                 if (!rawPre || isPermisNoiseLine(rawPre)) {
                     for (let i = preLabelIdx + 1; i <= Math.min(preLabelIdx + 3, contentLines.length - 1); i++) {
                         const cand = contentLines[i];
-                        if (!isPermisNoiseLine(cand) && !/^date/i.test(cand) && !/\d/.test(cand) && cand.length >= 2) {
+                        if (!isPermisNoiseLine(cand) && !/^date\b/i.test(cand) && !/\d/.test(cand) && cand.length >= 2) {
                             rawPre = cand;
                             break;
                         }
@@ -4277,9 +4195,9 @@ Incidents : {incidents}";
                 }
             }
 
-            const adrLabelIdx = contentLines.findIndex(l => /^adresse/i.test(l));
-            const endAdrIdx = contentLines.findIndex((l, idx) => idx > Math.max(0, adrLabelIdx) && /(?:d[ée]livr[ée]|directeur|titulaire|signature|permis)/i.test(l));
-            const postalIdx = contentLines.findIndex((l, idx) => idx > Math.max(-1, adrLabelIdx - 1) && /\d{5}\s+[A-ZÀ-Ÿa-zà-ÿ\-\s']{2,30}$/.test(l));
+            const adrLabelIdx = contentLines.findIndex(l => /^adresse\b/i.test(l));
+            const endAdrIdx = contentLines.findIndex((l, idx) => idx > Math.max(0, adrLabelIdx) && /\b(?:d[ée]livr[ée]|directeur|titulaire|signature|permis)\b/i.test(l));
+            const postalIdx = contentLines.findIndex((l, idx) => idx > Math.max(-1, adrLabelIdx - 1) && /\b\d{5}\s+[A-ZÀ-Ÿa-zà-ÿ\-\s']{2,30}$/.test(l));
 
             if (adrLabelIdx >= 0) {
                 const limit = endAdrIdx > adrLabelIdx ? endAdrIdx : Math.min(adrLabelIdx + 4, contentLines.length);
@@ -4291,9 +4209,9 @@ Incidents : {incidents}";
                     const cand = contentLines[i];
                     if (isPermisNoiseLine(cand)) continue;
                     if (/\d{2}[\/\.\-]\d{2}[\/\.\-]\d{4}/.test(cand)) continue;
-                    if (/\d{8,}/.test(cand)) continue;
+                    if (/\b\d{8,}\b/.test(cand)) continue;
                     adrParts.push(cand);
-                    if (/\d{5}\s+[A-Za-zÀ-ÿ]/.test(cand)) break;
+                    if (/\b\d{5}\s+[A-Za-zÀ-ÿ]/.test(cand)) break;
                 }
                 if (adrParts.length) {
                     res.adresse = cleanFieldLine(adrParts.join(', '));
@@ -4304,7 +4222,7 @@ Incidents : {incidents}";
                 const validPrev = prevLine
                     && !isPermisNoiseLine(prevLine)
                     && !/\d{2}[\/\.\-]\d{2}[\/\.\-]\d{4}/.test(prevLine)
-                    && !/(?:pyrenees|orientales|aude|herault|ariege|haute|loire|rhone|nord|sud)/i.test(stripAccentsLower(prevLine))
+                    && !/\b(?:pyrenees|orientales|aude|herault|ariege|haute|loire|rhone|nord|sud)\b/i.test(stripAccentsLower(prevLine))
                     && prevLine.length >= 4;
                 res.adresse = cleanFieldLine([validPrev ? prevLine : '', cityLine].filter(Boolean).join(', '));
             }
@@ -4377,8 +4295,7 @@ Incidents : {incidents}";
                 if ('BarcodeDetector' in window) {
                     const detector = new BarcodeDetector({ formats: ['qr_code', 'data_matrix', 'code_128', 'pdf417'] });
                     const codes = await detector.detect(cardCanvas);
-                    if (codes && codes.length) qrText = codes.map(x => x.rawValue).join('
-');
+                    if (codes && codes.length) qrText = codes.map(x => x.rawValue).join('\n');
                 }
             } catch (e) {}
 
@@ -4401,11 +4318,9 @@ Incidents : {incidents}";
                 }
             } catch (e) {}
 
-            const combinedText = [qrText, ocrText, permitZoneText ? `
-N° de permis : ${permitZoneText}` : '']
+            const combinedText = [qrText, ocrText, permitZoneText ? `\nN° de permis : ${permitZoneText}` : '']
                 .filter(Boolean)
-                .join('
-');
+                .join('\n');
 
             const found = parsePermisText(combinedText, prefix, rawId);
             const detectedSummary = [
@@ -4767,12 +4682,7 @@ N° de permis : ${permitZoneText}` : '']
             const zoneName = z ? z.nom : (b.secteur || 'Zone du jour');
             const timeStr = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
             const extraRule = String(b.consignes || '').trim();
-            const msg = `✍️ ÉMARGEMENT CONSIGNES DE SÉCURITÉ (${fd(D)} · ${sessLabel(SESS)})
-Zone : ${zoneName}
-${DEFAULT_SAFETY_RULES_66.map(r => '• ' + r).join('
-')}${extraRule ? '
-• Consigne du jour : ' + extraRule : ''}
-Merci d’émarger dans votre application Chasseur.`;
+            const msg = `✍️ ÉMARGEMENT CONSIGNES DE SÉCURITÉ (${fd(D)} · ${sessLabel(SESS)})\nZone : ${zoneName}\n${DEFAULT_SAFETY_RULES_66.map(r => '• ' + r).join('\n')}${extraRule ? '\n• Consigne du jour : ' + extraRule : ''}\nMerci d’émarger dans votre application Chasseur.`;
 
             presents.forEach(h => {
                 b.consignesSent[h.id] = timeStr;
@@ -4886,10 +4796,9 @@ Merci d’émarger dans votre application Chasseur.`;
                 ['Prelevements de la seance', dayKills.map(k => `${k.sp}${k.code ? ' (' + k.code + ')' : ''}${k.br ? ' n°' + k.br : ''}${k.tireur ? ' - ' + k.tireur : ''}`).join(' | ')],
                 ['Incidents / Blessures / Remarques', (b.incidents || []).map(i => `[${i.time}] ${i.type}: ${i.detail}${i.action ? ' (' + i.action + ')' : ''}`).join(' | ')]
             ];
-            const csv = lines.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(';')).join('
-');
+            const csv = lines.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(';')).join('\n');
             const a = document.createElement('a');
-            a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' }));
+            a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' }));
             a.download = `Carnet_Battue_66_${D}_${SESS == '2' ? 'AM' : 'MAT'}.csv`;
             a.click();
         }
@@ -5416,7 +5325,6 @@ Merci d’émarger dans votre application Chasseur.`;
                                     </div>
                                     ${p.photo ? `<img src="${E(p.photo)}" onclick="big(this.src)" class="w-16 h-12 object-cover rounded shrink-0">` : ''}
                                     <button class="btn py-1.5 px-3 text-xs shrink-0" onclick="pform('${E(p.id)}')">Fiche</button>
-                                    <button type="button" title="Supprimer le poste" aria-label="Supprimer le poste" class="btn btn-soft py-1.5 px-2 text-xs text-[#9f2a2a] shrink-0" onclick="event.stopPropagation();delPost('${E(p.id)}')">✕</button>
                                 </div>
                                 <div class="grid grid-cols-2 gap-1.5 mt-2">
                                     <select class="in text-xs py-1.5" onchange="setPostZoneSlot('${E(p.id)}',1,this.value)">${pzOpts(zList[0] || '')}</select>
