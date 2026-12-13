@@ -1483,12 +1483,14 @@
                 const hKills = getHunterSeasonKills(h);
                 const hBat = getHunterBattuesHistory(h.id);
                 const personalNotifs = Array.isArray(s.hunterNotifications[h.id]) ? s.hunterNotifications[h.id] : [];
+                const ackInfo = (b.consignesAck && b.consignesAck[h.id]) ? b.consignesAck[h.id] : null;
                 return {
                     id: h.id,
                     nom: h.nom || '',
                     prenom: h.prenom || '',
                     role: normalizeRoleLabel(h.role),
                     present: !!h.present,
+                    ackedAt: ackInfo ? (ackInfo.at || 'Validé') : '',
                     postToday: pObj ? `${pObj.numero}${pObj.nom ? ' – ' + pObj.nom : ''}` : '',
                     zoneToday: zoneLabel,
                     notifications: personalNotifs,
@@ -1564,6 +1566,10 @@ body{font-family:system-ui,-apple-system,sans-serif;margin:0;background:#eaf0ec;
 <div class="alert">
   <div style="font-weight:800">⚠️ Consignes de sécurité du jour</div>
   <div id="safety-box" style="margin-top:4px;font-weight:600"></div>
+  <div style="margin-top:10px;padding-top:10px;border-top:1px solid rgba(159,42,42,0.25);display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+    <div id="ack-status-txt" style="font-size:12px;font-weight:800"></div>
+    <button type="button" class="btn" id="ack-sign-btn" onclick="signSafetyRules()">✍️ Émarger les consignes</button>
+  </div>
 </div>
 <div class="card">
   <div style="font-weight:800;margin-bottom:6px">Déclarer un prélèvement</div>
@@ -1753,11 +1759,89 @@ function toggleNotifDrawer() {
   }
 }
 
+const PENDING_ACKS_KEY = 'acca_mosset_hunter_pending_acks';
+
+function getHunterAckAt(hid) {
+  if (!hid) return '';
+  try {
+    const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+    const sessKey = CFG.sessionLabel === 'Après-midi' ? '2' : '1';
+    const rec = raw && raw.battues && raw.battues[CFG.date] && raw.battues[CFG.date].sessions && raw.battues[CFG.date].sessions[sessKey];
+    if (rec && rec.consignesAck && rec.consignesAck[hid]) {
+      return rec.consignesAck[hid].at || 'Validé';
+    }
+  } catch (e) {}
+  try {
+    const q = JSON.parse(localStorage.getItem(PENDING_ACKS_KEY) || '[]');
+    const found = Array.isArray(q) ? q.find(x => x && x.hunterId === hid && x.date === CFG.date) : null;
+    if (found) return found.at || 'Validé';
+  } catch (e) {}
+  const h = CFG.team.find(x => x.id === hid);
+  return (h && h.ackedAt) ? h.ackedAt : '';
+}
+
+function renderHunterAckStatus() {
+  const txtEl = document.getElementById('ack-status-txt');
+  const btnEl = document.getElementById('ack-sign-btn');
+  if (!txtEl || !btnEl) return;
+  const h = CFG.team.find(x => x.id === currentHunterId);
+  const who = h ? ((h.prenom || '') + ' ' + (h.nom || '')).trim() : 'Chasseur';
+  const ackAt = getHunterAckAt(currentHunterId);
+  if (ackAt) {
+    txtEl.textContent = '✓ Émargé par ' + who + ' (' + ackAt + ')';
+    btnEl.textContent = '✓ Déjà émargé';
+    btnEl.disabled = true;
+    btnEl.style.opacity = '0.75';
+  } else {
+    txtEl.textContent = 'Émargement requis pour ' + who;
+    btnEl.textContent = '✍️ Émarger les consignes';
+    btnEl.disabled = false;
+    btnEl.style.opacity = '1';
+  }
+}
+
+function signSafetyRules() {
+  if (!currentHunterId) return;
+  const h = CFG.team.find(x => x.id === currentHunterId);
+  const who = h ? ((h.prenom || '') + ' ' + (h.nom || '')).trim() : 'Chasseur';
+  const at = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  const sessKey = CFG.sessionLabel === 'Après-midi' ? '2' : '1';
+  const ackItem = {
+    id: 'ack_' + Date.now() + '_' + currentHunterId,
+    date: CFG.date,
+    session: sessKey,
+    hunterId: currentHunterId,
+    hunterName: who,
+    at
+  };
+  try {
+    const q = JSON.parse(localStorage.getItem(PENDING_ACKS_KEY) || '[]');
+    q.push(ackItem);
+    localStorage.setItem(PENDING_ACKS_KEY, JSON.stringify(q));
+    localStorage.setItem(PENDING_PUSH_KEY, '1');
+  } catch (e) {}
+  try {
+    const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+    if (raw && raw.battues && raw.battues[CFG.date] && raw.battues[CFG.date].sessions && raw.battues[CFG.date].sessions[sessKey]) {
+      if (!raw.battues[CFG.date].sessions[sessKey].consignesAck) raw.battues[CFG.date].sessions[sessKey].consignesAck = {};
+      raw.battues[CFG.date].sessions[sessKey].consignesAck[currentHunterId] = { at, by: who };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(raw));
+    }
+  } catch (e) {}
+  try {
+    if (window.opener && !window.opener.closed) {
+      window.opener.postMessage({ type: 'ACCA_HUNTER_ACK', payload: ackItem }, '*');
+    }
+  } catch (e) {}
+  renderHunterAckStatus();
+}
+
 function onChangeActiveHunter() {
   currentHunterId = meSel.value;
   try { localStorage.setItem(ACTIVE_HUNTER_KEY, currentHunterId); } catch (e) {}
   if (currentHunterId) hSel.value = currentHunterId;
   renderPersonalNotifications();
+  renderHunterAckStatus();
 }
 
 function submitKill() {
@@ -1813,6 +1897,7 @@ CFG.team.forEach(h => {
 
 renderCollectiveBanner();
 renderPersonalNotifications();
+renderHunterAckStatus();
 <\/script>
 </body>
 </html>`;
@@ -2238,6 +2323,7 @@ renderPersonalNotifications();
                 return false;
             }
         }
+        mergePendingHunterAcks();
         if (mergePendingHunterKills()) {
             pendingCloudPush = true;
             try {
@@ -2390,6 +2476,7 @@ renderPersonalNotifications();
                 fbApplying = true;
                 const prevZoneId = day().zoneId || '';
                 s = normalizeState(remote);
+                mergePendingHunterAcks();
                 mergePendingHunterKills();
                 if (activeAdminId && !s.admins.some(a => a.id === activeAdminId)) {
                     activeAdminId = '';
@@ -2450,6 +2537,25 @@ renderPersonalNotifications();
             if (document.visibilityState === 'visible' && isOnlineNow()) {
                 try { db.goOnline(); } catch (e) {}
                 if (pendingCloudPush) save(true);
+            }
+        });
+
+
+        window.addEventListener('storage', e => {
+            if (e && (e.key === HUNTER_PENDING_ACKS_KEY || e.key === HUNTER_PENDING_KILLS_KEY || e.key === K)) {
+                if (mergePendingHunterAcks() || mergePendingHunterKills()) {
+                    save(true);
+                }
+                render();
+            }
+        });
+        window.addEventListener('message', e => {
+            const data = e && e.data;
+            if (data && data.type === 'ACCA_HUNTER_ACK') {
+                if (mergePendingHunterAcks()) {
+                    save(true);
+                }
+                render();
             }
         });
 
@@ -4113,6 +4219,75 @@ renderPersonalNotifications();
             "Interdiction formelle de consommer de l'alcool ou des stupéfiants avant et pendant la battue."
         ];
 
+
+        const HUNTER_PENDING_ACKS_KEY = 'acca_mosset_hunter_pending_acks';
+
+        function ensureAckSentMap(sessObj) {
+            if (!sessObj || typeof sessObj !== 'object') return;
+            if (!sessObj.consignesSent || typeof sessObj.consignesSent !== 'object') sessObj.consignesSent = {};
+        }
+
+        function mergePendingHunterAcks() {
+            try {
+                const rawQueue = JSON.parse(localStorage.getItem(HUNTER_PENDING_ACKS_KEY) || '[]');
+                if (!Array.isArray(rawQueue) || !rawQueue.length) return false;
+                let changed = false;
+                rawQueue.forEach(item => {
+                    if (!item || !item.hunterId || !item.date) return;
+                    const sessKey = item.session == '2' ? '2' : '1';
+                    const rec = ensureDayRecord(item.date);
+                    const sessObj = rec.sessions[sessKey];
+                    if (!sessObj) return;
+                    ensureCarnetSession(sessObj);
+                    if (!sessObj.consignesAck[item.hunterId]) {
+                        sessObj.consignesAck[item.hunterId] = {
+                            at: item.at || new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
+                            by: item.hunterName || 'Chasseur'
+                        };
+                        changed = true;
+                    }
+                });
+                localStorage.removeItem(HUNTER_PENDING_ACKS_KEY);
+                return changed;
+            } catch (e) {
+                return false;
+            }
+        }
+
+        function sendEmargementToPresentHunters() {
+            const b = day();
+            ensureCarnetSession(b);
+            ensureAckSentMap(b);
+            ensureHunterNotificationsState();
+            const presents = s.hunters.filter(h => h.present);
+            if (!presents.length) {
+                return alert('Aucun chasseur marqué Présent pour le moment dans l’onglet Équipe.');
+            }
+            const z = s.zones.find(x => x.id == b.zoneId);
+            const zoneName = z ? z.nom : (b.secteur || 'Zone du jour');
+            const timeStr = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+            const extraRule = String(b.consignes || '').trim();
+            const msg = `✍️ ÉMARGEMENT CONSIGNES DE SÉCURITÉ (${fd(D)} · ${sessLabel(SESS)})\nZone : ${zoneName}\n${DEFAULT_SAFETY_RULES_66.map(r => '• ' + r).join('\n')}${extraRule ? '\n• Consigne du jour : ' + extraRule : ''}\nMerci d’émarger dans votre application Chasseur.`;
+
+            presents.forEach(h => {
+                b.consignesSent[h.id] = timeStr;
+                pushPersonalHunterNotification(h.id, {
+                    id: `ack_req_${D}_${SESS}_${h.id}`,
+                    date: D,
+                    dateFr: fd(D),
+                    sessionLabel: sessLabel(SESS),
+                    zone: zoneName,
+                    post: '',
+                    message: msg,
+                    createdAt: timeStr
+                });
+            });
+
+            save(true);
+            R.carnet();
+            alert(`Demande d’émargement envoyée à ${presents.length} chasseur(s) présent(s).`);
+        }
+
         function ensureCarnetSession(sessObj) {
             if (!sessObj || typeof sessObj !== 'object') return;
             if (sessObj.chefBattue == null) sessObj.chefBattue = '';
@@ -4230,12 +4405,15 @@ renderPersonalNotifications();
                 ? '<div class="text-center text-slate-500 py-4 text-xs">Choisissez une zone pour afficher les postes.</div>'
                 : '<div class="text-center text-slate-500 py-4 text-xs">Aucun poste dans cette zone.</div>';
 
+            mergePendingHunterAcks();
+            ensureAckSentMap(b);
             const dayKills = s.kills.filter(k => k.date == D && (k.session || '1') == SESS);
             const participants = s.hunters.filter(h => {
                 const isAssigned = Object.values(b.as || {}).includes(h.id);
                 const isTracker = (b.trackers || []).some(t => t.hunterId == h.id);
                 return h.present || isAssigned || isTracker;
             });
+            const presentHuntersCount = s.hunters.filter(h => !!h.present).length;
             const ackCount = participants.filter(h => !!b.consignesAck[h.id]).length;
             const sortedHuntersForChef = [...s.hunters].sort((a, c) => {
                 const aIsChef = normalizeRoleLabel(a.role) == 'Chef de battue' ? 0 : 1;
@@ -4403,19 +4581,27 @@ renderPersonalNotifications();
                         <button type="button" class="btn btn-soft text-xs py-1.5 px-2.5" onclick="openHunterAppPreview()">App Chasseur</button>
                     </div>
                     <div class="pt-2 border-t border-[#9f2a2a]/20 space-y-1.5">
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="text-xs font-extrabold text-[#163829]">Émargement / lecture des consignes : ${ackCount} / ${participants.length}</span>
-                            <button type="button" class="btn btn-soft text-xs py-1 px-2.5 np" onclick="ackAllPresentConsignes()">Valider tous présents</button>
+                        <div class="flex items-center justify-between gap-2 flex-wrap">
+                            <span class="text-xs font-extrabold text-[#163829]">Émargement des consignes : ${ackCount} / ${participants.length}</span>
+                            <div class="flex gap-1.5 np">
+                                <button type="button" class="btn text-xs py-1 px-2.5" onclick="sendEmargementToPresentHunters()">Envoyer aux présents (${presentHuntersCount})</button>
+                                <button type="button" class="btn btn-soft text-xs py-1 px-2.5" onclick="ackAllPresentConsignes()">Valider tous présents</button>
+                            </div>
                         </div>
                         ${participants.length ? participants.map(h => {
                             const ack = b.consignesAck[h.id];
+                            const sentAt = b.consignesSent[h.id];
                             const hasPermis = !!String(h.permis || '').trim();
+                            const statusSub = ack
+                                ? `Émargé à ${E(ack.at)}${ack.by && ack.by !== 'Admin' ? ' (' + E(ack.by) + ')' : ''}`
+                                : (sentAt ? `Demande envoyée à ${E(sentAt)} · En attente d'émargement` : (h.present ? 'Présent · Non encore envoyé' : 'Non marqué présent'));
                             return `<div class="flex items-center justify-between gap-2 p-2 rounded-xl bg-white border border-[#dce6df] text-xs">
                                 <div class="min-w-0">
-                                    <b>${E(hn(h))}</b> <span class="text-slate-500">(${E(normalizeRoleLabel(h.role))})</span>
-                                    <div class="text-[11px] ${hasPermis ? 'text-slate-600' : 'text-[#9f2a2a] font-extrabold'}">Permis : ${hasPermis ? E(h.permis) : 'Non renseigné'}</div>
+                                    <b>${E(hn(h))}</b> <span class="text-slate-500">(${E(normalizeRoleLabel(h.role))})${h.present ? ' · <span class="text-[#1b4332] font-extrabold">Présent</span>' : ''}</span>
+                                    <div class="text-[11px] ${ack ? 'text-[#1b4332] font-extrabold' : 'text-slate-600'}">${statusSub}</div>
+                                    <div class="text-[11px] ${hasPermis ? 'text-slate-500' : 'text-[#9f2a2a] font-extrabold'}">Permis : ${hasPermis ? E(h.permis) : 'Non renseigné'}</div>
                                 </div>
-                                <button type="button" class="btn ${ack ? '' : 'btn-soft'} py-1 px-2.5 text-[11px] shrink-0 np" onclick="toggleConsigneAck('${E(h.id)}')">${ack ? `Lu (${E(ack.at)})` : 'Valider lecture'}</button>
+                                <button type="button" class="btn ${ack ? '' : 'btn-soft'} py-1 px-2.5 text-[11px] shrink-0 np" onclick="toggleConsigneAck('${E(h.id)}')">${ack ? `Émargé (${E(ack.at)})` : 'Valider'}</button>
                             </div>`;
                         }).join('') : '<div class="text-xs text-slate-400">Aucun chasseur marqué présent pour cette séance.</div>'}
                     </div>
