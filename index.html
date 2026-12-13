@@ -4511,6 +4511,128 @@ renderTeamCards();
             a.click();
         }
 
+
+        function describeWeatherCode(code) {
+            const c = Number(code);
+            if (c === 0) return '☀️ Ciel dégagé';
+            if (c === 1 || c === 2) return '⛅ Peu nuageux / éclaircies';
+            if (c === 3) return '☁️ Couvert';
+            if (c === 45 || c === 48) return '🌫️ Brouillard';
+            if (c >= 51 && c <= 57) return '🌦️ Bruine';
+            if (c >= 61 && c <= 67) return '🌧️ Pluie';
+            if (c >= 71 && c <= 77) return '❄️ Neige';
+            if (c >= 80 && c <= 82) return '🌦️ Averses';
+            if (c >= 85 && c <= 86) return '🌨️ Averses de neige';
+            if (c >= 95) return '⛈️ Orage';
+            return '🌤️ Variable';
+        }
+
+        function windDegToDir(deg) {
+            const d = Number(deg);
+            if (!Number.isFinite(d)) return '';
+            const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
+            return dirs[Math.round(((d % 360) + 360) % 360 / 45) % 8];
+        }
+
+        const _weatherCache = {};
+
+        async function loadMossetWeather(targetId = 'mosset-weather-box', dateIso = D) {
+            const box = $(targetId);
+            if (!box) return;
+            const cacheKey = `${dateIso}`;
+            const applyData = (data) => {
+                if (!data || !data.current) return;
+                const cur = data.current;
+                const daily = data.daily || {};
+                const hourly = data.hourly || {};
+                const dayIdx = Array.isArray(daily.time) ? Math.max(0, daily.time.indexOf(dateIso)) : 0;
+                const sunriseRaw = (daily.sunrise && daily.sunrise[dayIdx]) ? String(daily.sunrise[dayIdx]) : '';
+                const sunsetRaw = (daily.sunset && daily.sunset[dayIdx]) ? String(daily.sunset[dayIdx]) : '';
+                const sunriseStr = sunriseRaw.includes('T') ? sunriseRaw.split('T')[1].slice(0, 5) : '--:--';
+                const sunsetStr = sunsetRaw.includes('T') ? sunsetRaw.split('T')[1].slice(0, 5) : '--:--';
+                const maxT = (daily.temperature_2m_max && daily.temperature_2m_max[dayIdx] != null) ? Math.round(daily.temperature_2m_max[dayIdx]) : '--';
+                const minT = (daily.temperature_2m_min && daily.temperature_2m_min[dayIdx] != null) ? Math.round(daily.temperature_2m_min[dayIdx]) : '--';
+                const maxGust = (daily.wind_gusts_10m_max && daily.wind_gusts_10m_max[dayIdx] != null) ? Math.round(daily.wind_gusts_10m_max[dayIdx]) : '--';
+
+                const curTemp = cur.temperature_2m != null ? Math.round(cur.temperature_2m * 10) / 10 : '--';
+                const windSpd = cur.wind_speed_10m != null ? Math.round(cur.wind_speed_10m) : '--';
+                const windGust = cur.wind_gusts_10m != null ? Math.round(cur.wind_gusts_10m) : '--';
+                const windDir = windDegToDir(cur.wind_direction_10m);
+                const condText = describeWeatherCode(cur.weather_code);
+
+                const nextSlots = [];
+                if (Array.isArray(hourly.time)) {
+                    const nowPrefix = dateIso === D ? new Date().toISOString().slice(0, 13) : `${dateIso}T08`;
+                    let startIdx = hourly.time.findIndex(t => t >= nowPrefix);
+                    if (startIdx < 0) startIdx = 0;
+                    for (let i = startIdx; i < Math.min(hourly.time.length, startIdx + 12); i += 3) {
+                        const hh = String(hourly.time[i]).split('T')[1]?.slice(0, 5) || '';
+                        const tVal = hourly.temperature_2m?.[i] != null ? Math.round(hourly.temperature_2m[i]) : '--';
+                        const wVal = hourly.wind_speed_10m?.[i] != null ? Math.round(hourly.wind_speed_10m[i]) : '--';
+                        const wDir = windDegToDir(hourly.wind_direction_10m?.[i]);
+                        const cTxt = describeWeatherCode(hourly.weather_code?.[i]).split(' ')[0];
+                        nextSlots.push(`<div class="p-2 rounded-xl bg-white border border-[#dce6df] text-center min-w-[74px]">
+                            <div class="text-[11px] font-extrabold text-[#163829]">${E(hh)}</div>
+                            <div class="text-sm my-0.5">${E(cTxt)} <b>${E(tVal)}°</b></div>
+                            <div class="text-[10px] font-bold text-slate-600">💨 ${E(wVal)} km/h ${E(wDir)}</div>
+                        </div>`);
+                    }
+                }
+
+                box.innerHTML = `
+                    <div class="flex items-center justify-between gap-2 flex-wrap">
+                        <div>
+                            <div class="text-xs font-extrabold text-[#163829]">Météo à Mosset (66340) · ${fd(dateIso)}</div>
+                            <div class="text-base font-extrabold text-[#10231b] mt-0.5">${E(condText)} · <b>${E(curTemp)}°C</b> <span class="text-xs font-bold text-slate-500">(Min ${E(minT)}° / Max ${E(maxT)}°)</span></div>
+                        </div>
+                        <button type="button" class="btn btn-soft text-[11px] py-1 px-2.5 np" onclick="delete _weatherCache['${E(cacheKey)}'];loadMossetWeather('${E(targetId)}','${E(dateIso)}')">Actualiser</button>
+                    </div>
+                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-2 text-xs">
+                        <div class="p-2 rounded-xl bg-[#f4f8f5] border border-[#dce6df]">
+                            <div class="text-[10px] font-bold text-slate-500">💨 Vent &amp; rafales</div>
+                            <div class="font-extrabold text-[#10231b] mt-0.5">${E(windSpd)} km/h ${E(windDir)} <span class="text-slate-500 font-bold">(raf. ${E(windGust)} / max ${E(maxGust)} km/h)</span></div>
+                        </div>
+                        <div class="p-2 rounded-xl bg-[#f4f8f5] border border-[#dce6df]">
+                            <div class="text-[10px] font-bold text-slate-500">🌅 Lever du soleil</div>
+                            <div class="font-extrabold text-[#9a5b13] mt-0.5">${E(sunriseStr)}</div>
+                        </div>
+                        <div class="p-2 rounded-xl bg-[#f4f8f5] border border-[#dce6df]">
+                            <div class="text-[10px] font-bold text-slate-500">🌇 Coucher du soleil</div>
+                            <div class="font-extrabold text-[#9a5b13] mt-0.5">${E(sunsetStr)}</div>
+                        </div>
+                    </div>
+                    ${nextSlots.length ? `<div class="mt-2">
+                        <div class="text-[11px] font-extrabold text-[#163829] mb-1">Évolution à venir (température &amp; vent)</div>
+                        <div class="flex gap-1.5 overflow-x-auto pb-1">${nextSlots.join('')}</div>
+                    </div>` : ''}
+                `;
+            };
+
+            if (_weatherCache[cacheKey]) {
+                applyData(_weatherCache[cacheKey]);
+                return;
+            }
+
+            box.innerHTML = `<div class="text-xs text-slate-500 py-1">Chargement de la météo à Mosset...</div>`;
+            try {
+                const url = 'https://api.open-meteo.com/v1/forecast?latitude=42.675&longitude=2.314&current=temperature_2m,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m&hourly=temperature_2m,weather_code,wind_speed_10m,wind_direction_10m&daily=sunrise,sunset,temperature_2m_max,temperature_2m_min,wind_gusts_10m_max&timezone=Europe%2FParis&past_days=14&forecast_days=7';
+                const resp = await fetch(url);
+                if (!resp.ok) throw new Error('HTTP ' + resp.status);
+                const json = await resp.json();
+                _weatherCache[cacheKey] = json;
+                applyData(json);
+            } catch (e) {
+                box.innerHTML = `<div class="text-xs text-slate-500">Météo indisponible hors connexion. <button type="button" class="underline font-bold" onclick="loadMossetWeather('${E(targetId)}','${E(dateIso)}')">Réessayer</button></div>`;
+            }
+        }
+
+        function renderWeatherCard(boxId = 'mosset-weather-box') {
+            setTimeout(() => loadMossetWeather(boxId, D), 30);
+            return `<div id="${E(boxId)}" class="card space-y-1">
+                <div class="text-xs text-slate-500">Chargement de la météo à Mosset...</div>
+            </div>`;
+        }
+
         function renderCarnetTab() {
             const b = day();
             ensureCarnetSession(b);
@@ -4577,6 +4699,8 @@ renderTeamCards();
 
                 ${!huntInfo.isHuntDay ? `<div class="p-2.5 rounded-xl bg-amber-50 border border-amber-300 text-xs font-extrabold text-amber-950">⚠️ Attention : ${fd(D)} (${E(huntInfo.dayName)}) n'est pas un jour habituel de battue (mercredi, samedi, dimanche ou jour férié légal). Vérifiez l'arrêté / autorisation en vigueur.</div>` : ''}
                 ${battueSaveBanner ? `<div class="card np !border-[#1b4332]/40 !bg-[#eef7f1] text-xs font-extrabold text-[#163829]">✓ ${E(battueSaveBanner)}</div>` : ''}
+
+                ${renderWeatherCard('mosset-weather-box')}
 
                 <div class="card space-y-2">
                     <div class="flex items-center justify-between gap-2 flex-wrap">
