@@ -3904,8 +3904,12 @@ renderHunterAckStatus();
             D = newIso;
             battueSaveBanner = '';
             if ($('dt')) $('dt').value = D;
-            if (newIso !== prevDay && !s.battues[D]) {
-                resetHuntersAbsentForNewDay(D);
+            if (newIso !== prevDay) {
+                s.hunters.forEach(h => { h.present = false; });
+                if (!s.battues[D]) {
+                    ensureDayRecord(D);
+                }
+                save();
             }
             const rec = ensureDayRecord(D);
             SESS = manualSessionLock ? SESS : (rec.activeSession || getTimeBasedSession(new Date()));
@@ -4531,21 +4535,30 @@ renderHunterAckStatus();
 
                 <div class="card space-y-2">
                     <div class="flex items-center justify-between gap-2 flex-wrap">
-                        <b class="text-sm text-[#10231b]">2. Postes &amp; affectations (${n} / ${ps.length} occupés · ${freeCount} libre(s))</b>
-                        <button type="button" class="btn btn-soft text-xs py-1 px-2.5 np" onclick="day().as={};battueSaveBanner='';save();render()">Vider postes</button>
+                        <b class="text-sm text-[#10231b]">2. Postes attribués (${n} attribué(s))</b>
+                        <div class="flex gap-1.5 np">
+                            <button type="button" class="btn btn-soft text-xs py-1 px-2.5" onclick="go('postes')">+ Attribuer un poste</button>
+                            ${n ? `<button type="button" class="btn btn-soft text-xs py-1 px-2.5" onclick="day().as={};battueSaveBanner='';save();render()">Vider postes</button>` : ''}
+                        </div>
                     </div>
-                    ${ps.length ? `<div class="space-y-2">` + ps.map(p => {
-                        const hid = b.as[p.id];
-                        const hObj = H(hid);
-                        const pk = hid ? postKillsToday(p.id, hid) : [];
-                        return `<div class="p-2.5 rounded-xl bg-[#f9fbfa] border border-[#e2eae4]">
-                            <div class="flex items-center gap-2">
-                                <div class="flex-1"><b>${E(p.numero)}</b> ${E(p.nom)}</div>
-                                <div class="w-44">${hsel(p.id)}<span class="hidden print:block font-bold">${E(hn(hObj) || 'Libre')}${hObj && hObj.permis ? ' · Permis ' + E(hObj.permis) : ''}${pk.length ? ' · ' + pk.map(k => E(k.sp)).join(', ') : ''}</span></div>
-                            </div>
-                            ${renderPostKillBox(p.id, hid)}
-                        </div>`;
-                    }).join('') + `</div>` : emptyMsg}
+                    ${(() => {
+                        const assignedPosts = ps.filter(p => !!(b.as && b.as[p.id] && H(b.as[p.id])));
+                        if (!assignedPosts.length) {
+                            return '<div class="text-center text-slate-500 py-4 text-xs">Aucun chasseur affecté à un poste pour cette séance.</div>';
+                        }
+                        return `<div class="space-y-2">` + assignedPosts.map(p => {
+                            const hid = b.as[p.id];
+                            const hObj = H(hid);
+                            const pk = postKillsToday(p.id, hid);
+                            return `<div class="p-2.5 rounded-xl bg-[#f9fbfa] border border-[#e2eae4]">
+                                <div class="flex items-center gap-2">
+                                    <div class="flex-1"><b>${E(p.numero)}</b> ${E(p.nom)}</div>
+                                    <div class="w-44">${hsel(p.id)}<span class="hidden print:block font-bold">${E(hn(hObj) || '')}${hObj && hObj.permis ? ' · Permis ' + E(hObj.permis) : ''}${pk.length ? ' · ' + pk.map(k => E(k.sp)).join(', ') : ''}</span></div>
+                                </div>
+                                ${renderPostKillBox(p.id, hid)}
+                            </div>`;
+                        }).join('') + `</div>`;
+                    })()}
                 </div>
 
                 <div class="card space-y-2">
