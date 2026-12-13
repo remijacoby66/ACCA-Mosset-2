@@ -1473,8 +1473,9 @@
         function getHunterAppHtml() {
             ensureHunterNotificationsState();
             const b = day();
+            ensureCarnetSession(b);
             const z = s.zones.find(x => x.id == b.zoneId);
-            const zoneLabel = z ? z.nom : (b.secteur || 'Zone en cours');
+            const zoneLabel = z ? z.nom : (b.secteur || 'Zone non définie');
             const safetyText = b.consignes || 'Tir fichant 30° - gilet fluo - arme déchargée hors poste';
             const latestCollective = (s.hunterAlerts && s.hunterAlerts[0]) ? s.hunterAlerts[0] : null;
             const teamData = s.hunters.map(h => {
@@ -1501,8 +1502,10 @@
             const postsData = s.postes.map(p => ({ id: p.id, label: `${p.numero} ${p.nom}`.trim() }));
             const payload = JSON.stringify({
                 accaName: s.name || 'ACCA MOSSET',
+                fbUrl: 'https://acca-mosset-default-rtdb.europe-west1.firebasedatabase.app/acca_mosset_v3_live',
                 date: D,
                 dateFr: fd(D),
+                sessionKey: SESS,
                 sessionLabel: sessLabel(SESS),
                 zoneLabel,
                 safetyText,
@@ -1516,126 +1519,166 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>App Chasseur – ${E(s.name)}</title>
+<title>${E(s.name)} – App Chasseur</title>
 <style>
-body{font-family:system-ui,-apple-system,sans-serif;margin:0;background:#eaf0ec;color:#10231b;padding:12px}
-.hdr{background:linear-gradient(135deg,#0f2e24,#2d6a4f);color:#fff;padding:14px;border-radius:18px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:10px}
-.notif-btn{background:rgba(255,255,255,0.16);border:1px solid rgba(255,255,255,0.35);color:#fff;border-radius:12px;padding:8px 11px;font-weight:800;font-size:12px;cursor:pointer;white-space:nowrap}
-.notif-badge{background:#dc2626;color:#fff;border-radius:999px;padding:1px 6px;font-size:11px;margin-left:4px}
-.hero-alert{background:#9f2a2a;color:#fff;border:2px solid #fecaca;padding:14px;border-radius:18px;margin-bottom:12px;box-shadow:0 8px 24px rgba(159,42,42,0.25)}
-.hero-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;font-weight:800;font-size:15px}
-.dismiss-btn{background:rgba(255,255,255,0.18);color:#fff;border:1px solid rgba(255,255,255,0.45);border-radius:10px;padding:5px 10px;font-size:12px;font-weight:800;cursor:pointer;flex-shrink:0}
-.notif-drawer{background:#fff;border:2px solid #1b4332;border-radius:18px;padding:12px;margin-bottom:12px;box-shadow:0 6px 20px rgba(15,46,36,0.12)}
-.notif-item{background:#f4f8f5;border:1px solid #dce6df;border-radius:12px;padding:9px 10px;margin-top:8px}
-.notif-item.unread{border-left:4px solid #9a5b13;background:#fffdf7}
-.alert{background:#fdf6f6;border:1.5px solid #9f2a2a;color:#7f1d1d;padding:12px;border-radius:14px;margin-bottom:12px}
-.card{background:#fff;border:1.5px solid #e2eae4;border-radius:16px;padding:12px;margin-bottom:10px}
-.btn{background:#1b4332;color:#fff;border:0;border-radius:10px;padding:8px 12px;font-weight:700;cursor:pointer}
-.btn-soft{background:#eef4f0;color:#163829;border:1px solid #d5e0d8;border-radius:10px;padding:6px 10px;font-weight:700;font-size:12px;cursor:pointer}
-.btn-accent{background:#9a5b13}
-.in,select{width:100%;padding:8px;border:1.5px solid #d5e0d8;border-radius:10px;margin:4px 0 10px;box-sizing:border-box}
-.row{display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer}
-.tag{font-size:12px;background:#eef4f0;color:#163829;padding:3px 8px;border-radius:8px;font-weight:700}
+body{font-family:system-ui,-apple-system,sans-serif;margin:0;background:#eaf0ec;color:#10231b;padding-bottom:76px}
+.top-hdr{background:linear-gradient(135deg,#0f2e24,#2d6a4f);color:#fff;padding:12px 14px;border-radius:0 0 22px 22px;display:flex;align-items:center;justify-content:space-between;gap:8px;position:sticky;top:0;z-index:20}
+.pill{background:rgba(255,255,255,0.16);border:1px solid rgba(255,255,255,0.28);color:#fff;border-radius:12px;padding:6px 10px;font-weight:800;font-size:12px;cursor:pointer}
+.badge-red{background:#dc2626;color:#fff;border-radius:999px;padding:1px 6px;font-size:11px;margin-left:4px}
+.wrap{padding:12px;max-width:640px;margin:0 auto}
+.sec-card{background:#fdf6f6;border:2px solid #e5a9a9;border-radius:20px;padding:14px;margin-bottom:12px;box-shadow:0 4px 16px rgba(159,42,42,0.08)}
+.sec-hdr{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;color:#9f2a2a;font-weight:800;font-size:18px}
+.sec-sub{font-size:12px;color:#7f1d1d;margin-top:4px;font-weight:700}
+.sec-box{background:#fff;border:1px solid #f1d0d0;border-radius:14px;padding:11px 12px;margin-top:10px;font-size:13px;line-height:1.45;color:#10231b}
+.emarge-box{background:#fee2e2;border:2px solid #dc2626;border-radius:16px;padding:12px;margin-top:12px;color:#991b1b}
+.emarge-title{font-weight:800;font-size:13px;margin-bottom:6px;color:#991b1b}
+.emarge-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.btn-red{background:#dc2626;color:#fff;border:0;border-radius:12px;padding:10px 14px;font-weight:800;font-size:13px;cursor:pointer;flex:1;min-width:140px}
+.btn-dark{background:#1b4332;color:#fff;border:0;border-radius:12px;padding:10px 14px;font-weight:800;font-size:13px;cursor:pointer;flex:1;min-width:140px}
+.btn-soft{background:#eef4f0;color:#163829;border:1px solid #d5e0d8;border-radius:10px;padding:7px 11px;font-weight:800;font-size:12px;cursor:pointer}
+.card{background:#fff;border:1.5px solid #e2eae4;border-radius:18px;padding:14px;margin-bottom:12px;box-shadow:0 4px 16px rgba(15,46,36,0.06)}
+.btn-accent{background:#9a5b13;color:#fff;border:0;border-radius:12px;padding:11px 14px;font-weight:800;font-size:14px;width:100%;cursor:pointer}
+select,input{width:100%;padding:8px 10px;border:1.5px solid #d5e0d8;border-radius:10px;margin-top:4px;box-sizing:border-box;font-size:13px;background:#fff;color:#10231b}
+.bnav{position:fixed;bottom:8px;left:8px;right:8px;background:#fff;border:1px solid #e2eae4;border-radius:22px;padding:6px;display:flex;justify-content:space-around;box-shadow:0 6px 20px rgba(15,46,36,0.14);z-index:20}
+.bnav-active{background:#1b4332;color:#fff;padding:8px 14px;border-radius:16px;font-weight:800;font-size:12px}
+.hero-alert{background:#9f2a2a;color:#fff;border:2px solid #fecaca;padding:12px 14px;border-radius:16px;margin-bottom:12px}
 </style>
 </head>
 <body>
-<div class="hdr">
-  <div>
-    <div style="font-weight:800;font-size:18px" id="app-title"></div>
-    <div style="font-size:12px;opacity:.9" id="app-sub"></div>
+<div class="top-hdr">
+  <div style="display:flex;align-items:center;gap:8px;min-width:0">
+    <span style="font-size:20px">🐗</span>
+    <span class="pill" id="hdr-date"></span>
+    <span class="pill" id="hdr-sess"></span>
   </div>
-  <button type="button" class="notif-btn" onclick="toggleNotifDrawer()">🔔 Notif<span class="notif-badge" id="notif-count">0</span></button>
-</div>
-<div id="hero-collective" class="hero-alert" style="display:none">
-  <div class="hero-top">
-    <div>📢 MESSAGE COLLECTIF DU JOUR</div>
-    <button type="button" class="dismiss-btn" onclick="dismissCollectiveAlert()">✕ Supprimer</button>
+  <div style="display:flex;align-items:center;gap:6px">
+    <button type="button" class="pill" onclick="toggleNotifDrawer()">🔔<span class="badge-red" id="notif-count">0</span></button>
+    <button type="button" class="pill" onclick="window.close()">Quitter</button>
   </div>
-  <div id="hero-collective-meta" style="font-size:12px;opacity:.92;margin-top:4px;font-weight:700"></div>
-  <pre id="hero-collective-msg" style="white-space:pre-wrap;font-family:inherit;margin:8px 0 0;font-size:14px;font-weight:700;line-height:1.4"></pre>
 </div>
-<div id="notif-drawer" class="notif-drawer" style="display:none">
-  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-    <div style="font-weight:800;font-size:14px">Mes notifications personnelles</div>
-    <button type="button" class="btn-soft" onclick="toggleNotifDrawer()">Fermer</button>
+
+<div class="wrap">
+  <div id="hero-collective" class="hero-alert" style="display:none">
+    <div style="font-weight:800;font-size:13px">📢 MESSAGE COLLECTIF DU JOUR</div>
+    <div id="hero-collective-msg" style="white-space:pre-wrap;margin-top:6px;font-size:13px;font-weight:700"></div>
   </div>
-  <label style="font-size:12px;font-weight:700;display:block;margin-top:6px">Je suis :</label>
-  <select id="me-hunter" onchange="onChangeActiveHunter()" style="margin-bottom:6px"></select>
-  <div id="my-notifs-list"></div>
-</div>
-<div class="alert" id="safety-alert-card">
-  <div style="font-weight:800">⚠️ Consignes de sécurité du jour</div>
-  <div id="safety-box" style="margin-top:4px;font-weight:600"></div>
-  <div style="margin-top:10px;padding:10px;border-radius:12px;background:#fee2e2;border:1.5px solid #dc2626;color:#991b1b">
-    <div style="font-size:11px;font-weight:800;margin-bottom:4px">Chasseur concerné :</div>
-    <select id="quick-hunter-sel" onchange="onChangeActiveHunter()" style="margin:0 0 8px;background:#fff;color:#10231b;font-weight:700"></select>
-    <div id="presence-banner" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-      <div id="presence-status-txt" style="font-size:12px;font-weight:800"></div>
-      <button type="button" class="btn" id="presence-toggle-btn" style="background:#dc2626" onclick="toggleHunterPresence()">Marquer Présent</button>
+
+  <div id="notif-drawer" class="card" style="display:none;border-color:#1b4332">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <b style="font-size:13px">Notifications &amp; chasseur actif</b>
+      <button type="button" class="btn-soft" onclick="toggleNotifDrawer()">Fermer</button>
     </div>
-    <div style="margin-top:10px;padding-top:10px;border-top:1px solid rgba(220,38,38,0.3);display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-      <div id="ack-status-txt" style="font-size:12px;font-weight:800"></div>
-      <button type="button" class="btn" id="ack-sign-btn" onclick="signSafetyRules()">✍️ Émarger les consignes</button>
+    <div id="my-notifs-list" style="margin-top:8px"></div>
+  </div>
+
+  <div class="sec-card">
+    <div class="sec-hdr">
+      <div>⚠️ Consignes de sécurité du jour</div>
+      <div style="font-size:12px;text-align:right;color:#9f2a2a" id="sec-date-right"></div>
+    </div>
+    <div class="sec-sub" id="sec-sub"></div>
+    <div class="sec-box" id="safety-box" style="font-weight:700"></div>
+    <div class="sec-box">
+      <div style="font-weight:800;margin-bottom:4px">Règles fondamentales de sécurité en battue (SDGC 66)</div>
+      <div style="font-size:12px;line-height:1.45">
+        • Angle des 30° : aucun tir dans un cône de 30° de part et d'autre de la ligne des voisins, ni vers routes, chemins ou habitations.<br>
+        • Tir fichant &amp; identification : identifier formellement le gibier et s'assurer d'un tir fichant (jamais sur une crête ou vers la traque).<br>
+        • Tenue, arme &amp; postes : gilet/vêtement fluo visible, arme ouverte/déchargée hors poste et déplacements, signalisation des voies d'accès, maintien au poste jusqu'au signal de fin de battue.
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:10px">
+      <button type="button" class="btn-soft" style="flex:1" onclick="location.href='tel:112'">Urgences 112</button>
+      <button type="button" class="btn-soft" style="flex:1" onclick="alert('Contactez votre chef de battue sur place.')">Appeler Chef</button>
+      <button type="button" class="btn-soft" style="flex:1" onclick="alert('SMS Chef préparé.')">SMS Chef</button>
+    </div>
+
+    <div class="emarge-box" id="emarge-panel">
+      <div class="emarge-title">✍️ Présence &amp; émargement du jour (même sans poste attribué)</div>
+      <label style="font-size:11px;font-weight:800;color:#7f1d1d">Chasseur :</label>
+      <select id="me-hunter" onchange="onChangeActiveHunter()"></select>
+      <div id="presence-status-txt" style="font-size:12px;font-weight:800;margin-top:8px"></div>
+      <div id="ack-status-txt" style="font-size:12px;font-weight:800;margin-top:4px"></div>
+      <div class="emarge-actions">
+        <button type="button" class="btn-red" id="presence-toggle-btn" onclick="toggleHunterPresence()">Marquer Présent</button>
+        <button type="button" class="btn-dark" id="ack-sign-btn" onclick="signSafetyRules()">✍️ Émarger</button>
+      </div>
     </div>
   </div>
+
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+      <b style="font-size:15px">🎯 Ma situation sur cette battue</b>
+      <span class="btn-soft" style="border-radius:999px;padding:4px 10px">Mon compte</span>
+    </div>
+    <div style="background:#f4f8f5;border-radius:12px;padding:10px 12px;margin-bottom:10px;font-size:13px">
+      <div>Chasseur : <b id="sit-hunter"></b></div>
+      <div style="margin-top:3px">Affectation : <b id="sit-post"></b></div>
+    </div>
+    <button type="button" class="btn-accent" onclick="document.getElementById('kill-box').style.display = document.getElementById('kill-box').style.display === 'none' ? 'block' : 'none'">Déclarer un prélèvement</button>
+    <div id="kill-box" style="display:none;margin-top:10px;padding-top:10px;border-top:1px solid #e2eae4">
+      <label style="font-size:12px;font-weight:700">Espèce</label>
+      <select id="k-sp">
+        <option value="Sanglier">Sanglier</option>
+        <option value="Chevreuil">Chevreuil (CHI)</option>
+        <option value="Cerf">Cerf (CEM)</option>
+        <option value="Biche">Biche (CEF)</option>
+        <option value="Daguet">Daguet (CEJ)</option>
+        <option value="Faon">Faon (CEJ)</option>
+      </select>
+      <label style="font-size:12px;font-weight:700">Tireur</label>
+      <select id="k-hunter"></select>
+      <label style="font-size:12px;font-weight:700">Poste</label>
+      <select id="k-post"><option value="">—</option></select>
+      <label style="font-size:12px;font-weight:700">N° de bague</label>
+      <input id="k-ring" placeholder="Ex. 1245">
+      <button type="button" class="btn-dark" style="margin-top:10px;width:100%" onclick="submitKill()">Envoyer le prélèvement</button>
+      <div id="k-status" style="font-size:12px;margin-top:6px;color:#1b4332;font-weight:700"></div>
+    </div>
+  </div>
+
+  <div id="team-list"></div>
 </div>
-<div class="card">
-  <div style="font-weight:800;margin-bottom:6px">Déclarer un prélèvement</div>
-  <label>Espèce</label>
-  <select id="k-sp">
-    <option value="Sanglier">Sanglier</option>
-    <option value="Chevreuil">Chevreuil (CHI)</option>
-    <option value="Cerf">Cerf (CEM)</option>
-    <option value="Biche">Biche (CEF)</option>
-    <option value="Daguet">Daguet (CEJ)</option>
-    <option value="Faon">Faon (CEJ)</option>
-  </select>
-  <label>Chasseur (tireur)</label>
-  <select id="k-hunter"></select>
-  <label>Poste</label>
-  <select id="k-post"><option value="">—</option></select>
-  <label>N° de bague (si applicable)</label>
-  <input id="k-ring" placeholder="Ex. 1245">
-  <button class="btn btn-accent" style="width:100%" onclick="submitKill()">Envoyer le prélèvement</button>
-  <div id="k-status" style="font-size:12px;margin-top:6px;color:#1b4332;font-weight:700"></div>
+
+<div class="bnav">
+  <span class="btn-soft">🗺️</span>
+  <span class="bnav-active">ⓘ Infos &amp; Sécurité</span>
+  <span class="btn-soft">🏷️</span>
+  <span class="btn-soft">📈</span>
+  <span class="btn-soft">👥</span>
+  <span class="btn-soft">👤</span>
 </div>
-<div style="font-weight:800;font-size:15px;margin:12px 0 6px">Équipe de chasse &amp; fiches profil</div>
-<div id="team-list"></div>
+
 <script>
 const CFG = ${payload};
 const STORAGE_KEY = 'acca_mosset_v3';
 const PENDING_KEY = 'acca_mosset_hunter_pending_kills';
 const PENDING_PUSH_KEY = 'acca_mosset_v3_pending_push';
+const PENDING_ACKS_KEY = 'acca_mosset_hunter_pending_acks';
+const PENDING_PRESENCE_KEY = 'acca_mosset_hunter_pending_presence';
 const ACTIVE_HUNTER_KEY = 'acca_mosset_hunter_active_id';
 const DISMISSED_ALERT_KEY = 'acca_mosset_hunter_dismissed_alerts';
 const READ_NOTIFS_KEY = 'acca_mosset_hunter_read_notifs';
 const DELETED_NOTIFS_KEY = 'acca_mosset_hunter_deleted_notifs';
 
-document.getElementById('app-title').textContent = CFG.accaName + ' – Espace Chasseur';
-document.getElementById('app-sub').textContent = CFG.dateFr + ' · ' + CFG.sessionLabel + ' · ' + CFG.zoneLabel;
+document.getElementById('hdr-date').textContent = CFG.dateFr;
+document.getElementById('hdr-sess').textContent = CFG.sessionLabel;
+document.getElementById('sec-date-right').innerHTML = CFG.dateFr + ' · ' + CFG.sessionLabel;
+document.getElementById('sec-sub').textContent = 'Secteur : ' + CFG.zoneLabel + ' · Dimanche';
 document.getElementById('safety-box').textContent = CFG.safetyText;
 
-const hSel = document.getElementById('k-hunter');
 const meSel = document.getElementById('me-hunter');
-const qSel = document.getElementById('quick-hunter-sel');
+const hSel = document.getElementById('k-hunter');
 CFG.team.forEach(h => {
-  const label = ((h.nom || '') + ' ' + (h.prenom || '')).trim();
+  const full = ((h.prenom || '') + ' ' + (h.nom || '')).trim();
   const o1 = document.createElement('option');
   o1.value = h.id;
-  o1.textContent = label;
-  hSel.appendChild(o1);
+  o1.textContent = full + (h.postToday ? ' (' + h.postToday + ')' : ' (Sans poste)');
+  meSel.appendChild(o1);
 
   const o2 = document.createElement('option');
   o2.value = h.id;
-  o2.textContent = label + (h.postToday ? ' (' + h.postToday + ')' : '');
-  meSel.appendChild(o2);
-
-  if (qSel) {
-    const o3 = document.createElement('option');
-    o3.value = h.id;
-    o3.textContent = label + (h.postToday ? ' · ' + h.postToday : ' · Sans poste');
-    qSel.appendChild(o3);
-  }
+  o2.textContent = full;
+  hSel.appendChild(o2);
 });
 
 let currentHunterId = '';
@@ -1650,7 +1693,6 @@ if (!currentHunterId && CFG.team.length) {
 if (currentHunterId) {
   meSel.value = currentHunterId;
   hSel.value = currentHunterId;
-  if (qSel) qSel.value = currentHunterId;
 }
 
 const pSel = document.getElementById('k-post');
@@ -1676,109 +1718,6 @@ function writeSet(key, setObj) {
   } catch (e) {}
 }
 
-function getPersonalNotifList(hid) {
-  const h = CFG.team.find(x => x.id === hid);
-  const deleted = readSet(DELETED_NOTIFS_KEY);
-  const read = readSet(READ_NOTIFS_KEY);
-  const baseList = (h && Array.isArray(h.notifications)) ? [...h.notifications] : [];
-  if (h && !baseList.length && (h.postToday || h.zoneToday)) {
-    baseList.push({
-      id: 'auto_' + CFG.date + '_' + h.id,
-      dateFr: CFG.dateFr,
-      sessionLabel: CFG.sessionLabel,
-      zone: h.zoneToday || CFG.zoneLabel,
-      post: h.postToday || 'Non posté',
-      message: CFG.safetyText,
-      createdAt: ''
-    });
-  }
-  return baseList
-    .filter(n => n && n.id && !deleted.has(n.id))
-    .map(n => ({ ...n, unread: !read.has(n.id) }));
-}
-
-function renderCollectiveBanner() {
-  const box = document.getElementById('hero-collective');
-  const dismissed = readSet(DISMISSED_ALERT_KEY);
-  const alertObj = CFG.collectiveAlert;
-  if (!alertObj || !alertObj.message || dismissed.has(alertObj.id)) {
-    box.style.display = 'none';
-    return;
-  }
-  document.getElementById('hero-collective-meta').textContent =
-    (alertObj.dateFr || CFG.dateFr) + ' · ' + (alertObj.sessionLabel || CFG.sessionLabel) + (alertObj.zone ? ' · Zone : ' + alertObj.zone : '') + (alertObj.sentAt ? ' · ' + alertObj.sentAt : '');
-  document.getElementById('hero-collective-msg').textContent = alertObj.message;
-  box.style.display = 'block';
-}
-
-function dismissCollectiveAlert() {
-  if (CFG.collectiveAlert && CFG.collectiveAlert.id) {
-    const dismissed = readSet(DISMISSED_ALERT_KEY);
-    dismissed.add(CFG.collectiveAlert.id);
-    writeSet(DISMISSED_ALERT_KEY, dismissed);
-  }
-  document.getElementById('hero-collective').style.display = 'none';
-}
-
-function renderPersonalNotifications() {
-  const list = getPersonalNotifList(currentHunterId);
-  const unreadCount = list.filter(x => x.unread).length;
-  document.getElementById('notif-count').textContent = String(unreadCount);
-  const container = document.getElementById('my-notifs-list');
-  if (!list.length) {
-    container.innerHTML = '<div style="font-size:12px;color:#64748b;padding:6px 0">Aucune notification pour ce chasseur.</div>';
-    return;
-  }
-  container.innerHTML = list.map(n => {
-    const details = [
-      n.post ? '<b>Poste :</b> ' + n.post : '',
-      n.zone ? '<b>Zone chassée :</b> ' + n.zone : '',
-      (n.dateFr || n.sessionLabel) ? '<b>Session :</b> ' + (n.dateFr || '') + (n.sessionLabel ? ' (' + n.sessionLabel + ')' : '') : ''
-    ].filter(Boolean).join(' · ');
-    return '<div class="notif-item ' + (n.unread ? 'unread' : '') + '" onclick="markNotifRead(\'' + n.id + '\')">' +
-      '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px">' +
-        '<span style="font-size:11px;font-weight:800;color:#163829">' + (n.unread ? '● Nouveau' : 'Lu') + (n.createdAt ? ' · ' + n.createdAt : '') + '</span>' +
-        '<button type="button" class="btn-soft" style="padding:2px 8px;font-size:11px" onclick="event.stopPropagation();deletePersonalNotif(\'' + n.id + '\')">Supprimer</button>' +
-      '</div>' +
-      (details ? '<div style="font-size:12px;margin-top:4px;color:#10231b">' + details + '</div>' : '') +
-      (n.message ? '<div style="font-size:12px;margin-top:4px;color:#334155;white-space:pre-wrap">' + n.message + '</div>' : '') +
-    '</div>';
-  }).join('');
-}
-
-function markNotifRead(nid) {
-  if (!nid) return;
-  const read = readSet(READ_NOTIFS_KEY);
-  read.add(nid);
-  writeSet(READ_NOTIFS_KEY, read);
-  renderPersonalNotifications();
-}
-
-function deletePersonalNotif(nid) {
-  if (!nid) return;
-  const deleted = readSet(DELETED_NOTIFS_KEY);
-  deleted.add(nid);
-  writeSet(DELETED_NOTIFS_KEY, deleted);
-  renderPersonalNotifications();
-}
-
-function toggleNotifDrawer() {
-  const drawer = document.getElementById('notif-drawer');
-  const opening = drawer.style.display === 'none';
-  drawer.style.display = opening ? 'block' : 'none';
-  if (opening) {
-    getPersonalNotifList(currentHunterId).forEach(n => {
-      const read = readSet(READ_NOTIFS_KEY);
-      read.add(n.id);
-      writeSet(READ_NOTIFS_KEY, read);
-    });
-    renderPersonalNotifications();
-  }
-}
-
-const PENDING_ACKS_KEY = 'acca_mosset_hunter_pending_acks';
-const PENDING_PRESENCE_KEY = 'acca_mosset_hunter_pending_presence';
-
 function isHunterPresentNow(hid) {
   if (!hid) return false;
   try {
@@ -1801,29 +1740,69 @@ function isHunterPresentNow(hid) {
   return !!(h && h.present);
 }
 
-function renderHunterPresenceStatus() {
-  const banner = document.getElementById('presence-banner');
-  const txt = document.getElementById('presence-status-txt');
-  const btn = document.getElementById('presence-toggle-btn');
-  if (!banner || !txt || !btn) return;
+function getHunterAckAt(hid) {
+  if (!hid) return '';
+  try {
+    const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+    const sessKey = CFG.sessionKey || (CFG.sessionLabel === 'Après-midi' ? '2' : '1');
+    const rec = raw && raw.battues && raw.battues[CFG.date] && raw.battues[CFG.date].sessions && raw.battues[CFG.date].sessions[sessKey];
+    if (rec && rec.consignesAck && rec.consignesAck[hid]) {
+      return rec.consignesAck[hid].at || 'Validé';
+    }
+  } catch (e) {}
+  try {
+    const q = JSON.parse(localStorage.getItem(PENDING_ACKS_KEY) || '[]');
+    const found = Array.isArray(q) ? q.find(x => x && x.hunterId === hid && x.date === CFG.date) : null;
+    if (found) return found.at || 'Validé';
+  } catch (e) {}
+  const h = CFG.team.find(x => x.id === hid);
+  return (h && h.ackedAt) ? h.ackedAt : '';
+}
+
+async function pushRemoteFirebasePatch(patch) {
+  if (!CFG.fbUrl || !patch) return;
+  try {
+    await fetch(CFG.fbUrl + '.json', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(patch)
+    });
+  } catch (e) {}
+}
+
+function renderSituationAndPresence() {
   const h = CFG.team.find(x => x.id === currentHunterId);
   const who = h ? ((h.prenom || '') + ' ' + (h.nom || '')).trim() : 'Chasseur';
   const isPres = isHunterPresentNow(currentHunterId);
-  const postTxt = (h && h.postToday) ? ('Poste : ' + h.postToday) : 'Poste non encore attribué';
-  if (isPres) {
-    banner.style.background = '#fef2f2';
-    banner.style.borderColor = '#dc2626';
-    banner.style.color = '#991b1b';
-    txt.textContent = '✓ Présent aujourd’hui (' + who + ') · ' + postTxt;
-    btn.textContent = 'Marquer Absent';
-    btn.style.background = '#7f1d1d';
-  } else {
-    banner.style.background = '#fee2e2';
-    banner.style.borderColor = '#dc2626';
-    banner.style.color = '#991b1b';
-    txt.textContent = '⚠️ Non marqué présent (' + who + ') · ' + postTxt;
-    btn.textContent = 'Marquer Présent';
-    btn.style.background = '#dc2626';
+  const ackAt = getHunterAckAt(currentHunterId);
+
+  document.getElementById('sit-hunter').textContent = who + (h && h.role ? ' (' + h.role + ')' : '');
+  document.getElementById('sit-post').textContent = (h && h.postToday) ? h.postToday : 'Non posté sur cette séance';
+
+  const pTxt = document.getElementById('presence-status-txt');
+  const pBtn = document.getElementById('presence-toggle-btn');
+  if (pTxt && pBtn) {
+    pTxt.textContent = isPres
+      ? ('✓ Présent aujourd’hui (' + who + ') · ' + ((h && h.postToday) ? h.postToday : 'Poste non encore attribué'))
+      : ('⚠️ Non marqué présent (' + who + ') · ' + ((h && h.postToday) ? h.postToday : 'Poste non encore attribué'));
+    pBtn.textContent = isPres ? 'Marquer Absent' : 'Marquer Présent';
+    pBtn.style.background = isPres ? '#7f1d1d' : '#dc2626';
+  }
+
+  const aTxt = document.getElementById('ack-status-txt');
+  const aBtn = document.getElementById('ack-sign-btn');
+  if (aTxt && aBtn) {
+    if (ackAt) {
+      aTxt.textContent = '✓ Émargé par ' + who + ' (' + ackAt + ')';
+      aBtn.textContent = '✓ Émargé';
+      aBtn.disabled = true;
+      aBtn.style.opacity = '0.75';
+    } else {
+      aTxt.textContent = 'Émargement des consignes en attente pour ' + who;
+      aBtn.textContent = '✍️ Émarger les consignes';
+      aBtn.disabled = false;
+      aBtn.style.opacity = '1';
+    }
   }
 }
 
@@ -1848,9 +1827,12 @@ function toggleHunterPresence() {
   try {
     const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
     if (raw && Array.isArray(raw.hunters)) {
-      const target = raw.hunters.find(x => x && x.id === currentHunterId);
-      if (target) target.present = nextPres;
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(raw));
+      const idx = raw.hunters.findIndex(x => x && x.id === currentHunterId);
+      if (idx >= 0) {
+        raw.hunters[idx].present = nextPres;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(raw));
+        pushRemoteFirebasePatch({ ['hunters/' + idx + '/present']: nextPres });
+      }
     }
   } catch (e) {}
   try {
@@ -1858,47 +1840,8 @@ function toggleHunterPresence() {
       window.opener.postMessage({ type: 'ACCA_HUNTER_PRESENCE', payload: item }, '*');
     }
   } catch (e) {}
-  renderHunterPresenceStatus();
+  renderSituationAndPresence();
   renderTeamCards();
-}
-
-function getHunterAckAt(hid) {
-  if (!hid) return '';
-  try {
-    const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
-    const sessKey = CFG.sessionLabel === 'Après-midi' ? '2' : '1';
-    const rec = raw && raw.battues && raw.battues[CFG.date] && raw.battues[CFG.date].sessions && raw.battues[CFG.date].sessions[sessKey];
-    if (rec && rec.consignesAck && rec.consignesAck[hid]) {
-      return rec.consignesAck[hid].at || 'Validé';
-    }
-  } catch (e) {}
-  try {
-    const q = JSON.parse(localStorage.getItem(PENDING_ACKS_KEY) || '[]');
-    const found = Array.isArray(q) ? q.find(x => x && x.hunterId === hid && x.date === CFG.date) : null;
-    if (found) return found.at || 'Validé';
-  } catch (e) {}
-  const h = CFG.team.find(x => x.id === hid);
-  return (h && h.ackedAt) ? h.ackedAt : '';
-}
-
-function renderHunterAckStatus() {
-  const txtEl = document.getElementById('ack-status-txt');
-  const btnEl = document.getElementById('ack-sign-btn');
-  if (!txtEl || !btnEl) return;
-  const h = CFG.team.find(x => x.id === currentHunterId);
-  const who = h ? ((h.prenom || '') + ' ' + (h.nom || '')).trim() : 'Chasseur';
-  const ackAt = getHunterAckAt(currentHunterId);
-  if (ackAt) {
-    txtEl.textContent = '✓ Émargé par ' + who + ' (' + ackAt + ')';
-    btnEl.textContent = '✓ Déjà émargé';
-    btnEl.disabled = true;
-    btnEl.style.opacity = '0.75';
-  } else {
-    txtEl.textContent = 'Émargement requis pour ' + who;
-    btnEl.textContent = '✍️ Émarger les consignes';
-    btnEl.disabled = false;
-    btnEl.style.opacity = '1';
-  }
 }
 
 function signSafetyRules() {
@@ -1906,7 +1849,7 @@ function signSafetyRules() {
   const h = CFG.team.find(x => x.id === currentHunterId);
   const who = h ? ((h.prenom || '') + ' ' + (h.nom || '')).trim() : 'Chasseur';
   const at = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-  const sessKey = CFG.sessionLabel === 'Après-midi' ? '2' : '1';
+  const sessKey = CFG.sessionKey || (CFG.sessionLabel === 'Après-midi' ? '2' : '1');
   const ackItem = {
     id: 'ack_' + Date.now() + '_' + currentHunterId,
     date: CFG.date,
@@ -1923,10 +1866,22 @@ function signSafetyRules() {
   } catch (e) {}
   try {
     const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
-    if (raw && raw.battues && raw.battues[CFG.date] && raw.battues[CFG.date].sessions && raw.battues[CFG.date].sessions[sessKey]) {
-      if (!raw.battues[CFG.date].sessions[sessKey].consignesAck) raw.battues[CFG.date].sessions[sessKey].consignesAck = {};
-      raw.battues[CFG.date].sessions[sessKey].consignesAck[currentHunterId] = { at, by: who };
+    if (raw) {
+      if (Array.isArray(raw.hunters)) {
+        const idx = raw.hunters.findIndex(x => x && x.id === currentHunterId);
+        if (idx >= 0 && !raw.hunters[idx].present) {
+          raw.hunters[idx].present = true;
+          pushRemoteFirebasePatch({ ['hunters/' + idx + '/present']: true });
+        }
+      }
+      if (raw.battues && raw.battues[CFG.date] && raw.battues[CFG.date].sessions && raw.battues[CFG.date].sessions[sessKey]) {
+        if (!raw.battues[CFG.date].sessions[sessKey].consignesAck) raw.battues[CFG.date].sessions[sessKey].consignesAck = {};
+        raw.battues[CFG.date].sessions[sessKey].consignesAck[currentHunterId] = { at, by: who };
+      }
       localStorage.setItem(STORAGE_KEY, JSON.stringify(raw));
+      pushRemoteFirebasePatch({
+        ['battues/' + CFG.date + '/sessions/' + sessKey + '/consignesAck/' + currentHunterId]: { at, by: who }
+      });
     }
   } catch (e) {}
   try {
@@ -1934,18 +1889,44 @@ function signSafetyRules() {
       window.opener.postMessage({ type: 'ACCA_HUNTER_ACK', payload: ackItem }, '*');
     }
   } catch (e) {}
-  renderHunterAckStatus();
+  renderSituationAndPresence();
+  renderTeamCards();
 }
 
 function onChangeActiveHunter() {
-  currentHunterId = (qSel && document.activeElement === qSel) ? qSel.value : meSel.value;
-  if (meSel) meSel.value = currentHunterId;
-  if (qSel) qSel.value = currentHunterId;
+  currentHunterId = meSel.value;
   try { localStorage.setItem(ACTIVE_HUNTER_KEY, currentHunterId); } catch (e) {}
-  if (currentHunterId) hSel.value = currentHunterId;
+  if (currentHunterId && hSel) hSel.value = currentHunterId;
+  renderSituationAndPresence();
   renderPersonalNotifications();
-  renderHunterPresenceStatus();
-  renderHunterAckStatus();
+}
+
+function toggleNotifDrawer() {
+  const drawer = document.getElementById('notif-drawer');
+  drawer.style.display = drawer.style.display === 'none' ? 'block' : 'none';
+  renderPersonalNotifications();
+}
+
+function renderPersonalNotifications() {
+  const h = CFG.team.find(x => x.id === currentHunterId);
+  const list = (h && Array.isArray(h.notifications)) ? h.notifications : [];
+  document.getElementById('notif-count').textContent = String(list.length);
+  const el = document.getElementById('my-notifs-list');
+  el.innerHTML = list.length
+    ? list.map(n => '<div style="background:#f4f8f5;border-radius:10px;padding:8px;margin-top:6px;font-size:12px"><b>' + (n.createdAt || '') + '</b> · ' + (n.message || '') + '</div>').join('')
+    : '<div style="font-size:12px;color:#64748b;padding:4px 0">Aucune notification.</div>';
+}
+
+function renderCollectiveBanner() {
+  const box = document.getElementById('hero-collective');
+  const dismissed = readSet(DISMISSED_ALERT_KEY);
+  const alertObj = CFG.collectiveAlert;
+  if (!alertObj || !alertObj.message || dismissed.has(alertObj.id)) {
+    box.style.display = 'none';
+    return;
+  }
+  document.getElementById('hero-collective-msg').textContent = alertObj.message;
+  box.style.display = 'block';
 }
 
 function submitKill() {
@@ -1957,7 +1938,7 @@ function submitKill() {
   const entry = {
     id: 'hk_' + Date.now(),
     date: CFG.date,
-    session: CFG.sessionLabel === 'Après-midi' ? '2' : '1',
+    session: CFG.sessionKey || '1',
     src: 'A',
     sp,
     code: sp === 'Chevreuil' ? 'CHI' : (sp === 'Cerf' ? 'CEM' : (sp === 'Biche' ? 'CEF' : ((sp === 'Daguet' || sp === 'Faon') ? 'CEJ' : ''))),
@@ -1980,7 +1961,7 @@ function submitKill() {
       q.push(entry);
       localStorage.setItem(PENDING_KEY, JSON.stringify(q));
     }
-  } catch(e) {}
+  } catch (e) {}
   document.getElementById('k-status').textContent = 'Prélèvement enregistré (' + sp + ').';
   document.getElementById('k-ring').value = '';
 }
@@ -1991,24 +1972,20 @@ function renderTeamCards() {
   listEl.innerHTML = '';
   CFG.team.forEach(h => {
     const isPres = isHunterPresentNow(h.id);
+    const ackAt = getHunterAckAt(h.id);
     const div = document.createElement('div');
     div.className = 'card';
-    const histHtml = h.battues.length
-      ? h.battues.map(b => '<div style="font-size:12px;padding:3px 0;border-top:1px solid #eef4f0">' + b.dateFr + ' (' + b.session + ') – ' + (b.zone || 'Zone') + (b.post ? ' · ' + b.post : '') + '</div>').join('')
-      : '<div style="font-size:12px;color:#64748b">Aucune battue enregistrée.</div>';
-    const killsHtml = h.seasonKills.length
-      ? h.seasonKills.map(k => '<div style="font-size:12px;color:#9a5b13;font-weight:700">Prélèvement : ' + k.sp + (k.code ? ' (' + k.code + ')' : '') + ' le ' + k.date + '</div>').join('')
-      : '';
-    div.innerHTML = '<div class="row" onclick="const d=this.nextElementSibling;d.style.display=d.style.display==='none'?'block':'none'"><div><b>' + h.nom.toUpperCase() + ' ' + h.prenom + '</b> <span class="tag">' + h.role + '</span><div style="font-size:12px;color:' + (isPres ? '#dc2626' : '#475569') + ';font-weight:' + (isPres ? '800' : '400') + ';margin-top:2px">' + (isPres ? 'Présent' : 'Absent') + (h.postToday ? ' · ' + h.postToday : ' · Poste non attribué') + ' · ' + h.battues.length + ' battue(s)</div></div><span class="tag">Fiche</span></div><div style="display:none;margin-top:8px">' + killsHtml + histHtml + '</div>';
+    div.innerHTML = '<div><b>' + ((h.prenom || '') + ' ' + (h.nom || '')).trim() + '</b> <span class="btn-soft" style="border-radius:8px;padding:2px 7px">' + h.role + '</span></div>' +
+      '<div style="font-size:12px;margin-top:4px;color:' + (isPres ? '#dc2626' : '#475569') + ';font-weight:' + (isPres ? '800' : '500') + '">' +
+      (isPres ? 'Présent' : 'Absent') + (h.postToday ? ' · ' + h.postToday : ' · Non posté') + (ackAt ? ' · Émargé (' + ackAt + ')' : '') + '</div>';
     listEl.appendChild(div);
   });
 }
-renderTeamCards();
 
 renderCollectiveBanner();
+renderSituationAndPresence();
 renderPersonalNotifications();
-renderHunterPresenceStatus();
-renderHunterAckStatus();
+renderTeamCards();
 <\/script>
 </body>
 </html>`;
