@@ -296,9 +296,6 @@
                     <span>🔐</span>
                     <span>Connexion Face ID / Empreinte</span>
                 </button>
-                <div class="text-[11px] text-slate-500 text-center pt-1">
-                    Comptes : <b>remi.jacoby</b> ou <b>damien.jacoby</b> · Mot de passe : <b>Moset66..</b>
-                </div>
             </form>
         </div>
     </div>
@@ -597,16 +594,10 @@
         }
 
         async function verifyAdminPassword(acc, plainPassword) {
-            if (!acc || !plainPassword) return false;
-            const pStr = String(plainPassword);
-            if (acc.plainPass && pStr === String(acc.plainPass)) return true;
-            if (pStr === DEFAULT_BOOTSTRAP_PASS && (!acc.passHash || acc.passHash.endsWith('$fallback') || acc.plainPass === DEFAULT_BOOTSTRAP_PASS)) {
-                return true;
-            }
-            if (!acc.passHash) return false;
+            if (!acc || !acc.passHash || !plainPassword) return false;
             const parts = String(acc.passHash).split('$');
             if (parts.length !== 2) return false;
-            const computed = await hashPasswordWithSalt(pStr, parts[0]);
+            const computed = await hashPasswordWithSalt(plainPassword, parts[0]);
             return computed === acc.passHash;
         }
 
@@ -933,8 +924,6 @@
                     return;
                 }
             } catch (e) {}
-            if (userEl && !userEl.value) userEl.value = 'remi.jacoby';
-            if (passEl && !passEl.value) passEl.value = DEFAULT_BOOTSTRAP_PASS;
             if (remBox) remBox.checked = true;
         }
 
@@ -1010,11 +999,8 @@
             const found = s.admins.find(a => {
                 const em = String(a.email || '').trim().toLowerCase();
                 const lg = toCleanLogin(a.identifiant);
-                const pre = stripAccentsLower(a.prenom || '');
-                const full = stripAccentsLower(`${a.prenom || ''} ${a.nom || ''}`).trim();
-                return (userInput && (em === userInput || pre === userInput || full === userInput))
-                    || (cleanUser && (lg === cleanUser || pre === cleanUser));
-            }) || s.admins[0];
+                return (userInput && em === userInput) || (cleanUser && lg === cleanUser);
+            });
 
             const ok = found ? await verifyAdminPassword(found, passInput) : false;
             if (!ok || !found) {
@@ -5196,10 +5182,10 @@ renderTeamCards();
                         <b class="text-sm text-[#10231b]">5. Tableau de chasse de la séance (${dayKills.length})</b>
                         <button type="button" class="btn btn-accent text-xs py-1 px-2.5 np" onclick="kform()">+ Prélèvement</button>
                     </div>
-                    ${dayKills.length ? dayKills.map(k => swipeRow(`<div class="text-xs p-2 rounded-xl bg-[#f4f8f5] border border-[#dce6df] flex items-center justify-between gap-2">
+                    ${dayKills.length ? dayKills.map(k => `<div class="text-xs p-2 rounded-xl bg-[#f4f8f5] border border-[#dce6df] flex items-center justify-between gap-2">
                         <div><b>${E(k.sp)}</b>${k.code ? ` (${E(k.code)})` : ''}${k.br ? ` · Bracelet n°${E(k.br)}` : ''}${k.tireur ? ` · Tireur : ${E(k.tireur)}` : ''}${k.poste ? ` · ${E(k.poste)}` : ''}${k.w ? ` · ${E(k.w)} kg` : ''}</div>
                         <span class="text-[11px] font-bold text-[#163829]">${k.src == 'O' ? 'ONF' : (k.src == 'B' ? 'Sanglier' : 'ACCA')}</span>
-                    </div>`, `delK('${E(k.id)}')`)).join('') : '<div class="text-xs text-slate-400">Aucun animal prélevé enregistré sur cette séance.</div>'}
+                    </div>`).join('') : '<div class="text-xs text-slate-400">Aucun animal prélevé enregistré sur cette séance.</div>'}
                 </div>
 
                 <div class="card space-y-2">
@@ -5290,7 +5276,7 @@ renderTeamCards();
                             </div>
                         </div>
                         <button class="btn w-full text-xs" onclick="setMode('zone')">+ Nouvelle zone</button>
-                        ${s.zones.length ? s.zones.map(z => swipeRow(`<div class="p-2.5 rounded-xl bg-[#f9fbfa] border border-[#e2eae4] space-y-2">
+                        ${s.zones.length ? s.zones.map(z => `<div class="p-2.5 rounded-xl bg-[#f9fbfa] border border-[#e2eae4] space-y-2">
                             <div class="flex items-center gap-2">
                                 <span class="w-4 h-4 rounded-full shrink-0 border border-white shadow" style="background:${E(z.col || '#16a34a')}"></span>
                                 <input class="in font-bold flex-1" value="${E(z.nom)}" oninput="const obj=s.zones.find(x=>x.id=='${E(z.id)}');if(obj){obj.nom=this.value;save();zones();syncMapZoneSelect();}">
@@ -5303,7 +5289,7 @@ renderTeamCards();
                                 <button class="btn btn-soft text-xs py-1.5 px-2.5" onclick="shareOrDownloadZoneCard('${E(z.id)}')">Partager / Image</button>
                                 <button class="btn btn-soft text-xs py-1.5 px-2.5" onclick="go('carte');setTimeout(()=>{if(map){const zObj=s.zones.find(x=>x.id=='${E(z.id)}');if(zObj&&zObj.pts&&zObj.pts.length){map.invalidateSize();map.fitBounds(L.latLngBounds(zObj.pts),{padding:[20,20]})}}},100)">Carte</button>
                             </div>
-                        </div>`, `if(confirm('Supprimer la zone « ${E(z.nom)} » ?')){s.zones=s.zones.filter(x=>x.id!='${E(z.id)}');s.postes.forEach(p=>{const kept=posteZones(p).filter(id=>id!='${E(z.id)}');setPosteZones(p,kept[0]||'',kept[1]||'');});save();zones();render()}`))`).join('') : '<p class="text-center text-slate-500 p-3 text-xs">Aucune zone.</p>'}
+                        </div>`).join('') : '<p class="text-center text-slate-500 p-3 text-xs">Aucune zone.</p>'}
                     </div>
                 </details>
 
@@ -5321,7 +5307,7 @@ renderTeamCards();
                         ${pList.length ? pList.map(p => {
                             const hid = day().as[p.id];
                             const zList = posteZones(p);
-                            return swipeRow(`<div class="p-2.5 rounded-xl bg-[#f9fbfa] border border-[#e2eae4]">
+                            return `<div class="p-2.5 rounded-xl bg-[#f9fbfa] border border-[#e2eae4]">
                                 <div class="flex gap-2 items-start">
                                     <div class="flex-1 min-w-0" onclick="focusP('${E(p.id)}')">
                                         <b>${E(p.numero)}</b> ${E(p.nom)}
@@ -5336,7 +5322,7 @@ renderTeamCards();
                                 </div>
                                 <div class="flex gap-1 mt-1.5">${hsel(p.id)}</div>
                                 ${renderPostKillBox(p.id, hid)}
-                            </div>`, `if(confirm('Supprimer ce poste ?')){s.postes=s.postes.filter(x=>x&&x.id!='${E(p.id)}');Object.values(s.battues).forEach(rec=>{if(!rec)return;if(rec.as)delete rec.as['${E(p.id)}'];if(rec.sessions)Object.values(rec.sessions).forEach(sess=>{if(sess&&sess.as)delete sess.as['${E(p.id)}'];});});save();render()}`);
+                            </div>`;
                         }).join('') : '<p class="text-center text-slate-500 p-3 text-xs">Aucun poste.</p>'}
                     </div>
                 </details>`;
@@ -5927,10 +5913,10 @@ renderTeamCards();
                             <input id="new-rule-inp" class="in text-xs flex-1" placeholder="Ajouter une règle interne ACCA...">
                             <button type="button" class="btn text-xs shrink-0" onclick="const v=$('new-rule-inp').value.trim();if(!v)return;if(!Array.isArray(s.customSafetyRules))s.customSafetyRules=[];s.customSafetyRules.push(v);save();R.regl()">Ajouter</button>
                         </div>
-                        ${customRules.length ? `<div class="space-y-1 pt-1">` + customRules.map((r, idx) => swipeRow(`<div class="flex items-center justify-between gap-2 bg-[#fdf6f6] border border-[#9f2a2a]/20 rounded-xl px-2.5 py-1.5 text-xs">
+                        ${customRules.length ? `<div class="space-y-1 pt-1">` + customRules.map((r, idx) => `<div class="flex items-center justify-between gap-2 bg-[#fdf6f6] border border-[#9f2a2a]/20 rounded-xl px-2.5 py-1.5 text-xs">
                             <span class="flex-1">${E(r)}</span>
                             <button type="button" class="text-[#9f2a2a] font-bold" onclick="s.customSafetyRules.splice(${idx},1);save();R.regl()">✕</button>
-                        </div>`, `s.customSafetyRules.splice(${idx},1);save();R.regl()`)).join('') + `</div>` : ''}
+                        </div>`).join('') + `</div>` : ''}
                     </div>
                 </details>
 
