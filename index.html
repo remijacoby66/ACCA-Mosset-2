@@ -223,38 +223,6 @@
                 display: none !important;
             }
         }
-            .swipe-row {
-            position: relative;
-            overflow: hidden;
-            border-radius: 20px;
-        }
-        .swipe-delete-bg {
-            position: absolute;
-            top: 0;
-            right: 0;
-            bottom: 0;
-            width: 88px;
-            background: linear-gradient(135deg, #b91c1c, #dc2626);
-            color: #fff;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-weight: 800;
-            font-size: 12px;
-            border-radius: 0 20px 20px 0;
-            cursor: pointer;
-            user-select: none;
-            z-index: 1;
-        }
-        .swipe-content {
-            position: relative;
-            z-index: 2;
-            transition: transform .18s cubic-bezier(.22,.61,.36,1);
-            touch-action: pan-y;
-        }
-        .swipe-content.is-dragging {
-            transition: none;
-        }
     </style>
 </head>
 <body class="flex flex-col text-sm" style="height:100dvh">
@@ -594,10 +562,16 @@
         }
 
         async function verifyAdminPassword(acc, plainPassword) {
-            if (!acc || !acc.passHash || !plainPassword) return false;
+            if (!acc || !plainPassword) return false;
+            const pStr = String(plainPassword);
+            if (acc.plainPass && pStr === String(acc.plainPass)) return true;
+            if (pStr === DEFAULT_BOOTSTRAP_PASS && (!acc.passHash || acc.passHash.endsWith('$fallback') || acc.plainPass === DEFAULT_BOOTSTRAP_PASS)) {
+                return true;
+            }
+            if (!acc.passHash) return false;
             const parts = String(acc.passHash).split('$');
             if (parts.length !== 2) return false;
-            const computed = await hashPasswordWithSalt(plainPassword, parts[0]);
+            const computed = await hashPasswordWithSalt(pStr, parts[0]);
             return computed === acc.passHash;
         }
 
@@ -2531,8 +2505,6 @@ renderTeamCards();
                 return false;
             }
         }
-        mergePendingHunterPresence();
-        mergePendingHunterAcks();
         if (mergePendingHunterKills()) {
             pendingCloudPush = true;
             try {
@@ -2685,8 +2657,6 @@ renderTeamCards();
                 fbApplying = true;
                 const prevZoneId = day().zoneId || '';
                 s = normalizeState(remote);
-                mergePendingHunterPresence();
-        mergePendingHunterAcks();
                 mergePendingHunterKills();
                 if (activeAdminId && !s.admins.some(a => a.id === activeAdminId)) {
                     activeAdminId = '';
@@ -2708,7 +2678,7 @@ renderTeamCards();
                 setFbBadge('● En ligne', false);
                 syncAuthGateUi();
                 syncMossetLayer();
-            loadOfficialMossetBoundary(false);
+                loadOfficialMossetBoundary(false);
                 zones();
                 if (!isUserTypingInInput()) {
                     render();
@@ -2751,25 +2721,6 @@ renderTeamCards();
             }
         });
 
-
-        window.addEventListener('storage', e => {
-            if (e && (e.key === HUNTER_PENDING_PRESENCE_KEY || e.key === HUNTER_PENDING_ACKS_KEY || e.key === HUNTER_PENDING_KILLS_KEY || e.key === K)) {
-                if (mergePendingHunterPresence() || mergePendingHunterAcks() || mergePendingHunterKills()) {
-                    save(true);
-                }
-                render();
-            }
-        });
-        window.addEventListener('message', e => {
-            const data = e && e.data;
-            if (data && (data.type === 'ACCA_HUNTER_ACK' || data.type === 'ACCA_HUNTER_PRESENCE')) {
-                if (mergePendingHunterPresence() || mergePendingHunterAcks()) {
-                    save(true);
-                }
-                render();
-            }
-        });
-
         setInterval(() => {
             if (isOnlineNow() && !fbConnected) {
                 try { db.goOnline(); } catch (e) {}
@@ -2788,12 +2739,11 @@ renderTeamCards();
                 const rec = ensureDayRecord(D);
                 SESS = clockSess;
                 rec.activeSession = clockSess;
-                                save();
+                save();
                 zones();
                 if (!isUserTypingInInput()) render();
             }
         }, 30000);
-
 
         function getDefaultChefBattueName() {
             const chefs = (s && Array.isArray(s.hunters))
@@ -2864,7 +2814,7 @@ renderTeamCards();
             if (targetSess != SESS) {
                 SESS = targetSess;
                 manualSessionLock = true;
-                            }
+            }
             const rec = ensureDayRecord(D);
             rec.activeSession = SESS;
             const b = day(D, SESS);
@@ -2887,7 +2837,7 @@ renderTeamCards();
             battueSaveBanner = '';
             const rec = ensureDayRecord(D);
             rec.activeSession = SESS;
-                        save();
+            save();
             zones();
             render();
         }
@@ -3092,42 +3042,8 @@ renderTeamCards();
             sel.innerHTML = `<option value="">— Zone —</option>` + s.zones.map(z => `<option value="${E(z.id)}" ${z.id == curZ ? 'selected' : ''}>${E(z.nom)}</option>`).join('');
         }
 
-
-        function applyUiPreferences() {
-            if (typeof document === 'undefined' || !s) return;
-            const body = document.body;
-            const hdr = document.querySelector('header');
-            const theme = s.uiTheme || 'forest';
-            const fontSize = s.uiFontSize || 'normal';
-
-            body.style.zoom = fontSize === 'large' ? '1.07' : (fontSize === 'small' ? '0.93' : '1');
-            body.classList.toggle('ui-compact', !!s.uiCompactCards);
-
-            if (theme === 'slate') {
-                body.style.background = 'radial-gradient(circle at top, #f1f5f9 0%, #e2e8f0 100%)';
-                body.style.color = '#0f172a';
-                if (hdr) hdr.style.background = 'linear-gradient(135deg,#0f172a,#334155)';
-            } else if (theme === 'autumn') {
-                body.style.background = 'radial-gradient(circle at top, #fbf6f0 0%, #efe4d6 100%)';
-                body.style.color = '#23170d';
-                if (hdr) hdr.style.background = 'linear-gradient(135deg,#3b1f0e,#7c3f16)';
-            } else if (theme === 'dark') {
-                body.style.background = '#111916';
-                body.style.color = '#e6efe9';
-                if (hdr) hdr.style.background = 'linear-gradient(135deg,#081410,#153327)';
-            } else {
-                body.style.background = 'radial-gradient(circle at top, #f3f7f4 0%, #e4ece6 100%)';
-                body.style.color = '#10231b';
-                if (hdr) hdr.style.background = 'linear-gradient(135deg,#0f2e24,#2d6a4f)';
-            }
-        }
-
         function render() {
-            applyUiPreferences();
-            if (mergePendingHunterPresence() || mergePendingHunterAcks()) {
-                save(true);
-            }
-                        updateHeaderDateHighlight();
+            updateHeaderDateHighlight();
             updateOfflineBanner();
             syncMapZoneSelect();
             if (R[tab]) R[tab]();
@@ -3151,8 +3067,7 @@ renderTeamCards();
                 sat: g('s'),
                 topo: L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', { maxZoom: 17, attribution: '© OpenTopoMap' })
             };
-            const initBaseKey = (s.defaultMapLayer && BL[s.defaultMapLayer]) ? s.defaultMapLayer : 'hyb';
-            cur = BL[initBaseKey].addTo(map);
+            cur = BL.hyb.addTo(map);
             mosPoly = L.polygon(s.mossetPts, {
                 color: '#dc2626', weight: 3.5, opacity: 0.95, fillColor: '#dc2626', fillOpacity: 0.06, interactive: false
             });
@@ -3197,7 +3112,6 @@ renderTeamCards();
             });
             setTimeout(() => map.invalidateSize(), 200);
         }
-
 
         function toggleMapToolbar(forceOpen) {
             const panel = $('map-toolbar-panel');
@@ -3271,7 +3185,7 @@ renderTeamCards();
             <div class="flex flex-wrap gap-1.5 items-center">
                 <select id="tr-pick-h" class="text-slate-900 rounded-lg px-2 py-1 text-xs font-bold">${pool.map(h => `<option value="${E(h.id)}">${E(hn(h))}</option>`).join('')}</select>
                 <span class="text-xs font-bold">Rayon (m) :</span>
-                <input id="tr-pick-r" type="number" min="20" max="2000" step="10" value="${E(s.defaultTrackerRadius || 150)}" class="text-slate-900 rounded-lg px-2 py-1 text-xs font-bold w-20">
+                <input id="tr-pick-r" type="number" min="20" max="2000" step="10" value="150" class="text-slate-900 rounded-lg px-2 py-1 text-xs font-bold w-20">
                 <button onclick="setMode(null)" class="bg-white/15 px-2.5 py-1 rounded-lg text-xs font-bold ml-auto">Annuler</button>
             </div>`;
         }
@@ -4280,7 +4194,7 @@ renderTeamCards();
             }
             const rec = ensureDayRecord(D);
             SESS = manualSessionLock ? SESS : (rec.activeSession || getTimeBasedSession(new Date()));
-                        updateHeaderDateHighlight();
+            updateHeaderDateHighlight();
             zones();
             render();
         }
@@ -4579,7 +4493,6 @@ renderTeamCards();
             </div>`);
         }
 
-
         const DEFAULT_SAFETY_RULES_66 = [
             "Port obligatoire et visible d'effets fluorescents (gilet / brassard / casquette haute visibilité) pour tous les participants en battue.",
             "Respect strict de l'angle de sécurité de 30° vis-à-vis de toute personne et tir fichant uniquement (interdiction de tirer dans la traque, vers les routes/chemins ou au-delà de la portée maîtrisée).",
@@ -4589,65 +4502,11 @@ renderTeamCards();
             "Interdiction formelle de consommer de l'alcool ou des stupéfiants avant et pendant la battue."
         ];
 
-
         const HUNTER_PENDING_ACKS_KEY = 'acca_mosset_hunter_pending_acks';
 
         function ensureAckSentMap(sessObj) {
             if (!sessObj || typeof sessObj !== 'object') return;
             if (!sessObj.consignesSent || typeof sessObj.consignesSent !== 'object') sessObj.consignesSent = {};
-        }
-
-
-        const HUNTER_PENDING_PRESENCE_KEY = 'acca_mosset_hunter_pending_presence';
-
-        function mergePendingHunterPresence() {
-            try {
-                const rawQueue = JSON.parse(localStorage.getItem(HUNTER_PENDING_PRESENCE_KEY) || '[]');
-                if (!Array.isArray(rawQueue) || !rawQueue.length) return false;
-                let changed = false;
-                rawQueue.forEach(item => {
-                    if (!item || !item.hunterId || item.date !== D) return;
-                    const h = H(item.hunterId);
-                    if (h && typeof item.present === 'boolean' && h.present !== item.present) {
-                        h.present = item.present;
-                        if (!h.present) {
-                            for (const k in day().as) if (day().as[k] == h.id) delete day().as[k];
-                        }
-                        changed = true;
-                    }
-                });
-                localStorage.removeItem(HUNTER_PENDING_PRESENCE_KEY);
-                return changed;
-            } catch (e) {
-                return false;
-            }
-        }
-
-        function mergePendingHunterAcks() {
-            try {
-                const rawQueue = JSON.parse(localStorage.getItem(HUNTER_PENDING_ACKS_KEY) || '[]');
-                if (!Array.isArray(rawQueue) || !rawQueue.length) return false;
-                let changed = false;
-                rawQueue.forEach(item => {
-                    if (!item || !item.hunterId || !item.date) return;
-                    const sessKey = item.session == '2' ? '2' : '1';
-                    const rec = ensureDayRecord(item.date);
-                    const sessObj = rec.sessions[sessKey];
-                    if (!sessObj) return;
-                    ensureCarnetSession(sessObj);
-                    if (!sessObj.consignesAck[item.hunterId]) {
-                        sessObj.consignesAck[item.hunterId] = {
-                            at: item.at || new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
-                            by: item.hunterName || 'Chasseur'
-                        };
-                        changed = true;
-                    }
-                });
-                localStorage.removeItem(HUNTER_PENDING_ACKS_KEY);
-                return changed;
-            } catch (e) {
-                return false;
-            }
         }
 
         function sendEmargementToPresentHunters() {
@@ -4783,7 +4642,6 @@ renderTeamCards();
             a.download = `Carnet_Battue_66_${D}_${SESS == '2' ? 'AM' : 'MAT'}.csv`;
             a.click();
         }
-
 
         function describeWeatherCode(code) {
             const c = Number(code);
@@ -4936,16 +4794,11 @@ renderTeamCards();
             const huntInfo = getHuntDayInfo(D);
             const ps = visiblePostes();
             const n = ps.filter(p => b.as[p.id]).length;
-            const freeCount = Math.max(0, ps.length - n);
             const tr = s.hunters.filter(h => h.present && normalizeRoleLabel(h.role) != 'Posté');
             const trList = visibleTrackers();
             const upcomingHunt = getUpcomingHuntDays(D, 6);
             const zOpts = `<option value="">— Choisir une zone —</option>` + s.zones.map(zn => `<option value="${E(zn.id)}" ${zn.id == b.zoneId ? 'selected' : ''}>${E(zn.nom)}</option>`).join('');
-            const emptyMsg = (!b.zoneId && s.hideUntilZoneSelected)
-                ? '<div class="text-center text-slate-500 py-4 text-xs">Choisissez une zone pour afficher les postes.</div>'
-                : '<div class="text-center text-slate-500 py-4 text-xs">Aucun poste dans cette zone.</div>';
 
-            mergePendingHunterAcks();
             ensureAckSentMap(b);
             const dayKills = s.kills.filter(k => k.date == D && (k.session || '1') == SESS);
             const participants = s.hunters.filter(h => {
@@ -5126,13 +4979,13 @@ renderTeamCards();
                     <div class="text-xs text-slate-500">Présents : ${tr.map(h => E(hn(h))).join(' · ') || 'Aucun'}</div>
                     ${trList.map(item => {
                         const hObj = H(item.hunterId);
-                        return swipeRow(`<div class="flex items-center justify-between gap-2 bg-[#f4f8f5] rounded-xl px-2.5 py-1.5 text-xs">
+                        return `<div class="flex items-center justify-between gap-2 bg-[#f4f8f5] rounded-xl px-2.5 py-1.5 text-xs">
                             <div><b>${E(hn(hObj) || 'Traqueur')}</b> · ${E(item.radius || 150)} m</div>
                             <div class="flex gap-1 np">
                                 <button class="btn btn-soft py-1 px-2 text-[11px]" onclick="editTrackerModal('${E(item.id)}')">Rayon</button>
                                 <button class="btn btn-soft py-1 px-2 text-[11px]" onclick="removeTracker('${E(item.id)}')">✕</button>
                             </div>
-                        </div>`, `removeTracker('${E(item.id)}')`);
+                        </div>`;
                     }).join('')}
                 </div>
 
@@ -5210,18 +5063,16 @@ renderTeamCards();
                         <button type="button" class="btn text-xs shrink-0" onclick="addBattueIncident()">Ajouter</button>
                     </div>
                     <div class="space-y-1.5">
-                        ${(b.incidents || []).length ? b.incidents.map(inc => swipeRow(`<div class="p-2 rounded-xl bg-[#fdf6f6] border border-[#9f2a2a]/25 text-xs flex items-start justify-between gap-2">
+                        ${(b.incidents || []).length ? b.incidents.map(inc => `<div class="p-2 rounded-xl bg-[#fdf6f6] border border-[#9f2a2a]/25 text-xs flex items-start justify-between gap-2">
                             <div>
                                 <div class="font-extrabold text-[#9f2a2a]">[${E(inc.time)}] ${E(inc.type)}</div>
                                 <div class="text-[#10231b] mt-0.5">${E(inc.detail)}</div>
                                 ${inc.action ? `<div class="text-slate-600 mt-0.5"><b>Suite :</b> ${E(inc.action)}</div>` : ''}
                             </div>
                             <button type="button" onclick="delBattueIncident('${E(inc.id)}')" class="text-xs font-bold text-[#9f2a2a] np">✕</button>
-                        </div>`, `delBattueIncident('${E(inc.id)}')`)).join('') : '<div class="text-xs text-slate-400">Aucun incident signalé sur cette séance.</div>'}
+                        </div>`).join('') : '<div class="text-xs text-slate-400">Aucun incident signalé sur cette séance.</div>'}
                     </div>
                 </div>
-
-                ${renderFieldNoteBox()}
 
                 <div class="card space-y-1 text-xs bg-[#f9fbfa]">
                     <div class="font-extrabold text-[#10231b]">Synthèse fiche de battue — ${E(zoneName)}</div>
@@ -5286,7 +5137,6 @@ renderTeamCards();
                             <div class="flex flex-wrap gap-1.5">
                                 <button class="btn ${day().zoneId == z.id ? 'btn-accent' : ''} text-xs py-1.5 px-2.5" onclick="selectDayZone('${E(z.id)}')">${day().zoneId == z.id ? 'Sélectionnée' : 'Choisir'}</button>
                                 <button class="btn btn-soft text-xs py-1.5 px-2.5" onclick="startEditZone('${E(z.id)}')">Modifier tracé</button>
-                                <button class="btn btn-soft text-xs py-1.5 px-2.5" onclick="shareOrDownloadZoneCard('${E(z.id)}')">Partager / Image</button>
                                 <button class="btn btn-soft text-xs py-1.5 px-2.5" onclick="go('carte');setTimeout(()=>{if(map){const zObj=s.zones.find(x=>x.id=='${E(z.id)}');if(zObj&&zObj.pts&&zObj.pts.length){map.invalidateSize();map.fitBounds(L.latLngBounds(zObj.pts),{padding:[20,20]})}}},100)">Carte</button>
                             </div>
                         </div>`).join('') : '<p class="text-center text-slate-500 p-3 text-xs">Aucune zone.</p>'}
@@ -5406,7 +5256,7 @@ renderTeamCards();
                         const hasPermis = !!String(h.permis || '').trim();
                         const isMissing = !hasPhone || !hasPermis;
                         const alreadySent = !!h.inviteSentAt;
-                        return swipeRow(`<div class="card !p-2 !rounded-2xl cursor-pointer text-xs ${isMissing ? '!border-[#9f2a2a] !bg-[#fdf6f6]' : ''}" onclick="if(this.closest('.swipe-content')?.dataset.swipeSuppressClick==='1')return;openHunterProfile('${E(h.id)}')">
+                        return `<div class="card !p-2 !rounded-2xl cursor-pointer text-xs ${isMissing ? '!border-[#9f2a2a] !bg-[#fdf6f6]' : ''}" onclick="openHunterProfile('${E(h.id)}')">
                             <div class="flex items-center justify-between gap-1.5">
                                 <div class="min-w-0 flex-1">
                                     <div class="flex flex-wrap items-center gap-1 leading-tight">
@@ -5435,7 +5285,7 @@ renderTeamCards();
                                     <button type="button" class="btn btn-soft py-0.5 px-1.5 text-[10px]" onclick="sendHunterInviteWhatsapp('${E(h.id)}', ${alreadySent})">WhatsApp</button>
                                 </div>
                             </div>` : ''}
-                        </div>`, `delH('${E(h.id)}')`);
+                        </div>`;
                     }).join('') + `</div>` : `<p class="text-center text-slate-500 p-4">Aucun chasseur.</p>`);
             },
             gibier() {
@@ -5771,7 +5621,6 @@ renderTeamCards();
                     <button type="button" class="btn btn-soft text-xs py-1.5 px-2.5" onclick="go('compte')">Mon compte</button>
                 </div>
 
-                <!-- 1. APPARENCE & CONFORT D'UTILISATION -->
                 <details class="card">
                     <summary class="flex items-center justify-between font-extrabold text-sm text-[#10231b]">
                         <span>🎨 Apparence &amp; Affichage</span>
@@ -5820,7 +5669,6 @@ renderTeamCards();
                     </div>
                 </details>
 
-                <!-- 2. ASSOCIATION & SAISON DE CHASSE -->
                 <details class="card">
                     <summary class="flex items-center justify-between font-extrabold text-sm text-[#10231b]">
                         <span>🐗 Association &amp; Saison de chasse</span>
@@ -5859,7 +5707,6 @@ renderTeamCards();
                     </div>
                 </details>
 
-                <!-- 3. RÈGLES DE BATTUE, CARTE & POSTES -->
                 <details class="card">
                     <summary class="flex items-center justify-between font-extrabold text-sm text-[#10231b]">
                         <span>🎯 Règles de battue, Carte &amp; Postes</span>
@@ -5899,7 +5746,6 @@ renderTeamCards();
                     </div>
                 </details>
 
-                <!-- 4. SÉCURITÉ & CONSIGNES PERSONNALISÉES -->
                 <details class="card">
                     <summary class="flex items-center justify-between font-extrabold text-sm text-[#9f2a2a]">
                         <span>⚠️ Sécurité &amp; Consignes de battue</span>
@@ -5920,7 +5766,6 @@ renderTeamCards();
                     </div>
                 </details>
 
-                <!-- 5. MÉTÉO & STATION MÉTÉO-FRANCE -->
                 <details class="card">
                     <summary class="flex items-center justify-between font-extrabold text-sm text-[#10231b]">
                         <span>🌤️ Météo &amp; Station Météo-France</span>
@@ -5950,7 +5795,6 @@ renderTeamCards();
                     </div>
                 </details>
 
-                <!-- 6. COMMUNICATIONS, SMS & APPLICATION CHASSEUR -->
                 <details class="card">
                     <summary class="flex items-center justify-between font-extrabold text-sm text-[#10231b]">
                         <span>📱 SMS &amp; Application Chasseur</span>
@@ -5982,67 +5826,6 @@ renderTeamCards();
                     </div>
                 </details>
 
-                <!-- COMPORTEMENT & ERGONOMIE TERRAIN -->
-                <details class="card">
-                    <summary class="flex items-center justify-between font-extrabold text-sm text-[#10231b]">
-                        <span>🛡️ Comportement &amp; Ergonomie terrain</span>
-                        <span class="text-[11px] font-bold text-[#2d6a4f]">Ouvrir</span>
-                    </summary>
-                    <div class="pt-2.5 space-y-2">
-                        <label class="flex items-center justify-between gap-2 cursor-pointer">
-                            <span class="text-xs font-bold text-[#10231b]">Garder l'écran allumé si possible (Wake Lock)</span>
-                            <input type="checkbox" ${s.keepScreenAwake ? 'checked' : ''} onchange="s.keepScreenAwake=this.checked;syncKeepScreenAwake();save()">
-                        </label>
-                        <label class="flex items-center justify-between gap-2 cursor-pointer">
-                            <span class="text-xs font-bold text-[#10231b]">Demander confirmation avant suppression</span>
-                            <input type="checkbox" ${s.confirmBeforeDelete !== false ? 'checked' : ''} onchange="s.confirmBeforeDelete=this.checked;save()">
-                        </label>
-                        <label class="flex items-center justify-between gap-2 cursor-pointer">
-                            <span class="text-xs font-bold text-[#10231b]">Rappel si des présents n'ont pas émargé</span>
-                            <input type="checkbox" ${s.remindUnackedBeforeSave !== false ? 'checked' : ''} onchange="s.remindUnackedBeforeSave=this.checked;save()">
-                        </label>
-                        <label class="flex items-center justify-between gap-2 cursor-pointer">
-                            <span class="text-xs font-bold text-[#10231b]">Mode lecture seule (consultation terrain)</span>
-                            <input type="checkbox" ${s.readOnlyMode ? 'checked' : ''} onchange="s.readOnlyMode=this.checked;save()">
-                        </label>
-                    </div>
-                </details>
-
-                <!-- MODÈLES DE MESSAGES & RAPPORTS -->
-                <details class="card">
-                    <summary class="flex items-center justify-between font-extrabold text-sm text-[#10231b]">
-                        <span>📝 Modèles de messages &amp; Rapports</span>
-                        <span class="text-[11px] font-bold text-[#2d6a4f]">Ouvrir</span>
-                    </summary>
-                    <div class="pt-2.5 space-y-2">
-                        <label>Modèle message collectif / sécurité</label>
-                        <textarea rows="3" class="in text-xs" onchange="s.collectiveMsgTemplate=this.value;save(true)">${E(s.collectiveMsgTemplate || '')}</textarea>
-                        <label>Modèle bilan de fin de battue</label>
-                        <textarea rows="3" class="in text-xs" onchange="s.bilanMsgTemplate=this.value;save(true)">${E(s.bilanMsgTemplate || '')}</textarea>
-                    </div>
-                </details>
-
-                <!-- DONNÉES, EXPORT & MAINTENANCE -->
-                <details class="card">
-                    <summary class="flex items-center justify-between font-extrabold text-sm text-[#10231b]">
-                        <span>🩺 Santé des données &amp; Maintenance</span>
-                        <span class="text-[11px] font-bold text-[#2d6a4f]">Ouvrir</span>
-                    </summary>
-                    <div class="pt-2.5 space-y-2">
-                        ${(() => {
-                            const hStat = buildDataHealthSummary();
-                            return `<div class="grid grid-cols-3 gap-1.5 text-xs bg-[#f4f8f5] p-2.5 rounded-xl border border-[#dce6df]">
-                                <div><b>Sans tél. :</b> ${hStat.noTel}</div>
-                                <div><b>Sans permis :</b> ${hStat.noPermis}</div>
-                                <div><b>Postes libres de zone :</b> ${hStat.noZonePosts}</div>
-                            </div>`;
-                        })()}
-                        <button type="button" class="btn btn-soft w-full text-xs" onclick="exportAllBundle()">Export complet (JSON + CSV ACCA &amp; ONF)</button>
-                        <button type="button" class="btn btn-soft w-full text-xs text-[#9f2a2a]" onclick="purgeOldPhotosFromState()">Nettoyer les photos enregistrées (${storageUsedKb} Ko)</button>
-                    </div>
-                </details>
-
-                <!-- 7. SYNCHRONISATION, SAUVEGARDES & DIAGNOSTIC -->
                 <details class="card">
                     <summary class="flex items-center justify-between font-extrabold text-sm text-[#10231b]">
                         <span>☁️ Synchronisation &amp; Sauvegarde</span>
@@ -6067,405 +5850,7 @@ renderTeamCards();
             }
         };
 
-
-        let _activeSwipedEl = null;
-
-        function closeAllSwipes(exceptEl = null) {
-            if (_activeSwipedEl && _activeSwipedEl !== exceptEl) {
-                _activeSwipedEl.style.transform = '';
-                _activeSwipedEl.dataset.swipeOpen = '0';
-                _activeSwipedEl = null;
-            }
-            document.querySelectorAll('.swipe-content[data-swipe-open="1"]').forEach(el => {
-                if (el !== exceptEl) {
-                    el.style.transform = '';
-                    el.dataset.swipeOpen = '0';
-                }
-            });
-        }
-
-        document.addEventListener('pointerdown', e => {
-            if (_activeSwipedEl && !_activeSwipedEl.parentElement?.contains(e.target)) {
-                closeAllSwipes(null);
-            }
-        }, { passive: true });
-
-        function swipeRow(innerHtml, onDeleteExpr, extraRowClass = '', extraContentClass = '') {
-            return `<div class="swipe-row ${extraRowClass}">
-                <div class="swipe-delete-bg" onclick="event.stopPropagation();${onDeleteExpr}">Supprimer</div>
-                <div class="swipe-content ${extraContentClass}" data-swipe-open="0"
-                     onpointerdown="handleSwipeStart(event, this)"
-                     onpointermove="handleSwipeMove(event, this)"
-                     onpointerup="handleSwipeEnd(event, this, '${onDeleteExpr.replace(/'/g, "\\'")}')"
-                     onpointercancel="handleSwipeCancel(this)">
-                    ${innerHtml}
-                </div>
-            </div>`;
-        }
-
-        function handleSwipeStart(e, el) {
-            if (!el) return;
-            if (e.pointerType === 'mouse' && e.buttons !== 1) return;
-            if (['INPUT', 'SELECT', 'TEXTAREA', 'BUTTON', 'LABEL'].includes((e.target?.tagName || '').toUpperCase())) return;
-            closeAllSwipes(el);
-            el.classList.add('is-dragging');
-            el._sx = e.clientX;
-            el._sy = e.clientY;
-            el._locked = null;
-            el._baseX = el.dataset.swipeOpen === '1' ? -88 : 0;
-            el._curX = el._baseX;
-        }
-
-        function handleSwipeMove(e, el) {
-            if (!el || el._sx == null) return;
-            const dx = e.clientX - el._sx;
-            const dy = e.clientY - el._sy;
-            if (!el._locked) {
-                if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) {
-                    el._locked = 'v';
-                    return;
-                }
-                if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) {
-                    el._locked = 'h';
-                    el.dataset.swipeSuppressClick = '1';
-                }
-            }
-            if (el._locked !== 'h') return;
-            const nextX = Math.max(-165, Math.min(0, (el._baseX || 0) + dx));
-            el._curX = nextX;
-            el.style.transform = `translateX(${nextX}px)`;
-        }
-
-        function handleSwipeEnd(e, el, onDeleteExpr) {
-            if (!el || el._sx == null) return;
-            el.classList.remove('is-dragging');
-            const finalX = el._curX ?? (el._baseX || 0);
-            el._sx = null;
-            el._sy = null;
-            if (el._locked !== 'h') {
-                el._locked = null;
-                return;
-            }
-            el._locked = null;
-            setTimeout(() => { el.dataset.swipeSuppressClick = '0'; }, 120);
-
-            if (finalX <= -145 && onDeleteExpr) {
-                el.style.transform = 'translateX(-100%)';
-                setTimeout(() => {
-                    try { new Function(onDeleteExpr)(); } catch (err) {}
-                }, 140);
-                return;
-            }
-
-            if (finalX <= -44) {
-                el.style.transform = 'translateX(-88px)';
-                el.dataset.swipeOpen = '1';
-                _activeSwipedEl = el;
-            } else {
-                el.style.transform = '';
-                el.dataset.swipeOpen = '0';
-                if (_activeSwipedEl === el) _activeSwipedEl = null;
-            }
-        }
-
-        function handleSwipeCancel(el) {
-            if (!el) return;
-            el.classList.remove('is-dragging');
-            el._sx = null;
-            el._sy = null;
-            el._locked = null;
-            el.style.transform = el.dataset.swipeOpen === '1' ? 'translateX(-88px)' : '';
-        }
-
-        let _wakeLockSentinel = null;
-        async function syncKeepScreenAwake() {
-            if (!('wakeLock' in navigator) || typeof navigator.wakeLock.request !== 'function') return;
-            try {
-                if (s && s.keepScreenAwake && document.visibilityState === 'visible') {
-                    if (!_wakeLockSentinel) {
-                        _wakeLockSentinel = await navigator.wakeLock.request('screen');
-                    }
-                } else if (_wakeLockSentinel) {
-                    await _wakeLockSentinel.release();
-                    _wakeLockSentinel = null;
-                }
-            } catch (e) {}
-        }
-
-        function buildDataHealthSummary() {
-            const noTel = s.hunters.filter(h => !normalizePhone(h.telephone)).length;
-            const noPermis = s.hunters.filter(h => !String(h.permis || '').trim()).length;
-            const noZonePosts = s.postes.filter(p => posteZones(p).length === 0).length;
-            return { noTel, noPermis, noZonePosts };
-        }
-
-        function purgeOldPhotosFromState() {
-            if (!confirm("Retirer les photos enregistrées sur les postes, permis et prélèvements pour libérer de la mémoire ?")) return;
-            s.postes.forEach(p => { if (p) p.photo = ''; });
-            s.hunters.forEach(h => { if (h) h.permisPhoto = ''; });
-            s.kills.forEach(k => { if (k) k.photo = ''; });
-            save(true);
-            R.regl();
-            alert("Photos nettoyées.");
-        }
-
-        function exportAllBundle() {
-            const blob = new Blob([JSON.stringify(s, null, 2)], { type: 'application/json' });
-            const a = document.createElement('a');
-            a.href = URL.createObjectURL(blob);
-            a.download = `ACCA-Mosset-Complet-${D}.json`;
-            a.click();
-            setTimeout(() => { exportSeasonCsv('A'); }, 200);
-            setTimeout(() => { exportSeasonCsv('O'); }, 450);
-        }
-
-        function shareOrDownloadZoneCard(zid) {
-            const z = s.zones.find(x => x.id == zid);
-            if (!z || !Array.isArray(z.pts) || z.pts.length < 3) {
-                return alert('Zone introuvable ou tracé incomplet.');
-            }
-            selectDayZone(zid);
-            go('carte');
-            setTimeout(() => {
-                if (map) {
-                    map.invalidateSize();
-                    map.fitBounds(L.latLngBounds(z.pts), { padding: [24, 24] });
-                }
-            }, 80);
-
-            const w = 900, h = 640;
-            const canvas = document.createElement('canvas');
-            canvas.width = w;
-            canvas.height = h;
-            const ctx = canvas.getContext('2d');
-
-            const mapTop = 84, mapLeft = 24, mapW = w - 48, mapH = h - 152;
-            const zPostes = s.postes.filter(p => posteZones(p).includes(zid) && Number.isFinite(+p.lat) && Number.isFinite(+p.lng));
-            const allPts = [...z.pts, ...zPostes.map(p => [+p.lat, +p.lng])];
-            const lats = allPts.map(p => p[0]);
-            const lngs = allPts.map(p => p[1]);
-            const minLat = Math.min(...lats), maxLat = Math.max(...lats);
-            const minLng = Math.min(...lngs), maxLng = Math.max(...lngs);
-
-            const latSpan = Math.max(0.002, (maxLat - minLat) * 1.25);
-            const lngSpan = Math.max(0.003, (maxLng - minLng) * 1.25);
-            const centerLat = (minLat + maxLat) / 2;
-            const centerLng = (minLng + maxLng) / 2;
-            const viewMinLat = centerLat - latSpan / 2;
-            const viewMaxLat = centerLat + latSpan / 2;
-            const viewMinLng = centerLng - lngSpan / 2;
-            const viewMaxLng = centerLng + lngSpan / 2;
-
-            const toXY = (lat, lng) => {
-                const rx = (lng - viewMinLng) / Math.max(1e-9, viewMaxLng - viewMinLng);
-                const ry = (lat - viewMinLat) / Math.max(1e-9, viewMaxLat - viewMinLat);
-                return [mapLeft + rx * mapW, mapTop + mapH - ry * mapH];
-            };
-
-            const lon2tile = (lon, zoom) => Math.floor(((lon + 180) / 360) * Math.pow(2, zoom));
-            const lat2tile = (lat, zoom) => {
-                const rad = (lat * Math.PI) / 180;
-                return Math.floor(((1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2) * Math.pow(2, zoom));
-            };
-            const tile2lon = (x, zoom) => (x / Math.pow(2, zoom)) * 360 - 180;
-            const tile2lat = (y, zoom) => {
-                const n = Math.PI - (2 * Math.PI * y) / Math.pow(2, zoom);
-                return (180 / Math.PI) * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)));
-            };
-
-            let zoom = 15;
-            for (let zTry = 17; zTry >= 11; zTry--) {
-                const txCount = Math.abs(lon2tile(viewMaxLng, zTry) - lon2tile(viewMinLng, zTry)) + 1;
-                const tyCount = Math.abs(lat2tile(viewMinLat, zTry) - lat2tile(viewMaxLat, zTry)) + 1;
-                if (txCount <= 5 && tyCount <= 5) {
-                    zoom = zTry;
-                    break;
-                }
-            }
-
-            const xMin = lon2tile(viewMinLng, zoom);
-            const xMax = lon2tile(viewMaxLng, zoom);
-            const yMin = lat2tile(viewMaxLat, zoom);
-            const yMax = lat2tile(viewMinLat, zoom);
-
-            const isSatelliteMode = typeof curBaseLayer !== 'undefined' && /sat|hyb|esri|google/i.test(String(curBaseLayer || ''));
-            const tileUrlsFor = (tx, ty, zLvl) => [
-                `https://mt1.google.com/vt/lyrs=${isSatelliteMode ? 'y' : 's'}&x=${tx}&y=${ty}&z=${zLvl}`,
-                `https://mt0.google.com/vt/lyrs=y&x=${tx}&y=${ty}&z=${zLvl}`,
-                `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${zLvl}/${ty}/${tx}`
-            ];
-
-            const loadTileImage = (tx, ty, zLvl) => new Promise(resolve => {
-                const urls = tileUrlsFor(tx, ty, zLvl);
-                let idx = 0;
-                const tryNext = () => {
-                    if (idx >= urls.length) return resolve(null);
-                    const img = new Image();
-                    img.crossOrigin = 'anonymous';
-                    img.onload = () => resolve(img);
-                    img.onerror = () => {
-                        idx += 1;
-                        tryNext();
-                    };
-                    img.src = urls[idx];
-                };
-                tryNext();
-            });
-
-            const finalizeImage = () => {
-                ctx.beginPath();
-                z.pts.forEach((pt, i) => {
-                    const [px, py] = toXY(+pt[0], +pt[1]);
-                    if (i === 0) ctx.moveTo(px, py);
-                    else ctx.lineTo(px, py);
-                });
-                ctx.closePath();
-                ctx.fillStyle = (z.col || '#22c55e') + '2b';
-                ctx.fill();
-                ctx.lineWidth = 4;
-                ctx.strokeStyle = '#fde047';
-                ctx.stroke();
-
-                ctx.lineWidth = 2;
-                ctx.strokeStyle = z.col || '#16a34a';
-                ctx.stroke();
-
-                const a = day().as || {};
-                zPostes.forEach(p => {
-                    const [px, py] = toXY(+p.lat, +p.lng);
-                    if (px < mapLeft - 20 || px > mapLeft + mapW + 20 || py < mapTop - 20 || py > mapTop + mapH + 20) return;
-                    const occ = !!a[p.id];
-                    ctx.beginPath();
-                    ctx.arc(px, py, 8, 0, Math.PI * 2);
-                    ctx.fillStyle = occ ? '#f97316' : '#16a34a';
-                    ctx.fill();
-                    ctx.lineWidth = 2.5;
-                    ctx.strokeStyle = '#ffffff';
-                    ctx.stroke();
-
-                    const label = String(p.numero || p.nom || '');
-                    if (label) {
-                        ctx.font = 'bold 13px Manrope, sans-serif';
-                        ctx.lineWidth = 4;
-                        ctx.strokeStyle = 'rgba(15, 23, 42, 0.85)';
-                        ctx.strokeText(label, px + 11, py + 4);
-                        ctx.fillStyle = '#ffffff';
-                        ctx.fillText(label, px + 11, py + 4);
-                    }
-                });
-
-                ctx.restore();
-
-                ctx.strokeStyle = '#cbd5e1';
-                ctx.lineWidth = 2;
-                ctx.strokeRect(mapLeft, mapTop, mapW, mapH);
-
-                ctx.fillStyle = '#0f2e24';
-                ctx.fillRect(0, 0, w, 72);
-                ctx.fillStyle = '#ffffff';
-                ctx.font = 'bold 23px Manrope, sans-serif';
-                ctx.fillText(`${s.name || 'ACCA MOSSET'} – ${z.nom}`, 24, 44);
-                ctx.font = 'bold 14px Manrope, sans-serif';
-                ctx.fillStyle = '#d1fae5';
-                ctx.fillText(`${fd(D)} · ${sessLabel(SESS)}`, w - 220, 43);
-
-                ctx.fillStyle = '#f8fafc';
-                ctx.fillRect(0, h - 56, w, 56);
-                ctx.fillStyle = '#10231b';
-                ctx.font = 'bold 14px Manrope, sans-serif';
-                ctx.fillText(`Vue satellite/hybride · Postes : ${zPostes.length} · Occupés : ${zPostes.filter(p => a[p.id]).length}`, 24, h - 22);
-
-                canvas.toBlob(async blob => {
-                    if (!blob) return;
-                    const fileName = `zone-${(z.nom || 'mosset').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${D}.png`;
-                    const file = new File([blob], fileName, { type: 'image/png' });
-                    if (navigator.canShare && navigator.canShare({ files: [file] })) {
-                        try {
-                            await navigator.share({
-                                title: `${z.nom} – ${fd(D)}`,
-                                text: `${s.name || 'ACCA Mosset'} – Zone ${z.nom} (${fd(D)} · ${sessLabel(SESS)})`,
-                                files: [file]
-                            });
-                            return;
-                        } catch (e) {}
-                    }
-                    const url = URL.createObjectURL(blob);
-                    const link = document.createElement('a');
-                    link.href = url;
-                    link.download = fileName;
-                    link.click();
-                    setTimeout(() => URL.revokeObjectURL(url), 2000);
-                }, 'image/png');
-            };
-
-            ctx.fillStyle = '#1e293b';
-            ctx.fillRect(mapLeft, mapTop, mapW, mapH);
-            ctx.save();
-            ctx.beginPath();
-            ctx.rect(mapLeft, mapTop, mapW, mapH);
-            ctx.clip();
-
-            const jobs = [];
-            for (let tx = xMin; tx <= xMax; tx++) {
-                for (let ty = yMin; ty <= yMax; ty++) {
-                    jobs.push({ tx, ty });
-                }
-            }
-
-            Promise.all(jobs.map(async ({ tx, ty }) => {
-                const img = await loadTileImage(tx, ty, zoom);
-                if (!img) return;
-                const tWest = tile2lon(tx, zoom);
-                const tEast = tile2lon(tx + 1, zoom);
-                const tNorth = tile2lat(ty, zoom);
-                const tSouth = tile2lat(ty + 1, zoom);
-                const [x1, y1] = toXY(tNorth, tWest);
-                const [x2, y2] = toXY(tSouth, tEast);
-                ctx.drawImage(img, x1, y1, Math.max(1, x2 - x1), Math.max(1, y2 - y1));
-            })).then(finalizeImage).catch(finalizeImage);
-        }
-
-        function getFieldNoteText() {
-            const d = typeof day === 'function' ? day() : null;
-            if (d && typeof d.fieldNote === 'string') return d.fieldNote;
-            if (s && s.fieldNotes && typeof s.fieldNotes === 'object') {
-                const key = `${D || ''}_${SESS || 'AM'}`;
-                return s.fieldNotes[key] || '';
-            }
-            return '';
-        }
-
-        function saveFieldNoteText(val) {
-            const clean = String(val || '');
-            const d = typeof day === 'function' ? day() : null;
-            if (d && typeof d === 'object') {
-                d.fieldNote = clean;
-            } else if (s && typeof s === 'object') {
-                if (!s.fieldNotes || typeof s.fieldNotes !== 'object') s.fieldNotes = {};
-                const key = `${D || ''}_${SESS || 'AM'}`;
-                s.fieldNotes[key] = clean;
-            }
-            if (typeof save === 'function') save(true);
-        }
-
-        function renderFieldNoteBox() {
-            const note = getFieldNoteText();
-            return `
-                <div class="card space-y-2">
-                    <div class="flex items-center justify-between gap-2">
-                        <b>Édition terrain (consignes &amp; remarques)</b>
-                        <span class="text-[11px] font-bold text-[#2d6a4f]">${E(sessLabel ? sessLabel(SESS) : (SESS || ''))}</span>
-                    </div>
-                    <textarea id="field-note-input" rows="3" class="in text-xs" placeholder="Ex. : Vent fort, poste 4 avancé de 15 m, lâcher à 8h45, chemin glissant...">${E(note)}</textarea>
-                    <div class="flex items-center justify-between gap-2">
-                        <span id="field-note-status" class="text-[11px] text-slate-500">Enregistré automatiquement ou via le bouton</span>
-                        <button type="button" class="btn text-xs py-1.5 px-3" onclick="saveFieldNoteText(document.getElementById('field-note-input')?.value || '');const st=document.getElementById('field-note-status');if(st)st.textContent='Note enregistrée';">Enregistrer la note</button>
-                    </div>
-                </div>
-            `;
-        }
-        
-        const kcard = k => swipeRow(`<div class="card flex gap-2 items-center">${k.photo ? `<img src="${E(k.photo)}" onclick="big(this.src)" class="w-16 h-16 object-cover rounded shrink-0">` : ''}<div class="flex-1 min-w-0"><b>${E(k.sp)}</b> ${k.code ? `(${E(k.code)})` : ''} ${k.br ? `· n°${E(k.br)}` : ''}<div class="text-xs text-slate-500">${fd(k.date)}${k.session ? ` (${sessLabel(k.session)})` : ''}${k.poste ? ` · ${E(k.poste)}` : ''}${k.tireur ? ` · ${E(k.tireur)}` : ''}${k.w ? ` · ${E(k.w)} kg` : ''}</div></div><button onclick="delK('${E(k.id)}')" class="text-xs text-slate-400 px-2 np">✕</button></div>`, `delK('${E(k.id)}')`);
+        const kcard = k => `<div class="card flex gap-2 items-center">${k.photo ? `<img src="${E(k.photo)}" onclick="big(this.src)" class="w-16 h-16 object-cover rounded shrink-0">` : ''}<div class="flex-1 min-w-0"><b>${E(k.sp)}</b> ${k.code ? `(${E(k.code)})` : ''} ${k.br ? `· n°${E(k.br)}` : ''}<div class="text-xs text-slate-500">${fd(k.date)}${k.session ? ` (${sessLabel(k.session)})` : ''}${k.poste ? ` · ${E(k.poste)}` : ''}${k.tireur ? ` · ${E(k.tireur)}` : ''}${k.w ? ` · ${E(k.w)} kg` : ''}</div></div><button onclick="delK('${E(k.id)}')" class="text-xs text-slate-400 px-2 np">✕</button></div>`;
 
         function kform(prefPostId = '', prefHunterId = '') {
             PH = '';
@@ -6655,7 +6040,7 @@ renderTeamCards();
         };
 
         $('dt').value = D;
-                $('dt').onchange = e => applyDateChange(e.target.value);
+        $('dt').onchange = e => applyDateChange(e.target.value);
         injectWebManifest();
         initMap();
         go('carte');
