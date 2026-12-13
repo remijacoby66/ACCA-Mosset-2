@@ -2478,6 +2478,24 @@ renderPersonalNotifications();
             }
         }, 30000);
 
+
+        function getDefaultChefBattueName() {
+            const chefs = (s && Array.isArray(s.hunters))
+                ? s.hunters.filter(h => h && normalizeRoleLabel(h.role) == 'Chef de battue')
+                : [];
+            if (!chefs.length) return '';
+            const presentChef = chefs.find(h => !!h.present);
+            return hn(presentChef || chefs[0]) || '';
+        }
+
+        function applyDefaultChefToSessionIfEmpty(sessObj) {
+            if (!sessObj || typeof sessObj !== 'object') return;
+            if (!String(sessObj.chefBattue || '').trim()) {
+                const defChef = getDefaultChefBattueName();
+                if (defChef) sessObj.chefBattue = defChef;
+            }
+        }
+
         function ensureDayRecord(d = D) {
             const defaultSess = getTimeBasedSession(new Date());
             if (!s.battues[d]) {
@@ -2510,13 +2528,15 @@ renderPersonalNotifications();
                     }
                 };
             }
-            if (!rec.sessions['1']) rec.sessions['1'] = { zoneId: '', secteur: '', consignes: 'Tir fichant 30° - gilet fluo - arme déchargée hors poste', as: {}, trackers: [], savedAt: '', chefBattue: '', secretaireBattue: '', heureDebutTraque: '', heureFinTraque: '', heureCloture: '', signalPose: false, signalRetire: false, signalNotes: '', incidents: [], consignesAck: {} };
-            if (!rec.sessions['2']) rec.sessions['2'] = { zoneId: '', secteur: '', consignes: 'Tir fichant 30° - gilet fluo - arme déchargée hors poste', as: {}, trackers: [], savedAt: '', chefBattue: '', secretaireBattue: '', heureDebutTraque: '', heureFinTraque: '', heureCloture: '', signalPose: false, signalRetire: false, signalNotes: '', incidents: [], consignesAck: {} };
+            if (!rec.sessions['1']) rec.sessions['1'] = { zoneId: '', secteur: '', consignes: 'Tir fichant 30° - gilet fluo - arme déchargée hors poste', as: {}, trackers: [], savedAt: '', chefBattue: getDefaultChefBattueName(), secretaireBattue: '', heureDebutTraque: '', heureFinTraque: '', heureCloture: '', signalPose: false, signalRetire: false, signalNotes: '', incidents: [], consignesAck: {} };
+            if (!rec.sessions['2']) rec.sessions['2'] = { zoneId: '', secteur: '', consignes: 'Tir fichant 30° - gilet fluo - arme déchargée hors poste', as: {}, trackers: [], savedAt: '', chefBattue: getDefaultChefBattueName(), secretaireBattue: '', heureDebutTraque: '', heureFinTraque: '', heureCloture: '', signalPose: false, signalRetire: false, signalNotes: '', incidents: [], consignesAck: {} };
             if (!Array.isArray(rec.sessions['1'].trackers)) rec.sessions['1'].trackers = [];
             if (!Array.isArray(rec.sessions['2'].trackers)) rec.sessions['2'].trackers = [];
             if (rec.sessions['1'].savedAt == null) rec.sessions['1'].savedAt = '';
             if (rec.sessions['2'].savedAt == null) rec.sessions['2'].savedAt = '';
             if (!rec.activeSession) rec.activeSession = defaultSess;
+            applyDefaultChefToSessionIfEmpty(rec.sessions['1']);
+            applyDefaultChefToSessionIfEmpty(rec.sessions['2']);
             return rec;
         }
 
@@ -4110,6 +4130,7 @@ renderPersonalNotifications();
         function toggleConsigneAck(hid) {
             const b = day();
             ensureCarnetSession(b);
+            applyDefaultChefToSessionIfEmpty(b);
             if (!hid) return;
             if (b.consignesAck[hid]) {
                 delete b.consignesAck[hid];
@@ -5267,6 +5288,9 @@ renderPersonalNotifications();
                 permisPhoto: PH,
                 present: false
             });
+            if (normalizeRoleLabel(s.hunters[s.hunters.length - 1]?.role) == 'Chef de battue' && !String(day().chefBattue || '').trim()) {
+                day().chefBattue = hn(s.hunters[s.hunters.length - 1]);
+            }
             PH = '';
             save();
             render();
@@ -5326,6 +5350,9 @@ renderPersonalNotifications();
             h.role = normalizeRoleLabel($('ehr').value);
             h.present = $('ehpres').checked;
             h.permisPhoto = PH;
+            if (normalizeRoleLabel(h.role) == 'Chef de battue' && !String(day().chefBattue || '').trim()) {
+                day().chefBattue = hn(h);
+            }
             PH = '';
             closeM();
             save();
