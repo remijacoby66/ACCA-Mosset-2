@@ -1566,13 +1566,17 @@ body{font-family:system-ui,-apple-system,sans-serif;margin:0;background:#eaf0ec;
 <div class="alert" id="safety-alert-card">
   <div style="font-weight:800">⚠️ Consignes de sécurité du jour</div>
   <div id="safety-box" style="margin-top:4px;font-weight:600"></div>
-  <div id="presence-banner" style="margin-top:10px;padding:10px;border-radius:12px;background:#fee2e2;border:1.5px solid #dc2626;color:#991b1b;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-    <div id="presence-status-txt" style="font-size:12px;font-weight:800"></div>
-    <button type="button" class="btn" id="presence-toggle-btn" style="background:#dc2626" onclick="toggleHunterPresence()">Marquer Présent</button>
-  </div>
-  <div style="margin-top:10px;padding-top:10px;border-top:1px solid rgba(159,42,42,0.25);display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-    <div id="ack-status-txt" style="font-size:12px;font-weight:800"></div>
-    <button type="button" class="btn" id="ack-sign-btn" onclick="signSafetyRules()">✍️ Émarger les consignes</button>
+  <div style="margin-top:10px;padding:10px;border-radius:12px;background:#fee2e2;border:1.5px solid #dc2626;color:#991b1b">
+    <div style="font-size:11px;font-weight:800;margin-bottom:4px">Chasseur concerné :</div>
+    <select id="quick-hunter-sel" onchange="onChangeActiveHunter()" style="margin:0 0 8px;background:#fff;color:#10231b;font-weight:700"></select>
+    <div id="presence-banner" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+      <div id="presence-status-txt" style="font-size:12px;font-weight:800"></div>
+      <button type="button" class="btn" id="presence-toggle-btn" style="background:#dc2626" onclick="toggleHunterPresence()">Marquer Présent</button>
+    </div>
+    <div style="margin-top:10px;padding-top:10px;border-top:1px solid rgba(220,38,38,0.3);display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+      <div id="ack-status-txt" style="font-size:12px;font-weight:800"></div>
+      <button type="button" class="btn" id="ack-sign-btn" onclick="signSafetyRules()">✍️ Émarger les consignes</button>
+    </div>
   </div>
 </div>
 <div class="card">
@@ -1613,6 +1617,7 @@ document.getElementById('safety-box').textContent = CFG.safetyText;
 
 const hSel = document.getElementById('k-hunter');
 const meSel = document.getElementById('me-hunter');
+const qSel = document.getElementById('quick-hunter-sel');
 CFG.team.forEach(h => {
   const label = ((h.nom || '') + ' ' + (h.prenom || '')).trim();
   const o1 = document.createElement('option');
@@ -1624,6 +1629,13 @@ CFG.team.forEach(h => {
   o2.value = h.id;
   o2.textContent = label + (h.postToday ? ' (' + h.postToday + ')' : '');
   meSel.appendChild(o2);
+
+  if (qSel) {
+    const o3 = document.createElement('option');
+    o3.value = h.id;
+    o3.textContent = label + (h.postToday ? ' · ' + h.postToday : ' · Sans poste');
+    qSel.appendChild(o3);
+  }
 });
 
 let currentHunterId = '';
@@ -1638,6 +1650,7 @@ if (!currentHunterId && CFG.team.length) {
 if (currentHunterId) {
   meSel.value = currentHunterId;
   hSel.value = currentHunterId;
+  if (qSel) qSel.value = currentHunterId;
 }
 
 const pSel = document.getElementById('k-post');
@@ -1925,7 +1938,9 @@ function signSafetyRules() {
 }
 
 function onChangeActiveHunter() {
-  currentHunterId = meSel.value;
+  currentHunterId = (qSel && document.activeElement === qSel) ? qSel.value : meSel.value;
+  if (meSel) meSel.value = currentHunterId;
+  if (qSel) qSel.value = currentHunterId;
   try { localStorage.setItem(ACTIVE_HUNTER_KEY, currentHunterId); } catch (e) {}
   if (currentHunterId) hSel.value = currentHunterId;
   renderPersonalNotifications();
