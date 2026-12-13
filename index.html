@@ -5495,209 +5495,238 @@ renderTeamCards();
                 </div>
 
                 <!-- 1. APPARENCE & CONFORT D'UTILISATION -->
-                <div class="card space-y-2.5">
-                    <div class="flex items-center justify-between">
-                        <b class="text-sm text-[#10231b]">🎨 Apparence &amp; Affichage</b>
-                        <span class="text-[11px] font-bold text-slate-500">Interface</span>
-                    </div>
-                    <div>
-                        <label>Thème de couleurs</label>
-                        <div class="grid grid-cols-4 gap-1.5 mt-1">
-                            ${[
-                                ['forest', 'Forêt', '#1b4332'],
-                                ['autumn', 'Automne', '#7c3f16'],
-                                ['slate', 'Ardoise', '#334155'],
-                                ['dark', 'Nuit', '#111916']
-                            ].map(([k, lbl, col]) => {
-                                const on = (s.uiTheme || 'forest') === k;
-                                return `<button type="button" onclick="s.uiTheme='${k}';save();render()" class="py-2 px-2 rounded-xl text-xs font-extrabold border flex flex-col items-center gap-1 ${on ? 'border-[#1b4332] bg-[#eef4f0] text-[#10231b]' : 'border-slate-200 bg-white text-slate-600'}">
-                                    <span class="w-4 h-4 rounded-full border border-white shadow" style="background:${col}"></span>
-                                    <span>${lbl}</span>
-                                </button>`;
-                            }).join('')}
-                        </div>
-                    </div>
-                    <div class="grid grid-cols-2 gap-2">
+                <details class="card">
+                    <summary class="flex items-center justify-between font-extrabold text-sm text-[#10231b]">
+                        <span>🎨 Apparence &amp; Affichage</span>
+                        <span class="text-[11px] font-bold text-[#2d6a4f]">Ouvrir</span>
+                    </summary>
+                    <div class="pt-2.5 space-y-2.5">
                         <div>
-                            <label>Taille du texte</label>
-                            <select class="in text-xs" onchange="s.uiFontSize=this.value;save();render()">
-                                <option value="small" ${s.uiFontSize === 'small' ? 'selected' : ''}>Compacte</option>
-                                <option value="normal" ${(s.uiFontSize || 'normal') === 'normal' ? 'selected' : ''}>Normale</option>
-                                <option value="large" ${s.uiFontSize === 'large' ? 'selected' : ''}>Grande (terrain)</option>
-                            </select>
+                            <label>Thème de couleurs</label>
+                            <div class="grid grid-cols-4 gap-1.5 mt-1">
+                                ${[
+                                    ['forest', 'Forêt', '#1b4332'],
+                                    ['autumn', 'Automne', '#7c3f16'],
+                                    ['slate', 'Ardoise', '#334155'],
+                                    ['dark', 'Nuit', '#111916']
+                                ].map(([k, lbl, col]) => {
+                                    const on = (s.uiTheme || 'forest') === k;
+                                    return `<button type="button" onclick="s.uiTheme='${k}';save();render()" class="py-2 px-2 rounded-xl text-xs font-extrabold border flex flex-col items-center gap-1 ${on ? 'border-[#1b4332] bg-[#eef4f0] text-[#10231b]' : 'border-slate-200 bg-white text-slate-600'}">
+                                        <span class="w-4 h-4 rounded-full border border-white shadow" style="background:${col}"></span>
+                                        <span>${lbl}</span>
+                                    </button>`;
+                                }).join('')}
+                            </div>
                         </div>
-                        <div>
-                            <label>Fond de carte par défaut</label>
-                            <select class="in text-xs" onchange="s.defaultMapLayer=this.value;base(this.value);save()">
-                                <option value="hyb" ${(s.defaultMapLayer || 'hyb') === 'hyb' ? 'selected' : ''}>Hybride</option>
-                                <option value="sat" ${s.defaultMapLayer === 'sat' ? 'selected' : ''}>Satellite</option>
-                                <option value="topo" ${s.defaultMapLayer === 'topo' ? 'selected' : ''}>Topographique</option>
-                            </select>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label>Taille du texte</label>
+                                <select class="in text-xs" onchange="s.uiFontSize=this.value;save();render()">
+                                    <option value="small" ${s.uiFontSize === 'small' ? 'selected' : ''}>Compacte</option>
+                                    <option value="normal" ${(s.uiFontSize || 'normal') === 'normal' ? 'selected' : ''}>Normale</option>
+                                    <option value="large" ${s.uiFontSize === 'large' ? 'selected' : ''}>Grande (terrain)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label>Fond de carte par défaut</label>
+                                <select class="in text-xs" onchange="s.defaultMapLayer=this.value;base(this.value);save()">
+                                    <option value="hyb" ${(s.defaultMapLayer || 'hyb') === 'hyb' ? 'selected' : ''}>Hybride</option>
+                                    <option value="sat" ${s.defaultMapLayer === 'sat' ? 'selected' : ''}>Satellite</option>
+                                    <option value="topo" ${s.defaultMapLayer === 'topo' ? 'selected' : ''}>Topographique</option>
+                                </select>
+                            </div>
                         </div>
+                        <label class="flex items-center justify-between gap-2 cursor-pointer pt-1">
+                            <span class="text-xs font-bold text-[#10231b]">Mode cartes compactes (afficher plus d'éléments à l'écran)</span>
+                            <input type="checkbox" ${s.uiCompactCards ? 'checked' : ''} onchange="s.uiCompactCards=this.checked;save();render()">
+                        </label>
                     </div>
-                    <label class="flex items-center justify-between gap-2 cursor-pointer pt-1">
-                        <span class="text-xs font-bold text-[#10231b]">Mode cartes compactes (afficher plus d'éléments à l'écran)</span>
-                        <input type="checkbox" ${s.uiCompactCards ? 'checked' : ''} onchange="s.uiCompactCards=this.checked;save();render()">
-                    </label>
-                </div>
+                </details>
 
                 <!-- 2. ASSOCIATION & SAISON DE CHASSE -->
-                <div class="card space-y-2">
-                    <b class="text-sm text-[#10231b]">🐗 Association &amp; Saison de chasse</b>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        <div>
-                            <label>Nom de l’association</label>
-                            <input class="in" value="${E(s.name)}" onchange="s.name=this.value.trim()||'ACCA MOSSET';save();render()">
+                <details class="card">
+                    <summary class="flex items-center justify-between font-extrabold text-sm text-[#10231b]">
+                        <span>🐗 Association &amp; Saison de chasse</span>
+                        <span class="text-[11px] font-bold text-[#2d6a4f]">Ouvrir</span>
+                    </summary>
+                    <div class="pt-2.5 space-y-2">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <div>
+                                <label>Nom de l’association</label>
+                                <input class="in" value="${E(s.name)}" onchange="s.name=this.value.trim()||'ACCA MOSSET';save();render()">
+                            </div>
+                            <div>
+                                <label>Commune / Territoire</label>
+                                <input class="in" value="${E(s.communeLabel || 'Mosset (66500)')}" onchange="s.communeLabel=this.value.trim()||'Mosset (66500)';save()">
+                            </div>
                         </div>
-                        <div>
-                            <label>Commune / Territoire</label>
-                            <input class="in" value="${E(s.communeLabel || 'Mosset (66500)')}" onchange="s.communeLabel=this.value.trim()||'Mosset (66500)';save()">
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label>Président / Responsable</label>
+                                <input class="in" placeholder="Nom du président" value="${E(s.presidentName || '')}" onchange="s.presidentName=this.value.trim();save()">
+                            </div>
+                            <div>
+                                <label>Téléphone responsable</label>
+                                <input type="tel" class="in" placeholder="Ex. 06 12 34 56 78" value="${E(s.presidentPhone || '')}" onchange="s.presidentPhone=this.value.trim();save()">
+                            </div>
                         </div>
-                    </div>
-                    <div class="grid grid-cols-2 gap-2">
-                        <div>
-                            <label>Président / Responsable</label>
-                            <input class="in" placeholder="Nom du président" value="${E(s.presidentName || '')}" onchange="s.presidentName=this.value.trim();save()">
+                        <div class="grid grid-cols-2 gap-2">
+                            <div><label>Saison (libellé)</label><input class="in" value="${E(s.seasonLabel || '2026-2027')}" onchange="s.seasonLabel=this.value.trim()||'2026-2027';save();render()"></div>
+                            <div><label>Seuil alerte bagues</label><input type="number" min="0" class="in" value="${E(s.bagAlertThreshold ?? 2)}" onchange="const n=parseInt(this.value,10);s.bagAlertThreshold=Number.isFinite(n)&&n>=0?n:2;save();render()"></div>
                         </div>
-                        <div>
-                            <label>Téléphone responsable</label>
-                            <input type="tel" class="in" placeholder="Ex. 06 12 34 56 78" value="${E(s.presidentPhone || '')}" onchange="s.presidentPhone=this.value.trim();save()">
+                        <div class="grid grid-cols-2 gap-2">
+                            <div><label>Début de saison</label><input type="date" class="in" value="${E(start)}" onchange="s.season=this.value;save();render()"></div>
+                            <div><label>Fin de saison</label><input type="date" class="in" value="${E(end)}" onchange="s.seasonEnd=this.value;save();render()"></div>
                         </div>
+                        <button class="btn btn-soft w-full text-xs" onclick="go('histo')">Gérer / Clôturer la saison (Historique)</button>
                     </div>
-                    <div class="grid grid-cols-2 gap-2">
-                        <div><label>Saison (libellé)</label><input class="in" value="${E(s.seasonLabel || '2026-2027')}" onchange="s.seasonLabel=this.value.trim()||'2026-2027';save();render()"></div>
-                        <div><label>Seuil alerte bagues</label><input type="number" min="0" class="in" value="${E(s.bagAlertThreshold ?? 2)}" onchange="const n=parseInt(this.value,10);s.bagAlertThreshold=Number.isFinite(n)&&n>=0?n:2;save();render()"></div>
-                    </div>
-                    <div class="grid grid-cols-2 gap-2">
-                        <div><label>Début de saison</label><input type="date" class="in" value="${E(start)}" onchange="s.season=this.value;save();render()"></div>
-                        <div><label>Fin de saison</label><input type="date" class="in" value="${E(end)}" onchange="s.seasonEnd=this.value;save();render()"></div>
-                    </div>
-                    <button class="btn btn-soft w-full text-xs" onclick="go('histo')">Gérer / Clôturer la saison (Historique)</button>
-                </div>
+                </details>
 
                 <!-- 3. RÈGLES DE BATTUE, CARTE & POSTES -->
-                <div class="card space-y-2">
-                    <b class="text-sm text-[#10231b]">🎯 Règles de battue, Carte &amp; Postes</b>
-                    <div class="grid grid-cols-2 gap-2">
-                        <div>
-                            <label>Rayon traqueur par défaut (m)</label>
-                            <input type="number" min="20" max="2000" step="10" class="in" value="${E(s.defaultTrackerRadius || 150)}" onchange="s.defaultTrackerRadius=Math.max(20,Math.min(2000,+this.value||150));save()">
+                <details class="card">
+                    <summary class="flex items-center justify-between font-extrabold text-sm text-[#10231b]">
+                        <span>🎯 Règles de battue, Carte &amp; Postes</span>
+                        <span class="text-[11px] font-bold text-[#2d6a4f]">Ouvrir</span>
+                    </summary>
+                    <div class="pt-2.5 space-y-2">
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label>Rayon traqueur par défaut (m)</label>
+                                <input type="number" min="20" max="2000" step="10" class="in" value="${E(s.defaultTrackerRadius || 150)}" onchange="s.defaultTrackerRadius=Math.max(20,Math.min(2000,+this.value||150));save()">
+                            </div>
+                            <div>
+                                <label>Numéro d'urgence</label>
+                                <input class="in" value="${E(s.emergencyPhone || '112')}" onchange="s.emergencyPhone=this.value.trim()||'112';save()">
+                            </div>
                         </div>
-                        <div>
-                            <label>Numéro d'urgence</label>
-                            <input class="in" value="${E(s.emergencyPhone || '112')}" onchange="s.emergencyPhone=this.value.trim()||'112';save()">
-                        </div>
+                        <label class="flex items-center justify-between gap-2 cursor-pointer pt-1">
+                            <span class="text-xs font-bold text-[#10231b]">Masquer les postes tant qu'aucune zone n'est sélectionnée</span>
+                            <input type="checkbox" ${s.hideUntilZoneSelected ? 'checked' : ''} onchange="s.hideUntilZoneSelected=this.checked;save();render()">
+                        </label>
+                        <label class="flex items-center justify-between gap-2 cursor-pointer">
+                            <span class="text-xs font-bold text-[#10231b]">Filtrer les postes uniquement sur la zone du jour</span>
+                            <input type="checkbox" ${s.filterBySelectedZone ? 'checked' : ''} onchange="s.filterBySelectedZone=this.checked;save();render()">
+                        </label>
+                        <label class="flex items-center justify-between gap-2 cursor-pointer">
+                            <span class="text-xs font-bold text-[#10231b]">Afficher toutes les zones simultanément sur la carte</span>
+                            <input type="checkbox" ${s.showAllZones ? 'checked' : ''} onchange="s.showAllZones=this.checked;save();zones();render()">
+                        </label>
+                        <label class="flex items-center justify-between gap-2 cursor-pointer">
+                            <span class="text-xs font-bold text-[#10231b]">Afficher le contour communal de Mosset</span>
+                            <input type="checkbox" ${s.showMosset ? 'checked' : ''} onchange="s.showMosset=this.checked;syncMossetLayer();save();render()">
+                        </label>
+                        <label class="flex items-center justify-between gap-2 cursor-pointer">
+                            <span class="text-xs font-bold text-[#10231b]">Remettre tous les chasseurs absents au changement de jour</span>
+                            <input type="checkbox" ${s.autoResetPresenceDaily !== false ? 'checked' : ''} onchange="s.autoResetPresenceDaily=this.checked;save()">
+                        </label>
                     </div>
-                    <label class="flex items-center justify-between gap-2 cursor-pointer pt-1">
-                        <span class="text-xs font-bold text-[#10231b]">Masquer les postes tant qu'aucune zone n'est sélectionnée</span>
-                        <input type="checkbox" ${s.hideUntilZoneSelected ? 'checked' : ''} onchange="s.hideUntilZoneSelected=this.checked;save();render()">
-                    </label>
-                    <label class="flex items-center justify-between gap-2 cursor-pointer">
-                        <span class="text-xs font-bold text-[#10231b]">Filtrer les postes uniquement sur la zone du jour</span>
-                        <input type="checkbox" ${s.filterBySelectedZone ? 'checked' : ''} onchange="s.filterBySelectedZone=this.checked;save();render()">
-                    </label>
-                    <label class="flex items-center justify-between gap-2 cursor-pointer">
-                        <span class="text-xs font-bold text-[#10231b]">Afficher toutes les zones simultanément sur la carte</span>
-                        <input type="checkbox" ${s.showAllZones ? 'checked' : ''} onchange="s.showAllZones=this.checked;save();zones();render()">
-                    </label>
-                    <label class="flex items-center justify-between gap-2 cursor-pointer">
-                        <span class="text-xs font-bold text-[#10231b]">Afficher le contour communal de Mosset</span>
-                        <input type="checkbox" ${s.showMosset ? 'checked' : ''} onchange="s.showMosset=this.checked;syncMossetLayer();save();render()">
-                    </label>
-                    <label class="flex items-center justify-between gap-2 cursor-pointer">
-                        <span class="text-xs font-bold text-[#10231b]">Remettre tous les chasseurs absents au changement de jour</span>
-                        <input type="checkbox" ${s.autoResetPresenceDaily !== false ? 'checked' : ''} onchange="s.autoResetPresenceDaily=this.checked;save()">
-                    </label>
-                </div>
+                </details>
 
                 <!-- 4. SÉCURITÉ & CONSIGNES PERSONNALISÉES -->
-                <div class="card space-y-2">
-                    <b class="text-sm text-[#9f2a2a]">⚠️ Sécurité &amp; Consignes de battue</b>
-                    <label>Consigne par défaut des nouvelles séances</label>
-                    <textarea rows="2" class="in text-xs" onchange="s.defaultConsigneText=this.value.trim()||'Tir fichant 30° - gilet fluo - arme déchargée hors poste';save()">${E(s.defaultConsigneText || 'Tir fichant 30° - gilet fluo - arme déchargée hors poste')}</textarea>
-                    <label>Règles supplémentaires affichées dans le Carnet (${customRules.length})</label>
-                    <div class="flex gap-1.5">
-                        <input id="new-rule-inp" class="in text-xs flex-1" placeholder="Ajouter une règle interne ACCA...">
-                        <button type="button" class="btn text-xs shrink-0" onclick="const v=$('new-rule-inp').value.trim();if(!v)return;if(!Array.isArray(s.customSafetyRules))s.customSafetyRules=[];s.customSafetyRules.push(v);save();R.regl()">Ajouter</button>
+                <details class="card">
+                    <summary class="flex items-center justify-between font-extrabold text-sm text-[#9f2a2a]">
+                        <span>⚠️ Sécurité &amp; Consignes de battue</span>
+                        <span class="text-[11px] font-bold text-[#9f2a2a]">Ouvrir</span>
+                    </summary>
+                    <div class="pt-2.5 space-y-2">
+                        <label>Consigne par défaut des nouvelles séances</label>
+                        <textarea rows="2" class="in text-xs" onchange="s.defaultConsigneText=this.value.trim()||'Tir fichant 30° - gilet fluo - arme déchargée hors poste';save()">${E(s.defaultConsigneText || 'Tir fichant 30° - gilet fluo - arme déchargée hors poste')}</textarea>
+                        <label>Règles supplémentaires affichées dans le Carnet (${customRules.length})</label>
+                        <div class="flex gap-1.5">
+                            <input id="new-rule-inp" class="in text-xs flex-1" placeholder="Ajouter une règle interne ACCA...">
+                            <button type="button" class="btn text-xs shrink-0" onclick="const v=$('new-rule-inp').value.trim();if(!v)return;if(!Array.isArray(s.customSafetyRules))s.customSafetyRules=[];s.customSafetyRules.push(v);save();R.regl()">Ajouter</button>
+                        </div>
+                        ${customRules.length ? `<div class="space-y-1 pt-1">` + customRules.map((r, idx) => `<div class="flex items-center justify-between gap-2 bg-[#fdf6f6] border border-[#9f2a2a]/20 rounded-xl px-2.5 py-1.5 text-xs">
+                            <span class="flex-1">${E(r)}</span>
+                            <button type="button" class="text-[#9f2a2a] font-bold" onclick="s.customSafetyRules.splice(${idx},1);save();R.regl()">✕</button>
+                        </div>`).join('') + `</div>` : ''}
                     </div>
-                    ${customRules.length ? `<div class="space-y-1 pt-1">` + customRules.map((r, idx) => `<div class="flex items-center justify-between gap-2 bg-[#fdf6f6] border border-[#9f2a2a]/20 rounded-xl px-2.5 py-1.5 text-xs">
-                        <span class="flex-1">${E(r)}</span>
-                        <button type="button" class="text-[#9f2a2a] font-bold" onclick="s.customSafetyRules.splice(${idx},1);save();R.regl()">✕</button>
-                    </div>`).join('') + `</div>` : ''}
-                </div>
+                </details>
 
                 <!-- 5. MÉTÉO & STATION MÉTÉO-FRANCE -->
-                <div class="card space-y-2">
-                    <b class="text-sm text-[#10231b]">🌤️ Météo &amp; Station Météo-France</b>
-                    <label class="flex items-center justify-between gap-2 cursor-pointer">
-                        <span class="text-xs font-bold text-[#10231b]">Afficher l'encadré météo dans l'onglet Carnet</span>
-                        <input type="checkbox" ${s.showWeatherOnCarnet !== false ? 'checked' : ''} onchange="s.showWeatherOnCarnet=this.checked;save();render()">
-                    </label>
-                    <div class="grid grid-cols-3 gap-2">
-                        <div>
-                            <label>Lieu affiché</label>
-                            <input class="in text-xs" value="${E(s.weatherCityLabel || 'Mosset (66500)')}" onchange="s.weatherCityLabel=this.value.trim()||'Mosset (66500)';save()">
+                <details class="card">
+                    <summary class="flex items-center justify-between font-extrabold text-sm text-[#10231b]">
+                        <span>🌤️ Météo &amp; Station Météo-France</span>
+                        <span class="text-[11px] font-bold text-[#2d6a4f]">Ouvrir</span>
+                    </summary>
+                    <div class="pt-2.5 space-y-2">
+                        <label class="flex items-center justify-between gap-2 cursor-pointer">
+                            <span class="text-xs font-bold text-[#10231b]">Afficher l'encadré météo dans l'onglet Carnet</span>
+                            <input type="checkbox" ${s.showWeatherOnCarnet !== false ? 'checked' : ''} onchange="s.showWeatherOnCarnet=this.checked;save();render()">
+                        </label>
+                        <div class="grid grid-cols-3 gap-2">
+                            <div>
+                                <label>Lieu affiché</label>
+                                <input class="in text-xs" value="${E(s.weatherCityLabel || 'Mosset (66500)')}" onchange="s.weatherCityLabel=this.value.trim()||'Mosset (66500)';save()">
+                            </div>
+                            <div>
+                                <label>Latitude</label>
+                                <input type="number" step="any" class="in text-xs" value="${E(s.weatherLat ?? 42.675)}" onchange="s.weatherLat=+this.value||42.675;Object.keys(_weatherCache).forEach(k=>delete _weatherCache[k]);save()">
+                            </div>
+                            <div>
+                                <label>Longitude</label>
+                                <input type="number" step="any" class="in text-xs" value="${E(s.weatherLng ?? 2.314)}" onchange="s.weatherLng=+this.value||2.314;Object.keys(_weatherCache).forEach(k=>delete _weatherCache[k]);save()">
+                            </div>
                         </div>
-                        <div>
-                            <label>Latitude</label>
-                            <input type="number" step="any" class="in text-xs" value="${E(s.weatherLat ?? 42.675)}" onchange="s.weatherLat=+this.value||42.675;Object.keys(_weatherCache).forEach(k=>delete _weatherCache[k]);save()">
-                        </div>
-                        <div>
-                            <label>Longitude</label>
-                            <input type="number" step="any" class="in text-xs" value="${E(s.weatherLng ?? 2.314)}" onchange="s.weatherLng=+this.value||2.314;Object.keys(_weatherCache).forEach(k=>delete _weatherCache[k]);save()">
-                        </div>
+                        <label>Lien station Météo-France Pro</label>
+                        <input id="mf-url-input" type="url" class="in text-xs" value="${E(s.meteoFranceUrl || 'https://pro.meteofrance.com/page/index/affiche/id/247399/insee/66119002')}" oninput="s.meteoFranceUrl=this.value.trim()||'https://pro.meteofrance.com/page/index/affiche/id/247399/insee/66119002';save(true)">
                     </div>
-                    <label>Lien station Météo-France Pro</label>
-                    <input id="mf-url-input" type="url" class="in text-xs" value="${E(s.meteoFranceUrl || 'https://pro.meteofrance.com/page/index/affiche/id/247399/insee/66119002')}" oninput="s.meteoFranceUrl=this.value.trim()||'https://pro.meteofrance.com/page/index/affiche/id/247399/insee/66119002';save(true)">
-                </div>
+                </details>
 
                 <!-- 6. COMMUNICATIONS, SMS & APPLICATION CHASSEUR -->
-                <div class="card space-y-2">
-                    <div class="flex items-center justify-between gap-2">
-                        <b class="text-sm text-[#10231b]">📱 SMS &amp; Application Chasseur</b>
-                        <button type="button" class="btn btn-soft text-xs py-1 px-2.5" onclick="resetSmsTemplateToDefault()">Réinitialiser SMS</button>
+                <details class="card">
+                    <summary class="flex items-center justify-between font-extrabold text-sm text-[#10231b]">
+                        <span>📱 SMS &amp; Application Chasseur</span>
+                        <span class="text-[11px] font-bold text-[#2d6a4f]">Ouvrir</span>
+                    </summary>
+                    <div class="pt-2.5 space-y-2">
+                        <div class="flex items-center justify-end">
+                            <button type="button" class="btn btn-soft text-xs py-1 px-2.5" onclick="resetSmsTemplateToDefault()">Réinitialiser SMS</button>
+                        </div>
+                        <label>Lien application Chasseurs ({url})</label>
+                        <input id="sms-url-input" type="url" class="in text-xs" value="${E(getHunterAppUrl())}" oninput="saveSmsTemplateFromSettings(false)">
+                        <label>Cliquer pour insérer une variable</label>
+                        <div class="flex flex-wrap gap-1">
+                            ${['{prenom}', '{nom}', '{identifiant}', '{pin}', '{url}', '{acca}'].map(tok => `<button type="button" class="btn btn-soft py-1 px-2 text-[11px]" onclick="insertSmsVariable('${tok}')">${tok}</button>`).join('')}
+                        </div>
+                        <textarea id="sms-tpl-input" rows="4" class="in text-xs" oninput="saveSmsTemplateFromSettings(false)">${E(getHunterSmsTemplate())}</textarea>
+                        <div class="p-2.5 rounded-xl bg-[#f4f8f5] border border-[#dce6df] space-y-1">
+                            <div class="text-[11px] font-extrabold text-[#163829]">Aperçu du SMS envoyé</div>
+                            <pre id="sms-tpl-preview" class="text-xs text-slate-700 whitespace-pre-wrap font-sans m-0">${E(sampleSms)}</pre>
+                        </div>
+                        <div class="flex items-center justify-between gap-2">
+                            <span id="sms-tpl-status" class="text-xs font-extrabold text-[#1b4332]"></span>
+                            <button type="button" class="btn text-xs py-1.5 px-3 ml-auto" onclick="saveSmsTemplateFromSettings(true)">Enregistrer le modèle</button>
+                        </div>
+                        <div class="flex gap-2 pt-1">
+                            <button class="btn flex-1 text-xs" onclick="openHunterAppPreview()">Ouvrir l'App Chasseur</button>
+                            <button class="btn btn-soft flex-1 text-xs" onclick="downloadHunterAppFile()">Télécharger chasseurs.html</button>
+                        </div>
                     </div>
-                    <label>Lien application Chasseurs ({url})</label>
-                    <input id="sms-url-input" type="url" class="in text-xs" value="${E(getHunterAppUrl())}" oninput="saveSmsTemplateFromSettings(false)">
-                    <label>Cliquer pour insérer une variable</label>
-                    <div class="flex flex-wrap gap-1">
-                        ${['{prenom}', '{nom}', '{identifiant}', '{pin}', '{url}', '{acca}'].map(tok => `<button type="button" class="btn btn-soft py-1 px-2 text-[11px]" onclick="insertSmsVariable('${tok}')">${tok}</button>`).join('')}
-                    </div>
-                    <textarea id="sms-tpl-input" rows="4" class="in text-xs" oninput="saveSmsTemplateFromSettings(false)">${E(getHunterSmsTemplate())}</textarea>
-                    <div class="p-2.5 rounded-xl bg-[#f4f8f5] border border-[#dce6df] space-y-1">
-                        <div class="text-[11px] font-extrabold text-[#163829]">Aperçu du SMS envoyé</div>
-                        <pre id="sms-tpl-preview" class="text-xs text-slate-700 whitespace-pre-wrap font-sans m-0">${E(sampleSms)}</pre>
-                    </div>
-                    <div class="flex items-center justify-between gap-2">
-                        <span id="sms-tpl-status" class="text-xs font-extrabold text-[#1b4332]"></span>
-                        <button type="button" class="btn text-xs py-1.5 px-3 ml-auto" onclick="saveSmsTemplateFromSettings(true)">Enregistrer le modèle</button>
-                    </div>
-                    <div class="flex gap-2 pt-1">
-                        <button class="btn flex-1 text-xs" onclick="openHunterAppPreview()">Ouvrir l'App Chasseur</button>
-                        <button class="btn btn-soft flex-1 text-xs" onclick="downloadHunterAppFile()">Télécharger chasseurs.html</button>
-                    </div>
-                </div>
+                </details>
 
                 <!-- 7. SYNCHRONISATION, SAUVEGARDES & DIAGNOSTIC -->
-                <div class="card space-y-2">
-                    <div class="flex items-center justify-between">
-                        <b class="text-sm text-[#10231b]">☁️ Synchronisation &amp; Sauvegarde</b>
-                        <span class="text-[11px] font-bold text-slate-500">${storageUsedKb} Ko utilisés</span>
+                <details class="card">
+                    <summary class="flex items-center justify-between font-extrabold text-sm text-[#10231b]">
+                        <span>☁️ Synchronisation &amp; Sauvegarde</span>
+                        <span class="text-[11px] font-bold text-slate-500">${storageUsedKb} Ko · Ouvrir</span>
+                    </summary>
+                    <div class="pt-2.5 space-y-2">
+                        <div class="grid grid-cols-2 gap-1.5 text-xs bg-[#f4f8f5] p-2.5 rounded-xl border border-[#dce6df]">
+                            <div><b>État réseau :</b> ${isOnlineNow() ? 'En ligne' : 'Hors ligne'}</div>
+                            <div><b>Chasseurs :</b> ${s.hunters.length}</div>
+                            <div><b>Postes :</b> ${s.postes.length}</div>
+                            <div><b>Zones :</b> ${s.zones.length}</div>
+                        </div>
+                        <div class="flex gap-2">
+                            <button class="btn flex-1 text-xs" onclick="forceSyncNow()">Synchroniser (${isOnlineNow() ? 'En ligne' : 'Hors ligne'})</button>
+                            <button class="btn btn-soft flex-1 text-xs" onclick="toggleOnlineMode()">${manualOfflineMode ? 'Repasser en ligne' : 'Mode hors ligne'}</button>
+                        </div>
+                        <button class="btn btn-soft w-full" onclick="const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(s,null,2)],{type:'application/json'}));a.download='acca-mosset-'+D+'.json';a.click()">Exporter sauvegarde (.json)</button>
+                        <label class="btn btn-soft w-full text-center cursor-pointer">Importer sauvegarde (.json)<input type="file" accept="application/json" class="hidden" onchange="const f=this.files[0];if(!f)return;const r=new FileReader();r.onload=e=>{try{const parsed=JSON.parse(e.target.result);if(!parsed||typeof parsed!=='object')return alert('Sauvegarde invalide.');s=normalizeState(parsed);setPendingFlag(true);save(true);render();zones();alert('Sauvegarde importée.');}catch(err){alert('Fichier JSON invalide.');}};r.readAsText(f)"></label>
+                        <button class="btn btn-danger w-full" onclick="if(confirm('Effacer toutes les données locales et distantes ?')){s=DEF();setPendingFlag(false);save(true);render();zones()}">Réinitialiser toutes les données</button>
                     </div>
-                    <div class="grid grid-cols-2 gap-1.5 text-xs bg-[#f4f8f5] p-2.5 rounded-xl border border-[#dce6df]">
-                        <div><b>État réseau :</b> ${isOnlineNow() ? 'En ligne' : 'Hors ligne'}</div>
-                        <div><b>Chasseurs :</b> ${s.hunters.length}</div>
-                        <div><b>Postes :</b> ${s.postes.length}</div>
-                        <div><b>Zones :</b> ${s.zones.length}</div>
-                    </div>
-                    <div class="flex gap-2">
-                        <button class="btn flex-1 text-xs" onclick="forceSyncNow()">Synchroniser (${isOnlineNow() ? 'En ligne' : 'Hors ligne'})</button>
-                        <button class="btn btn-soft flex-1 text-xs" onclick="toggleOnlineMode()">${manualOfflineMode ? 'Repasser en ligne' : 'Mode hors ligne'}</button>
-                    </div>
-                    <button class="btn btn-soft w-full" onclick="const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(s,null,2)],{type:'application/json'}));a.download='acca-mosset-'+D+'.json';a.click()">Exporter sauvegarde (.json)</button>
-                    <label class="btn btn-soft w-full text-center cursor-pointer">Importer sauvegarde (.json)<input type="file" accept="application/json" class="hidden" onchange="const f=this.files[0];if(!f)return;const r=new FileReader();r.onload=e=>{try{const parsed=JSON.parse(e.target.result);if(!parsed||typeof parsed!=='object')return alert('Sauvegarde invalide.');s=normalizeState(parsed);setPendingFlag(true);save(true);render();zones();alert('Sauvegarde importée.');}catch(err){alert('Fichier JSON invalide.');}};r.readAsText(f)"></label>
-                    <button class="btn btn-danger w-full" onclick="if(confirm('Effacer toutes les données locales et distantes ?')){s=DEF();setPendingFlag(false);save(true);render();zones()}">Réinitialiser toutes les données</button>
-                </div>`;
+                </details>`;
             }
         };
         function shareOrDownloadZoneCard(zid) {
