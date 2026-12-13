@@ -1,0 +1,4472 @@
+{
+  "acca_mosset_v1": {
+    "battue": {
+      "chef": "Jean-Marc",
+      "consignes": "Tir à balle uniquement, angle 30° obligatoire, gilet fluo porté en permanence, identification formelle avant le tir.",
+      "date": "2026-12-10",
+      "enCours": false,
+      "secteur": "Secteur Col de Jau"
+    },
+    "bracelets": {
+      "cerfTotal": 4,
+      "cerfUsed": 0,
+      "chevreuilTotal": 12,
+      "chevreuilUsed": 0,
+      "mouflonTotal": 6,
+      "mouflonUsed": 0
+    },
+    "equipe": [
+      {
+        "id": "c1",
+        "name": "Jean-Marc",
+        "role": "Chef de battue",
+        "tel": ""
+      },
+      {
+        "id": "c2",
+        "name": "Laurent",
+        "role": "Traqueur",
+        "tel": ""
+      },
+      {
+        "id": "c3",
+        "name": "Rémi",
+        "role": "Posté",
+        "tel": ""
+      },
+      {
+        "id": "c4",
+        "name": "Christophe",
+        "role": "Posté",
+        "tel": ""
+      }
+    ],
+    "perimeter": [
+      [
+        42.6885,
+        2.312
+      ],
+      [
+        42.696,
+        2.345
+      ],
+      [
+        42.681,
+        2.378
+      ],
+      [
+        42.656,
+        2.382
+      ],
+      [
+        42.643,
+        2.352
+      ],
+      [
+        42.649,
+        2.318
+      ],
+      [
+        42.67,
+        2.302
+      ]
+    ],
+    "postes": [
+      {
+        "chasseur": "Rémi",
+        "id": "p1",
+        "lat": 42.6875,
+        "lng": 2.331,
+        "name": "Col de Jau",
+        "notes": "Angle de tir dégagé vers le vallon, tir fichant obligatoire.",
+        "num": 1,
+        "zone": "Secteur Col de Jau"
+      },
+      {
+        "chasseur": "Laurent",
+        "id": "p2",
+        "lat": 42.6765,
+        "lng": 2.354,
+        "name": "Forêt de Cobazet",
+        "notes": "Sous les hêtres, attention au sentier en contrebas.",
+        "num": 2,
+        "zone": "Forêt de Cobazet"
+      },
+      {
+        "chasseur": "",
+        "id": "p3",
+        "lat": 42.668,
+        "lng": 2.365,
+        "name": "Roc de la Creu",
+        "notes": "Poste de crête, visibilité longue.",
+        "num": 3,
+        "zone": "Roc de la Creu"
+      },
+      {
+        "chasseur": "",
+        "id": "p4",
+        "lat": 42.659,
+        "lng": 2.341,
+        "name": "Serrat de la Menta",
+        "notes": "Passage fréquent sangliers et chevreuils.",
+        "num": 4,
+        "zone": "Forêt de Cobazet"
+      },
+      {
+        "chasseur": "",
+        "id": "p5",
+        "lat": 42.652,
+        "lng": 2.326,
+        "name": "Pic de la Pelade",
+        "notes": "Poste haut, bien rester visible avec gilet fluo.",
+        "num": 5,
+        "zone": "Secteur Col de Jau"
+      }
+    ],
+    "updatedAt": 1796900085574,
+    "zones": [
+      {
+        "active": true,
+        "color": "#ea580c",
+        "id": "z1",
+        "name": "Secteur Col de Jau",
+        "notes": "Zone haute nord-ouest"
+      },
+      {
+        "active": true,
+        "color": "#16a34a",
+        "id": "z2",
+        "name": "Forêt de Cobazet",
+        "notes": "Versant boisé"
+      },
+      {
+        "active": false,
+        "color": "#2563eb",
+        "id": "z3",
+        "name": "Roc de la Creu",
+        "notes": "Crête rocheuse"
+      }
+    ]
+  },
+  "acca_mosset_v3_live": {
+    "acca_mosset_v1": {
+      "battue": {
+        "chef": "Jean-Marc",
+        "consignes": "Tir à balle uniquement, angle 30° obligatoire, gilet fluo porté en permanence, identification formelle avant le tir.",
+        "date": "2026-12-10",
+        "enCours": false,
+        "secteur": "Secteur Col de Jau"
+      },
+      "bracelets": {
+        "cerfTotal": 4,
+        "cerfUsed": 0,
+        "chevreuilTotal": 12,
+        "chevreuilUsed": 0,
+        "mouflonTotal": 6,
+        "mouflonUsed": 0
+      },
+      "equipe": [
+        {
+          "id": "c1",
+          "name": "Jean-Marc",
+          "role": "Chef de battue",
+          "tel": ""
+        },
+        {
+          "id": "c2",
+          "name": "Laurent",
+          "role": "Traqueur",
+          "tel": ""
+        },
+        {
+          "id": "c3",
+          "name": "Rémi",
+          "role": "Posté",
+          "tel": ""
+        },
+        {
+          "id": "c4",
+          "name": "Christophe",
+          "role": "Posté",
+          "tel": ""
+        }
+      ],
+      "perimeter": [
+        [
+          42.6885,
+          2.312
+        ],
+        [
+          42.696,
+          2.345
+        ],
+        [
+          42.681,
+          2.378
+        ],
+        [
+          42.656,
+          2.382
+        ],
+        [
+          42.643,
+          2.352
+        ],
+        [
+          42.649,
+          2.318
+        ],
+        [
+          42.67,
+          2.302
+        ]
+      ],
+      "postes": [
+        {
+          "chasseur": "Rémi",
+          "id": "p1",
+          "lat": 42.6875,
+          "lng": 2.331,
+          "name": "Col de Jau",
+          "notes": "Angle de tir dégagé vers le vallon, tir fichant obligatoire.",
+          "num": 1,
+          "zone": "Secteur Col de Jau"
+        },
+        {
+          "chasseur": "Laurent",
+          "id": "p2",
+          "lat": 42.6765,
+          "lng": 2.354,
+          "name": "Forêt de Cobazet",
+          "notes": "Sous les hêtres, attention au sentier en contrebas.",
+          "num": 2,
+          "zone": "Forêt de Cobazet"
+        },
+        {
+          "chasseur": "",
+          "id": "p3",
+          "lat": 42.668,
+          "lng": 2.365,
+          "name": "Roc de la Creu",
+          "notes": "Poste de crête, visibilité longue.",
+          "num": 3,
+          "zone": "Roc de la Creu"
+        },
+        {
+          "chasseur": "",
+          "id": "p4",
+          "lat": 42.659,
+          "lng": 2.341,
+          "name": "Serrat de la Menta",
+          "notes": "Passage fréquent sangliers et chevreuils.",
+          "num": 4,
+          "zone": "Forêt de Cobazet"
+        },
+        {
+          "chasseur": "",
+          "id": "p5",
+          "lat": 42.652,
+          "lng": 2.326,
+          "name": "Pic de la Pelade",
+          "notes": "Poste haut, bien rester visible avec gilet fluo.",
+          "num": 5,
+          "zone": "Secteur Col de Jau"
+        }
+      ],
+      "updatedAt": 1796900085574,
+      "zones": [
+        {
+          "active": true,
+          "color": "#ea580c",
+          "id": "z1",
+          "name": "Secteur Col de Jau",
+          "notes": "Zone haute nord-ouest"
+        },
+        {
+          "active": true,
+          "color": "#16a34a",
+          "id": "z2",
+          "name": "Forêt de Cobazet",
+          "notes": "Versant boisé"
+        },
+        {
+          "active": false,
+          "color": "#2563eb",
+          "id": "z3",
+          "name": "Roc de la Creu",
+          "notes": "Crête rocheuse"
+        }
+      ]
+    },
+    "acca_mosset_v3_live": {
+      "admins": [
+        {
+          "email": "remi.jacoby@acca-mosset.fr",
+          "id": "adm_remi_jacoby",
+          "identifiant": "remi.jacoby",
+          "nom": "JACOBI",
+          "passHash": "mosset66salt$45936262b04460ca0d64a2605e4595268fda993f960debf7079d290b5369db57",
+          "plainPass": "Moset66..",
+          "prenom": "Rémy",
+          "role": "Administrateur",
+          "telephone": ""
+        },
+        {
+          "email": "damien.jacoby@acca-mosset.fr",
+          "id": "adm_damien_jacoby",
+          "identifiant": "damien.jacoby",
+          "nom": "JACOBI",
+          "passHash": "mosset66salt$45936262b04460ca0d64a2605e4595268fda993f960debf7079d290b5369db57",
+          "plainPass": "Moset66..",
+          "prenom": "Damien",
+          "role": "Administrateur",
+          "telephone": ""
+        }
+      ],
+      "bagAlertThreshold": 2,
+      "battues": {
+        "2026-12-11": {
+          "activeSession": "2",
+          "sessions": [
+            null,
+            {
+              "consignes": "Tir fichant 30° - gilet fluo - arme déchargée hors poste",
+              "savedAt": "",
+              "secteur": "",
+              "zoneId": ""
+            },
+            {
+              "consignes": "Tir fichant 30° - gilet fluo - arme déchargée hors poste",
+              "savedAt": "",
+              "secteur": "",
+              "zoneId": ""
+            }
+          ]
+        }
+      },
+      "boarSeasonTotal": 0,
+      "filterBySelectedZone": true,
+      "hideUntilZoneSelected": true,
+      "hunterAppUrl": "https://acca-mosset-chasseurs.vercel.app/",
+      "hunterSmsTemplate": "Bonjour {prenom}, voici vos accès pour l'application Chasseurs {acca} :\n- Identifiant : {identifiant}\n- Code PIN : {pin}\n- Lien : {url}",
+      "mossetPts": [
+        [
+          42.6948,
+          2.3155
+        ],
+        [
+          42.7075,
+          2.301
+        ],
+        [
+          42.7115,
+          2.274
+        ],
+        [
+          42.696,
+          2.251
+        ],
+        [
+          42.673,
+          2.244
+        ],
+        [
+          42.6515,
+          2.2535
+        ],
+        [
+          42.6415,
+          2.281
+        ],
+        [
+          42.6425,
+          2.316
+        ],
+        [
+          42.6475,
+          2.348
+        ],
+        [
+          42.653,
+          2.3755
+        ],
+        [
+          42.6675,
+          2.3845
+        ],
+        [
+          42.6845,
+          2.376
+        ],
+        [
+          42.6935,
+          2.3495
+        ]
+      ],
+      "name": "ACCA MOSSET",
+      "postes": [
+        {
+          "id": "m1",
+          "lat": 42.6882,
+          "lng": 2.3174,
+          "nom": "Col de Jau",
+          "notes": "",
+          "numero": "Poste N°1",
+          "photo": "",
+          "zone2Id": "",
+          "zoneId": ""
+        },
+        {
+          "id": "m2",
+          "lat": 42.6775,
+          "lng": 2.332,
+          "nom": "Forêt de Cobazet",
+          "notes": "",
+          "numero": "Poste N°2",
+          "photo": "",
+          "zone2Id": "",
+          "zoneId": ""
+        },
+        {
+          "id": "m3",
+          "lat": 42.6732,
+          "lng": 2.362,
+          "nom": "Roc de la Creu",
+          "notes": "",
+          "numero": "Poste N°3",
+          "photo": "",
+          "zone2Id": "",
+          "zoneId": ""
+        },
+        {
+          "id": "m4",
+          "lat": 42.6815,
+          "lng": 2.344,
+          "nom": "Serrat de la Menta",
+          "notes": "",
+          "numero": "Poste N°4",
+          "photo": "",
+          "zone2Id": "",
+          "zoneId": ""
+        },
+        {
+          "id": "m5",
+          "lat": 42.6585,
+          "lng": 2.289,
+          "nom": "Pic de la Pelade",
+          "notes": "",
+          "numero": "Poste N°5",
+          "photo": "",
+          "zone2Id": "",
+          "zoneId": ""
+        },
+        {
+          "id": "m6",
+          "lat": 42.6635,
+          "lng": 2.359,
+          "nom": "Ravin de la Castellane",
+          "notes": "",
+          "numero": "Poste N°6",
+          "photo": "",
+          "zone2Id": "",
+          "zoneId": ""
+        }
+      ],
+      "season": "2026-09-13",
+      "seasonClosed": false,
+      "seasonEnd": "2027-02-28",
+      "seasonLabel": "2026-2027",
+      "showAllZones": false,
+      "showMosset": true,
+      "tags": [
+        {
+          "c": "CEM",
+          "l": "Cerf (mâle adulte)",
+          "o": 0,
+          "q": 0
+        },
+        {
+          "c": "CEF",
+          "l": "Biche (femelle adulte)",
+          "o": 0,
+          "q": 0
+        },
+        {
+          "c": "CEJ",
+          "l": "Jeune cerf (daguet / faon)",
+          "o": 0,
+          "q": 0
+        },
+        {
+          "c": "CEI",
+          "l": "Cerf élaphe indéterminé (mâle ou femelle)",
+          "o": 0,
+          "q": 0
+        },
+        {
+          "c": "CHI",
+          "l": "Chevreuil",
+          "o": 0,
+          "q": 0
+        }
+      ]
+    },
+    "admins": [
+      {
+        "email": "remi.jacoby66@gmail.com",
+        "id": "adm_remi_jacoby",
+        "identifiant": "remi.jacoby",
+        "nom": "JACOBY",
+        "passHash": "8377e506408e20f8$b9943b6ec049e76f2e52db714f97927404bfd145add9ba462d483c7844aecc2c",
+        "plainPass": "Mosset66.",
+        "prenom": "Rémi",
+        "role": "Administrateur",
+        "telephone": "0612335779"
+      },
+      {
+        "email": "damien.jacoby@acca-mosset.fr",
+        "id": "adm_damien_jacoby",
+        "identifiant": "damien.jacoby",
+        "nom": "JACOBI",
+        "passHash": "mosset66salt$45936262b04460ca0d64a2605e4595268fda993f960debf7079d290b5369db57",
+        "plainPass": "Moset66..",
+        "prenom": "Damien",
+        "role": "Administrateur",
+        "telephone": ""
+      }
+    ],
+    "avisAcca": "",
+    "bagAlertThreshold": 2,
+    "battues": {
+      "2026-12-09": {
+        "activeSession": "2",
+        "sessions": [
+          null,
+          {
+            "as": {
+              "m1797015057961": "h1797014514873",
+              "m1797015064682": "h1797014831706",
+              "m1797015090125": "h1797014471474",
+              "m1797015094154": "h1797014536087",
+              "m1797015104652": "h1797014581044",
+              "m1797015115304": "h1797014571955",
+              "m1797015123222": "h1797014449652"
+            },
+            "consignes": "Tir fichant 30° - gilet fluo - arme déchargée hors poste",
+            "savedAt": "",
+            "secteur": "Soulane",
+            "trackers": [
+              {
+                "hunterId": "h1797014525776",
+                "id": "tr1797015596246",
+                "lat": 42.67216,
+                "lng": 2.326641,
+                "radius": 150,
+                "zoneId": "z1797015051635"
+              },
+              {
+                "hunterId": "h1797014553717",
+                "id": "tr1797015602219",
+                "lat": 42.666922,
+                "lng": 2.322865,
+                "radius": 150,
+                "zoneId": "z1797015051635"
+              },
+              {
+                "hunterId": "h1797014563686",
+                "id": "tr1797015607854",
+                "lat": 42.670919,
+                "lng": 2.336483,
+                "radius": 150,
+                "zoneId": "z1797015051635"
+              },
+              {
+                "hunterId": "h1797014591944",
+                "id": "tr1797015614702",
+                "lat": 42.66363,
+                "lng": 2.340131,
+                "radius": 150,
+                "zoneId": "z1797015051635"
+              }
+            ],
+            "zoneId": "z1797015051635"
+          },
+          {
+            "as": {
+              "m1797015246780": "h1797014514873",
+              "m1797015266434": "h1797014563686",
+              "m1797015269344": "inv_1797024611165",
+              "m1797015279927": "h1797014449652",
+              "m1797015288168": "h1797014553717"
+            },
+            "consignes": "Tir fichant 30° - gilet fluo - arme déchargée hors poste",
+            "savedAt": "",
+            "secteur": "Bergerie",
+            "trackers": [
+              {
+                "hunterId": "h1797014581044",
+                "id": "tr1797015681261",
+                "lat": 42.679643,
+                "lng": 2.321863,
+                "radius": 150,
+                "zoneId": "z1797015226679"
+              },
+              {
+                "hunterId": "h1797014525776",
+                "id": "tr1797015694474",
+                "lat": 42.676488,
+                "lng": 2.328594,
+                "radius": 50,
+                "zoneId": "z1797015226679"
+              },
+              {
+                "hunterId": "h1797014591944",
+                "id": "tr1797015709009",
+                "lat": 42.676346,
+                "lng": 2.331469,
+                "radius": 50,
+                "zoneId": "z1797015226679"
+              }
+            ],
+            "zoneId": "z1797015226679"
+          }
+        ]
+      },
+      "2026-12-11": {
+        "activeSession": "2",
+        "sessions": [
+          null,
+          {
+            "consignes": "Tir fichant 30° - gilet fluo - arme déchargée hors poste",
+            "savedAt": "",
+            "secteur": "",
+            "zoneId": ""
+          },
+          {
+            "consignes": "Tir fichant 30° - gilet fluo - arme déchargée hors poste",
+            "savedAt": "",
+            "secteur": "",
+            "zoneId": ""
+          }
+        ]
+      }
+    },
+    "battues_66_live": {
+      "activeCommune": "66119",
+      "battues": {
+        "66144__2026-12-11": {
+          "commune": "66144",
+          "sessions": [
+            null,
+            {
+              "consignes": "Tir fichant 30° - gilet fluo - arme déchargée hors poste",
+              "secteur": "",
+              "zoneId": ""
+            },
+            {
+              "consignes": "Tir fichant 30° - gilet fluo - arme déchargée hors poste",
+              "secteur": "",
+              "zoneId": ""
+            }
+          ]
+        }
+      },
+      "name": "BATTUES 66",
+      "superAdmins": [
+        {
+          "id": "sa_1",
+          "identifiant": "super.admin",
+          "nom": "JACOBI",
+          "pass": "Moset66..",
+          "prenom": "Rémy"
+        }
+      ]
+    },
+    "boarSeasonTotal": 1,
+    "filterBySelectedZone": true,
+    "hideUntilZoneSelected": true,
+    "hunterAlerts": [
+      {
+        "date": "2026-12-11",
+        "dateFr": "11/12/2026",
+        "id": "col_1797020408563",
+        "message": "⚠️ RAPPEL CONSIGNES DE SÉCURITÉ – ACCA MOSSET (11/12/2026 · Après-midi)\nZone / Secteur : Planes\nConsignes : Tir fichant 30° - gilet fluo - arme déchargée hors poste",
+        "sentAt": "21:20",
+        "session": "2",
+        "sessionLabel": "Après-midi",
+        "zone": "Planes"
+      }
+    ],
+    "hunterAppUrl": "https://acca-mosset-chasseurs.vercel.app/",
+    "hunterNotifications": {
+      "h1797014418253": [
+        {
+          "createdAt": "21:20",
+          "date": "2026-12-11",
+          "dateFr": "11/12/2026",
+          "id": "col_1797020408563_h1797014418253",
+          "message": "⚠️ RAPPEL CONSIGNES DE SÉCURITÉ – ACCA MOSSET (11/12/2026 · Après-midi)\nZone / Secteur : Planes\nConsignes : Tir fichant 30° - gilet fluo - arme déchargée hors poste",
+          "post": "",
+          "sessionLabel": "Après-midi",
+          "zone": "Planes"
+        }
+      ],
+      "h1797014428404": [
+        {
+          "createdAt": "21:20",
+          "date": "2026-12-11",
+          "dateFr": "11/12/2026",
+          "id": "col_1797020408563_h1797014428404",
+          "message": "⚠️ RAPPEL CONSIGNES DE SÉCURITÉ – ACCA MOSSET (11/12/2026 · Après-midi)\nZone / Secteur : Planes\nConsignes : Tir fichant 30° - gilet fluo - arme déchargée hors poste",
+          "post": "",
+          "sessionLabel": "Après-midi",
+          "zone": "Planes"
+        }
+      ],
+      "h1797014449652": [
+        {
+          "createdAt": "21:20",
+          "date": "2026-12-11",
+          "dateFr": "11/12/2026",
+          "id": "col_1797020408563_h1797014449652",
+          "message": "⚠️ RAPPEL CONSIGNES DE SÉCURITÉ – ACCA MOSSET (11/12/2026 · Après-midi)\nZone / Secteur : Planes\nConsignes : Tir fichant 30° - gilet fluo - arme déchargée hors poste",
+          "post": "",
+          "sessionLabel": "Après-midi",
+          "zone": "Planes"
+        }
+      ],
+      "h1797014471474": [
+        {
+          "createdAt": "21:20",
+          "date": "2026-12-11",
+          "dateFr": "11/12/2026",
+          "id": "col_1797020408563_h1797014471474",
+          "message": "⚠️ RAPPEL CONSIGNES DE SÉCURITÉ – ACCA MOSSET (11/12/2026 · Après-midi)\nZone / Secteur : Planes\nConsignes : Tir fichant 30° - gilet fluo - arme déchargée hors poste",
+          "post": "",
+          "sessionLabel": "Après-midi",
+          "zone": "Planes"
+        }
+      ],
+      "h1797014514873": [
+        {
+          "createdAt": "21:20",
+          "date": "2026-12-11",
+          "dateFr": "11/12/2026",
+          "id": "col_1797020408563_h1797014514873",
+          "message": "⚠️ RAPPEL CONSIGNES DE SÉCURITÉ – ACCA MOSSET (11/12/2026 · Après-midi)\nZone / Secteur : Planes\nConsignes : Tir fichant 30° - gilet fluo - arme déchargée hors poste",
+          "post": "",
+          "sessionLabel": "Après-midi",
+          "zone": "Planes"
+        }
+      ],
+      "h1797014525776": [
+        {
+          "createdAt": "21:20",
+          "date": "2026-12-11",
+          "dateFr": "11/12/2026",
+          "id": "col_1797020408563_h1797014525776",
+          "message": "⚠️ RAPPEL CONSIGNES DE SÉCURITÉ – ACCA MOSSET (11/12/2026 · Après-midi)\nZone / Secteur : Planes\nConsignes : Tir fichant 30° - gilet fluo - arme déchargée hors poste",
+          "post": "",
+          "sessionLabel": "Après-midi",
+          "zone": "Planes"
+        }
+      ],
+      "h1797014536087": [
+        {
+          "createdAt": "21:20",
+          "date": "2026-12-11",
+          "dateFr": "11/12/2026",
+          "id": "col_1797020408563_h1797014536087",
+          "message": "⚠️ RAPPEL CONSIGNES DE SÉCURITÉ – ACCA MOSSET (11/12/2026 · Après-midi)\nZone / Secteur : Planes\nConsignes : Tir fichant 30° - gilet fluo - arme déchargée hors poste",
+          "post": "",
+          "sessionLabel": "Après-midi",
+          "zone": "Planes"
+        }
+      ],
+      "h1797014544825": [
+        {
+          "createdAt": "21:20",
+          "date": "2026-12-11",
+          "dateFr": "11/12/2026",
+          "id": "col_1797020408563_h1797014544825",
+          "message": "⚠️ RAPPEL CONSIGNES DE SÉCURITÉ – ACCA MOSSET (11/12/2026 · Après-midi)\nZone / Secteur : Planes\nConsignes : Tir fichant 30° - gilet fluo - arme déchargée hors poste",
+          "post": "",
+          "sessionLabel": "Après-midi",
+          "zone": "Planes"
+        }
+      ],
+      "h1797014553717": [
+        {
+          "createdAt": "21:20",
+          "date": "2026-12-11",
+          "dateFr": "11/12/2026",
+          "id": "col_1797020408563_h1797014553717",
+          "message": "⚠️ RAPPEL CONSIGNES DE SÉCURITÉ – ACCA MOSSET (11/12/2026 · Après-midi)\nZone / Secteur : Planes\nConsignes : Tir fichant 30° - gilet fluo - arme déchargée hors poste",
+          "post": "",
+          "sessionLabel": "Après-midi",
+          "zone": "Planes"
+        }
+      ],
+      "h1797014563686": [
+        {
+          "createdAt": "21:20",
+          "date": "2026-12-11",
+          "dateFr": "11/12/2026",
+          "id": "col_1797020408563_h1797014563686",
+          "message": "⚠️ RAPPEL CONSIGNES DE SÉCURITÉ – ACCA MOSSET (11/12/2026 · Après-midi)\nZone / Secteur : Planes\nConsignes : Tir fichant 30° - gilet fluo - arme déchargée hors poste",
+          "post": "",
+          "sessionLabel": "Après-midi",
+          "zone": "Planes"
+        }
+      ],
+      "h1797014571955": [
+        {
+          "createdAt": "21:20",
+          "date": "2026-12-11",
+          "dateFr": "11/12/2026",
+          "id": "col_1797020408563_h1797014571955",
+          "message": "⚠️ RAPPEL CONSIGNES DE SÉCURITÉ – ACCA MOSSET (11/12/2026 · Après-midi)\nZone / Secteur : Planes\nConsignes : Tir fichant 30° - gilet fluo - arme déchargée hors poste",
+          "post": "",
+          "sessionLabel": "Après-midi",
+          "zone": "Planes"
+        }
+      ],
+      "h1797014581044": [
+        {
+          "createdAt": "21:20",
+          "date": "2026-12-11",
+          "dateFr": "11/12/2026",
+          "id": "col_1797020408563_h1797014581044",
+          "message": "⚠️ RAPPEL CONSIGNES DE SÉCURITÉ – ACCA MOSSET (11/12/2026 · Après-midi)\nZone / Secteur : Planes\nConsignes : Tir fichant 30° - gilet fluo - arme déchargée hors poste",
+          "post": "",
+          "sessionLabel": "Après-midi",
+          "zone": "Planes"
+        }
+      ],
+      "h1797014591944": [
+        {
+          "createdAt": "21:20",
+          "date": "2026-12-11",
+          "dateFr": "11/12/2026",
+          "id": "col_1797020408563_h1797014591944",
+          "message": "⚠️ RAPPEL CONSIGNES DE SÉCURITÉ – ACCA MOSSET (11/12/2026 · Après-midi)\nZone / Secteur : Planes\nConsignes : Tir fichant 30° - gilet fluo - arme déchargée hors poste",
+          "post": "",
+          "sessionLabel": "Après-midi",
+          "zone": "Planes"
+        }
+      ],
+      "h1797014607852": [
+        {
+          "createdAt": "21:20",
+          "date": "2026-12-11",
+          "dateFr": "11/12/2026",
+          "id": "col_1797020408563_h1797014607852",
+          "message": "⚠️ RAPPEL CONSIGNES DE SÉCURITÉ – ACCA MOSSET (11/12/2026 · Après-midi)\nZone / Secteur : Planes\nConsignes : Tir fichant 30° - gilet fluo - arme déchargée hors poste",
+          "post": "",
+          "sessionLabel": "Après-midi",
+          "zone": "Planes"
+        }
+      ],
+      "h1797014636374": [
+        {
+          "createdAt": "21:20",
+          "date": "2026-12-11",
+          "dateFr": "11/12/2026",
+          "id": "col_1797020408563_h1797014636374",
+          "message": "⚠️ RAPPEL CONSIGNES DE SÉCURITÉ – ACCA MOSSET (11/12/2026 · Après-midi)\nZone / Secteur : Planes\nConsignes : Tir fichant 30° - gilet fluo - arme déchargée hors poste",
+          "post": "",
+          "sessionLabel": "Après-midi",
+          "zone": "Planes"
+        }
+      ],
+      "h1797014652786": [
+        {
+          "createdAt": "21:20",
+          "date": "2026-12-11",
+          "dateFr": "11/12/2026",
+          "id": "col_1797020408563_h1797014652786",
+          "message": "⚠️ RAPPEL CONSIGNES DE SÉCURITÉ – ACCA MOSSET (11/12/2026 · Après-midi)\nZone / Secteur : Planes\nConsignes : Tir fichant 30° - gilet fluo - arme déchargée hors poste",
+          "post": "",
+          "sessionLabel": "Après-midi",
+          "zone": "Planes"
+        }
+      ],
+      "h1797014831706": [
+        {
+          "createdAt": "21:20",
+          "date": "2026-12-11",
+          "dateFr": "11/12/2026",
+          "id": "col_1797020408563_h1797014831706",
+          "message": "⚠️ RAPPEL CONSIGNES DE SÉCURITÉ – ACCA MOSSET (11/12/2026 · Après-midi)\nZone / Secteur : Planes\nConsignes : Tir fichant 30° - gilet fluo - arme déchargée hors poste",
+          "post": "",
+          "sessionLabel": "Après-midi",
+          "zone": "Planes"
+        }
+      ],
+      "h1797014838678": [
+        {
+          "createdAt": "21:20",
+          "date": "2026-12-11",
+          "dateFr": "11/12/2026",
+          "id": "col_1797020408563_h1797014838678",
+          "message": "⚠️ RAPPEL CONSIGNES DE SÉCURITÉ – ACCA MOSSET (11/12/2026 · Après-midi)\nZone / Secteur : Planes\nConsignes : Tir fichant 30° - gilet fluo - arme déchargée hors poste",
+          "post": "",
+          "sessionLabel": "Après-midi",
+          "zone": "Planes"
+        }
+      ],
+      "h1797014847499": [
+        {
+          "createdAt": "21:20",
+          "date": "2026-12-11",
+          "dateFr": "11/12/2026",
+          "id": "col_1797020408563_h1797014847499",
+          "message": "⚠️ RAPPEL CONSIGNES DE SÉCURITÉ – ACCA MOSSET (11/12/2026 · Après-midi)\nZone / Secteur : Planes\nConsignes : Tir fichant 30° - gilet fluo - arme déchargée hors poste",
+          "post": "",
+          "sessionLabel": "Après-midi",
+          "zone": "Planes"
+        }
+      ]
+    },
+    "hunterSmsTemplate": "Bonjour {prenom}, voici vos accès pour l'application Chasseurs {acca} :\n- Identifiant : {identifiant}\n- Code PIN : {pin}\n- Lien : {url}",
+    "hunters": [
+      {
+        "adresse": "",
+        "email": "",
+        "id": "h1797014418253",
+        "identifiant": "jacoby.damien",
+        "inviteSentAt": "",
+        "nom": "Jacoby",
+        "permis": "20180668004410",
+        "permisPhoto": "",
+        "pin": "3159",
+        "prenom": "Damien",
+        "present": false,
+        "role": "Traqueur et posté",
+        "telephone": "+33618372699"
+      },
+      {
+        "adresse": "",
+        "email": "",
+        "id": "h1797014428404",
+        "identifiant": "nino.tirezgui",
+        "inviteSentAt": "",
+        "nom": "Tirezgui",
+        "permis": "",
+        "permisPhoto": "",
+        "pin": "2383",
+        "prenom": "Nino",
+        "present": false,
+        "role": "Traqueur et posté",
+        "telephone": "06 41 10 75 51"
+      },
+      {
+        "adresse": "",
+        "email": "",
+        "id": "h1797014449652",
+        "identifiant": "jacques.anoll",
+        "inviteSentAt": "",
+        "nom": "Anoll",
+        "permis": "",
+        "permisPhoto": "",
+        "pin": "7753",
+        "prenom": "Jacques",
+        "present": false,
+        "role": "Posté",
+        "telephone": "+33625190259"
+      },
+      {
+        "adresse": "",
+        "email": "",
+        "id": "h1797014471474",
+        "identifiant": "marc.archambeau",
+        "inviteSentAt": "",
+        "nom": "Archambeau",
+        "permis": "",
+        "permisPhoto": "",
+        "pin": "8580",
+        "prenom": "Marc",
+        "present": false,
+        "role": "Posté",
+        "telephone": "+33611630987"
+      },
+      {
+        "adresse": "",
+        "email": "remi.jacoby66@gmail.com",
+        "id": "h1797014514873",
+        "identifiant": "remi.jacoby",
+        "inviteSentAt": "11/12/2026 21:02:20",
+        "nom": "Jacoby",
+        "permis": "20140668009404",
+        "permisPhoto": "",
+        "pin": "4908",
+        "prenom": "Remi",
+        "present": false,
+        "role": "Traqueur et posté",
+        "telephone": "0612335779"
+      },
+      {
+        "adresse": "",
+        "email": "",
+        "id": "h1797014525776",
+        "identifiant": "alain.jacoby",
+        "inviteSentAt": "",
+        "nom": "Jacoby",
+        "permis": "6634094",
+        "permisPhoto": "",
+        "pin": "1589",
+        "prenom": "Alain",
+        "present": false,
+        "role": "Traqueur et posté",
+        "telephone": "06 25 62 07 26"
+      },
+      {
+        "adresse": "",
+        "email": "",
+        "id": "h1797014536087",
+        "identifiant": "tienou.margail",
+        "inviteSentAt": "",
+        "nom": "Margail",
+        "permis": "",
+        "permisPhoto": "",
+        "pin": "8974",
+        "prenom": "Tienou",
+        "present": false,
+        "role": "Posté",
+        "telephone": "06 43 86 61 43"
+      },
+      {
+        "adresse": "",
+        "email": "",
+        "id": "h1797014544825",
+        "identifiant": "matthieu.drouard",
+        "inviteSentAt": "",
+        "nom": "Drouard",
+        "permis": "",
+        "permisPhoto": "",
+        "pin": "9229",
+        "prenom": "Matthieu",
+        "present": false,
+        "role": "Posté",
+        "telephone": "+33 6 46 70 75 68"
+      },
+      {
+        "adresse": "",
+        "email": "",
+        "id": "h1797014553717",
+        "identifiant": "mathieu.bonail",
+        "inviteSentAt": "",
+        "nom": "Bonail",
+        "permis": "",
+        "permisPhoto": "",
+        "pin": "7172",
+        "prenom": "Mathieu",
+        "present": false,
+        "role": "Traqueur et posté",
+        "telephone": "06 88 74 77 72"
+      },
+      {
+        "adresse": "",
+        "email": "",
+        "id": "h1797014563686",
+        "identifiant": "paul.dematei",
+        "inviteSentAt": "",
+        "nom": "Dematei",
+        "permis": "",
+        "permisPhoto": "",
+        "pin": "9492",
+        "prenom": "Paul",
+        "present": false,
+        "role": "Traqueur et posté",
+        "telephone": "06 89 06 58 50"
+      },
+      {
+        "adresse": "",
+        "email": "",
+        "id": "h1797014571955",
+        "identifiant": "guy.marty",
+        "inviteSentAt": "",
+        "nom": "Marty",
+        "permis": "",
+        "permisPhoto": "",
+        "pin": "2808",
+        "prenom": "Guy",
+        "present": false,
+        "role": "Posté",
+        "telephone": ""
+      },
+      {
+        "adresse": "",
+        "email": "",
+        "id": "h1797014581044",
+        "identifiant": "georges.dematei",
+        "inviteSentAt": "",
+        "nom": "Dematei",
+        "permis": "",
+        "permisPhoto": "",
+        "pin": "8290",
+        "prenom": "Georges",
+        "present": false,
+        "role": "Traqueur et posté",
+        "telephone": "06 82 07 07 35"
+      },
+      {
+        "adresse": "",
+        "email": "",
+        "id": "h1797014591944",
+        "identifiant": "gerard.verdie",
+        "inviteSentAt": "",
+        "nom": "Verdie",
+        "permis": "",
+        "permisPhoto": "",
+        "pin": "7982",
+        "prenom": "Gérard",
+        "present": false,
+        "role": "Traqueur et posté",
+        "telephone": "06 03 54 21 94"
+      },
+      {
+        "adresse": "",
+        "email": "",
+        "id": "h1797014607852",
+        "identifiant": "guillaume.taillant",
+        "inviteSentAt": "",
+        "nom": "Taillant",
+        "permis": "",
+        "permisPhoto": "",
+        "pin": "2320",
+        "prenom": "Guillaume",
+        "present": false,
+        "role": "Posté",
+        "telephone": "0764721659"
+      },
+      {
+        "adresse": "",
+        "email": "",
+        "id": "h1797014636374",
+        "identifiant": "thibault.ruiz",
+        "inviteSentAt": "",
+        "nom": "Ruiz",
+        "permis": "",
+        "permisPhoto": "",
+        "pin": "6149",
+        "prenom": "Thibault",
+        "present": false,
+        "role": "Posté",
+        "telephone": "06 13 47 98 70"
+      },
+      {
+        "adresse": "",
+        "email": "",
+        "id": "h1797014652786",
+        "identifiant": "sebastien.bousquet",
+        "inviteSentAt": "",
+        "nom": "Bousquet",
+        "permis": "",
+        "permisPhoto": "",
+        "pin": "4146",
+        "prenom": "Sebastien",
+        "present": false,
+        "role": "Posté",
+        "telephone": "06 25 17 67 94"
+      },
+      {
+        "adresse": "",
+        "email": "",
+        "id": "h1797014831706",
+        "identifiant": "daniel.mondou",
+        "inviteSentAt": "",
+        "nom": "Mondou",
+        "permis": "",
+        "permisPhoto": "",
+        "pin": "9371",
+        "prenom": "Daniel",
+        "present": false,
+        "role": "Posté",
+        "telephone": "+33 6 31 81 01 33"
+      },
+      {
+        "adresse": "",
+        "email": "",
+        "id": "h1797014838678",
+        "identifiant": "jean.soler",
+        "inviteSentAt": "",
+        "nom": "Soler",
+        "permis": "",
+        "permisPhoto": "",
+        "pin": "7519",
+        "prenom": "Jean",
+        "present": false,
+        "role": "Posté",
+        "telephone": "+33 6 09 20 42 07"
+      },
+      {
+        "adresse": "",
+        "email": "",
+        "id": "h1797014847499",
+        "identifiant": "jean.mestres",
+        "inviteSentAt": "",
+        "nom": "Mestres",
+        "permis": "",
+        "permisPhoto": "",
+        "pin": "8850",
+        "prenom": "Jean",
+        "present": false,
+        "role": "Posté",
+        "telephone": "+33684672514"
+      },
+      {
+        "adresse": "",
+        "email": "",
+        "id": "inv_1797024611165",
+        "identifiant": "olivier.galindo",
+        "inviteSentAt": "",
+        "nom": "Galindo",
+        "permis": "",
+        "permisPhoto": "",
+        "pin": "1447",
+        "prenom": "Olivier",
+        "present": true,
+        "role": "Posté",
+        "telephone": ""
+      }
+    ],
+    "kills": [
+      {
+        "br": "",
+        "code": "CEJ",
+        "date": "2026-12-09",
+        "hunterId": "h1797014581044",
+        "id": "k1797015493121",
+        "photo": "",
+        "poste": "Poste N°8",
+        "posteId": "m1797015104652",
+        "session": "1",
+        "sp": "Daguet",
+        "src": "O",
+        "tireur": "Georges Dematei",
+        "w": ""
+      },
+      {
+        "br": "",
+        "code": "CEJ",
+        "date": "2026-12-09",
+        "hunterId": "h1797014571955",
+        "id": "k1797015548559",
+        "photo": "",
+        "poste": "Poste N°9",
+        "posteId": "m1797015115304",
+        "session": "1",
+        "sp": "Daguet",
+        "src": "A",
+        "tireur": "Guy Marty",
+        "w": ""
+      },
+      {
+        "br": "",
+        "code": "CEM",
+        "date": "2026-12-09",
+        "hunterId": "h1797014571955",
+        "id": "k1797015556376",
+        "photo": "",
+        "poste": "Poste N°9",
+        "posteId": "m1797015115304",
+        "session": "1",
+        "sp": "Cerf",
+        "src": "A",
+        "tireur": "Guy Marty",
+        "w": ""
+      },
+      {
+        "br": "",
+        "code": "",
+        "date": "2026-12-09",
+        "hunterId": "h1797014581044",
+        "id": "k1797015756062",
+        "photo": "",
+        "poste": "",
+        "posteId": "",
+        "session": "2",
+        "sp": "Sanglier",
+        "src": "B",
+        "tireur": "Georges Dematei",
+        "w": "25"
+      },
+      {
+        "br": "",
+        "code": "CEF",
+        "date": "2026-12-09",
+        "hunterId": "h1797014563686",
+        "id": "k1797015784182",
+        "photo": "",
+        "poste": "",
+        "posteId": "",
+        "session": "1",
+        "sp": "Biche",
+        "src": "A",
+        "tireur": "Paul Dematei",
+        "w": "70"
+      },
+      {
+        "br": "",
+        "code": "CHI",
+        "date": "2026-12-11",
+        "hunterId": "inv_1797024611165",
+        "id": "k1797024681184",
+        "photo": "",
+        "poste": "Poste N°10",
+        "posteId": "m1797015118727",
+        "session": "2",
+        "sp": "Brocard",
+        "src": "A",
+        "tireur": "Olivier Galindo",
+        "w": "15"
+      }
+    ],
+    "mossetPts": [
+      [
+        42.6948,
+        2.3155
+      ],
+      [
+        42.7075,
+        2.301
+      ],
+      [
+        42.7115,
+        2.274
+      ],
+      [
+        42.696,
+        2.251
+      ],
+      [
+        42.673,
+        2.244
+      ],
+      [
+        42.6515,
+        2.2535
+      ],
+      [
+        42.6415,
+        2.281
+      ],
+      [
+        42.6425,
+        2.316
+      ],
+      [
+        42.6475,
+        2.348
+      ],
+      [
+        42.653,
+        2.3755
+      ],
+      [
+        42.6675,
+        2.3845
+      ],
+      [
+        42.6845,
+        2.376
+      ],
+      [
+        42.6935,
+        2.3495
+      ]
+    ],
+    "name": "ACCA MOSSET",
+    "postes": [
+      {
+        "id": "m1",
+        "lat": 42.6882,
+        "lng": 2.3174,
+        "nom": "Col de Jau",
+        "notes": "",
+        "numero": "Poste N°1",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797021576323",
+        "zoneIds": [
+          "z1797021576323"
+        ]
+      },
+      {
+        "id": "m1797015057961",
+        "lat": 42.666901,
+        "lng": 2.332807,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°2",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797015051635",
+        "zoneIds": [
+          "z1797015051635"
+        ]
+      },
+      {
+        "id": "m1797015064682",
+        "lat": 42.665218,
+        "lng": 2.327414,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°3",
+        "photo": "",
+        "zone2Id": "z1797023251082",
+        "zoneId": "z1797015051635",
+        "zoneIds": [
+          "z1797015051635",
+          "z1797023251082"
+        ]
+      },
+      {
+        "id": "m1797015068925",
+        "lat": 42.667269,
+        "lng": 2.327993,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°4",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797015051635",
+        "zoneIds": [
+          "z1797015051635"
+        ]
+      },
+      {
+        "id": "m1797015090125",
+        "lat": 42.662068,
+        "lng": 2.32825,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°5",
+        "photo": "",
+        "zone2Id": "z1797023251082",
+        "zoneId": "z1797015051635",
+        "zoneIds": [
+          "z1797015051635",
+          "z1797023251082"
+        ]
+      },
+      {
+        "id": "m1797015094154",
+        "lat": 42.660585,
+        "lng": 2.325826,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°6",
+        "photo": "",
+        "zone2Id": "z1797023251082",
+        "zoneId": "z1797015051635",
+        "zoneIds": [
+          "z1797015051635",
+          "z1797023251082"
+        ]
+      },
+      {
+        "id": "m1797015099710",
+        "lat": 42.661284,
+        "lng": 2.331083,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°7",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797015051635",
+        "zoneIds": [
+          "z1797015051635"
+        ]
+      },
+      {
+        "id": "m1797015104652",
+        "lat": 42.661978,
+        "lng": 2.334709,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°8",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797015051635",
+        "zoneIds": [
+          "z1797015051635"
+        ]
+      },
+      {
+        "id": "m1797015115304",
+        "lat": 42.67174,
+        "lng": 2.320905,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°9",
+        "photo": "",
+        "zone2Id": "z1797020350408",
+        "zoneId": "z1797015051635",
+        "zoneIds": [
+          "z1797015051635",
+          "z1797020350408"
+        ]
+      },
+      {
+        "id": "m1797015118727",
+        "lat": 42.67032,
+        "lng": 2.321184,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°10",
+        "photo": "",
+        "zone2Id": "z1797020350408",
+        "zoneId": "z1797015051635",
+        "zoneIds": [
+          "z1797015051635",
+          "z1797020350408"
+        ]
+      },
+      {
+        "id": "m1797015123222",
+        "lat": 42.669436,
+        "lng": 2.320175,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°11",
+        "photo": "",
+        "zone2Id": "z1797020350408",
+        "zoneId": "z1797015051635",
+        "zoneIds": [
+          "z1797015051635",
+          "z1797020350408"
+        ]
+      },
+      {
+        "id": "m1797015126499",
+        "lat": 42.667732,
+        "lng": 2.320476,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°12",
+        "photo": "",
+        "zone2Id": "z1797020350408",
+        "zoneId": "z1797015051635",
+        "zoneIds": [
+          "z1797015051635",
+          "z1797020350408"
+        ]
+      },
+      {
+        "id": "m1797015134173",
+        "lat": 42.673044,
+        "lng": 2.33114,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°13",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797015051635",
+        "zoneIds": [
+          "z1797015051635"
+        ]
+      },
+      {
+        "id": "m1797015246780",
+        "lat": 42.676877,
+        "lng": 2.327256,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°14",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797015226679",
+        "zoneIds": [
+          "z1797015226679"
+        ]
+      },
+      {
+        "id": "m1797015253291",
+        "lat": 42.67693,
+        "lng": 2.329466,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°15",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797015226679",
+        "zoneIds": [
+          "z1797015226679"
+        ]
+      },
+      {
+        "id": "m1797015266434",
+        "lat": 42.681205,
+        "lng": 2.331812,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°16",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797015226679",
+        "zoneIds": [
+          "z1797015226679"
+        ]
+      },
+      {
+        "id": "m1797015269344",
+        "lat": 42.679233,
+        "lng": 2.332156,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°17",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797015226679",
+        "zoneIds": [
+          "z1797015226679"
+        ]
+      },
+      {
+        "id": "m1797015276683",
+        "lat": 42.676388,
+        "lng": 2.329853,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°18",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797015226679",
+        "zoneIds": [
+          "z1797015226679"
+        ]
+      },
+      {
+        "id": "m1797015279927",
+        "lat": 42.67474,
+        "lng": 2.330185,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°19",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797015226679",
+        "zoneIds": [
+          "z1797015226679"
+        ]
+      },
+      {
+        "id": "m1797015288168",
+        "lat": 42.67622,
+        "lng": 2.326387,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°20",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797015226679",
+        "zoneIds": [
+          "z1797015226679"
+        ]
+      },
+      {
+        "id": "m1797015297298",
+        "lat": 42.678781,
+        "lng": 2.320071,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°21",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797015226679",
+        "zoneIds": [
+          "z1797015226679"
+        ]
+      },
+      {
+        "id": "m1797015314556",
+        "lat": 42.678886,
+        "lng": 2.323472,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°22",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797015226679",
+        "zoneIds": [
+          "z1797015226679"
+        ]
+      },
+      {
+        "id": "m1797019549505",
+        "lat": 42.683319,
+        "lng": 2.311785,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°23",
+        "photo": "",
+        "zone2Id": "z1797020122362",
+        "zoneId": "z1797019538487",
+        "zoneIds": [
+          "z1797019538487",
+          "z1797020122362"
+        ]
+      },
+      {
+        "id": "m1797019573283",
+        "lat": 42.684228,
+        "lng": 2.309525,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°24",
+        "photo": "",
+        "zone2Id": "z1797020122362",
+        "zoneId": "z1797019538487",
+        "zoneIds": [
+          "z1797019538487",
+          "z1797020122362"
+        ]
+      },
+      {
+        "id": "m1797019575898",
+        "lat": 42.683424,
+        "lng": 2.309031,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°25",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797019538487",
+        "zoneIds": [
+          "z1797019538487"
+        ]
+      },
+      {
+        "id": "m1797019592457",
+        "lat": 42.6833,
+        "lng": 2.306381,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°27",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797019538487",
+        "zoneIds": [
+          "z1797019538487"
+        ]
+      },
+      {
+        "id": "m1797019594803",
+        "lat": 42.681936,
+        "lng": 2.305384,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°28",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797019538487",
+        "zoneIds": [
+          "z1797019538487"
+        ]
+      },
+      {
+        "id": "m1797019599046",
+        "lat": 42.68288,
+        "lng": 2.304003,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°29",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797019538487",
+        "zoneIds": [
+          "z1797019538487"
+        ]
+      },
+      {
+        "id": "m1797019604672",
+        "lat": 42.682004,
+        "lng": 2.301546,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°30",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797019538487",
+        "zoneIds": [
+          "z1797019538487"
+        ]
+      },
+      {
+        "id": "m1797019609614",
+        "lat": 42.682512,
+        "lng": 2.298996,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°31",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797019538487",
+        "zoneIds": [
+          "z1797019538487"
+        ]
+      },
+      {
+        "id": "m1797019613377",
+        "lat": 42.681428,
+        "lng": 2.297702,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°32",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797019538487",
+        "zoneIds": [
+          "z1797019538487"
+        ]
+      },
+      {
+        "id": "m1797019652500",
+        "lat": 42.679688,
+        "lng": 2.305698,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°33",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797019538487",
+        "zoneIds": [
+          "z1797019538487"
+        ]
+      },
+      {
+        "id": "m1797020025981",
+        "lat": 42.681505,
+        "lng": 2.312171,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°33",
+        "photo": "",
+        "zone2Id": "z1797020122362",
+        "zoneId": "z1797019538487",
+        "zoneIds": [
+          "z1797019538487",
+          "z1797020122362"
+        ]
+      },
+      {
+        "id": "m1797020193608",
+        "lat": 42.684662,
+        "lng": 2.306671,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°34",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797020122362",
+        "zoneIds": [
+          "z1797020122362"
+        ]
+      },
+      {
+        "id": "m1797020199067",
+        "lat": 42.685703,
+        "lng": 2.305645,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°35",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797020122362",
+        "zoneIds": [
+          "z1797020122362"
+        ]
+      },
+      {
+        "id": "m1797020213827",
+        "lat": 42.687722,
+        "lng": 2.305516,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°36",
+        "photo": "",
+        "zone2Id": "z1797021576323",
+        "zoneId": "z1797020122362",
+        "zoneIds": [
+          "z1797020122362",
+          "z1797021576323"
+        ]
+      },
+      {
+        "id": "m1797020221513",
+        "lat": 42.68922,
+        "lng": 2.310909,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°37",
+        "photo": "",
+        "zone2Id": "z1797021576323",
+        "zoneId": "z1797020122362",
+        "zoneIds": [
+          "z1797020122362",
+          "z1797021576323"
+        ]
+      },
+      {
+        "id": "m1797020226325",
+        "lat": 42.687541,
+        "lng": 2.311327,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°38",
+        "photo": "",
+        "zone2Id": "z1797021576323",
+        "zoneId": "z1797020122362",
+        "zoneIds": [
+          "z1797020122362",
+          "z1797021576323"
+        ]
+      },
+      {
+        "id": "m1797020236759",
+        "lat": 42.68393,
+        "lng": 2.313209,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°39",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797020122362",
+        "zoneIds": [
+          "z1797020122362"
+        ]
+      },
+      {
+        "id": "m1797020955180",
+        "lat": 42.675494,
+        "lng": 2.313116,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°40",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797020350408",
+        "zoneIds": [
+          "z1797020350408"
+        ]
+      },
+      {
+        "id": "m1797020967328",
+        "lat": 42.675973,
+        "lng": 2.298081,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°41",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797020350408",
+        "zoneIds": [
+          "z1797020350408"
+        ]
+      },
+      {
+        "id": "m1797020969940",
+        "lat": 42.674269,
+        "lng": 2.296901,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°42",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797020350408",
+        "zoneIds": [
+          "z1797020350408"
+        ]
+      },
+      {
+        "id": "m1797020972906",
+        "lat": 42.674206,
+        "lng": 2.299562,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°43",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797020350408",
+        "zoneIds": [
+          "z1797020350408"
+        ]
+      },
+      {
+        "id": "m1797021003705",
+        "lat": 42.667159,
+        "lng": 2.311771,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°44",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797020350408",
+        "zoneIds": [
+          "z1797020350408"
+        ]
+      },
+      {
+        "id": "m1797021007049",
+        "lat": 42.666007,
+        "lng": 2.311127,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°45",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797020350408",
+        "zoneIds": [
+          "z1797020350408"
+        ]
+      },
+      {
+        "id": "m1797021102867",
+        "lat": 42.676399,
+        "lng": 2.284884,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°46",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797021093799",
+        "zoneIds": [
+          "z1797021093799"
+        ]
+      },
+      {
+        "id": "m1797021107093",
+        "lat": 42.675352,
+        "lng": 2.282052,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°47",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797021093799",
+        "zoneIds": [
+          "z1797021093799"
+        ]
+      },
+      {
+        "id": "m1797021116732",
+        "lat": 42.673323,
+        "lng": 2.275736,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°48",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797021093799",
+        "zoneIds": [
+          "z1797021093799"
+        ]
+      },
+      {
+        "id": "m1797021124150",
+        "lat": 42.674616,
+        "lng": 2.276459,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°49",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797021093799",
+        "zoneIds": [
+          "z1797021093799"
+        ]
+      },
+      {
+        "id": "m1797021135569",
+        "lat": 42.675137,
+        "lng": 2.278283,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°50",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797021093799",
+        "zoneIds": [
+          "z1797021093799"
+        ]
+      },
+      {
+        "id": "m1797021139027",
+        "lat": 42.676225,
+        "lng": 2.279119,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°51",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797021093799",
+        "zoneIds": [
+          "z1797021093799"
+        ]
+      },
+      {
+        "id": "m1797021147845",
+        "lat": 42.677114,
+        "lng": 2.275236,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°52",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797021093799",
+        "zoneIds": [
+          "z1797021093799"
+        ]
+      },
+      {
+        "id": "m1797021153074",
+        "lat": 42.671298,
+        "lng": 2.273784,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°53",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797021093799",
+        "zoneIds": [
+          "z1797021093799"
+        ]
+      },
+      {
+        "id": "m1797021159146",
+        "lat": 42.671613,
+        "lng": 2.277839,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°54",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797021093799",
+        "zoneIds": [
+          "z1797021093799"
+        ]
+      },
+      {
+        "id": "m1797021733680",
+        "lat": 42.696226,
+        "lng": 2.318273,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°55",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797021576323",
+        "zoneIds": [
+          "z1797021576323"
+        ]
+      },
+      {
+        "id": "m1797021744745",
+        "lat": 42.694307,
+        "lng": 2.316878,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°56",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797021576323",
+        "zoneIds": [
+          "z1797021576323"
+        ]
+      },
+      {
+        "id": "m1797021760106",
+        "lat": 42.691166,
+        "lng": 2.306929,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°57",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797021576323",
+        "zoneIds": [
+          "z1797021576323"
+        ]
+      },
+      {
+        "id": "m1797021770141",
+        "lat": 42.693768,
+        "lng": 2.30724,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°58",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797021576323",
+        "zoneIds": [
+          "z1797021576323"
+        ]
+      },
+      {
+        "id": "m1797021777294",
+        "lat": 42.695537,
+        "lng": 2.31141,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°59",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797021576323",
+        "zoneIds": [
+          "z1797021576323"
+        ]
+      },
+      {
+        "id": "m1797021788230",
+        "lat": 42.70297,
+        "lng": 2.306893,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°60",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797021576323",
+        "zoneIds": [
+          "z1797021576323"
+        ]
+      },
+      {
+        "id": "m1797021791323",
+        "lat": 42.70174,
+        "lng": 2.305012,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°61",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797021576323",
+        "zoneIds": [
+          "z1797021576323"
+        ]
+      },
+      {
+        "id": "m1797021804123",
+        "lat": 42.698891,
+        "lng": 2.297888,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°62",
+        "photo": "",
+        "zone2Id": "z1797022894160",
+        "zoneId": "z1797021576323",
+        "zoneIds": [
+          "z1797021576323",
+          "z1797022894160"
+        ]
+      },
+      {
+        "id": "m1797021808928",
+        "lat": 42.698386,
+        "lng": 2.300677,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°63",
+        "photo": "",
+        "zone2Id": "z1797022894160",
+        "zoneId": "z1797021576323",
+        "zoneIds": [
+          "z1797021576323",
+          "z1797022894160"
+        ]
+      },
+      {
+        "id": "m1797021819415",
+        "lat": 42.696336,
+        "lng": 2.302444,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°64",
+        "photo": "",
+        "zone2Id": "z1797022894160",
+        "zoneId": "z1797021576323",
+        "zoneIds": [
+          "z1797021576323",
+          "z1797022894160"
+        ]
+      },
+      {
+        "id": "m1797022256149",
+        "lat": 42.686012,
+        "lng": 2.262027,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°65",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797022237304",
+        "zoneIds": [
+          "z1797022237304"
+        ]
+      },
+      {
+        "id": "m1797022262855",
+        "lat": 42.687675,
+        "lng": 2.261589,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°66",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797022237304",
+        "zoneIds": [
+          "z1797022237304"
+        ]
+      },
+      {
+        "id": "m1797022274021",
+        "lat": 42.688298,
+        "lng": 2.266384,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°67",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797022237304",
+        "zoneIds": [
+          "z1797022237304"
+        ]
+      },
+      {
+        "id": "m1797022291299",
+        "lat": 42.686427,
+        "lng": 2.267745,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°68",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797022237304",
+        "zoneIds": [
+          "z1797022237304"
+        ]
+      },
+      {
+        "id": "m1797022307221",
+        "lat": 42.687909,
+        "lng": 2.272074,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°69",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797022237304",
+        "zoneIds": [
+          "z1797022237304"
+        ]
+      },
+      {
+        "id": "m1797022310734",
+        "lat": 42.691973,
+        "lng": 2.274406,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°70",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797022237304",
+        "zoneIds": [
+          "z1797022237304"
+        ]
+      },
+      {
+        "id": "m1797022320070",
+        "lat": 42.682172,
+        "lng": 2.257497,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°71",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797022237304",
+        "zoneIds": [
+          "z1797022237304"
+        ]
+      },
+      {
+        "id": "m1797022459876",
+        "lat": 42.670493,
+        "lng": 2.271788,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°72",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797022447273",
+        "zoneIds": [
+          "z1797022447273"
+        ]
+      },
+      {
+        "id": "m1797022472536",
+        "lat": 42.670625,
+        "lng": 2.26666,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°73",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797022447273",
+        "zoneIds": [
+          "z1797022447273"
+        ]
+      },
+      {
+        "id": "m1797022478777",
+        "lat": 42.672823,
+        "lng": 2.263834,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°74",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797022447273",
+        "zoneIds": [
+          "z1797022447273"
+        ]
+      },
+      {
+        "id": "m1797022481292",
+        "lat": 42.672366,
+        "lng": 2.262762,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°75",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797022447273",
+        "zoneIds": [
+          "z1797022447273"
+        ]
+      },
+      {
+        "id": "m1797022485017",
+        "lat": 42.671829,
+        "lng": 2.261689,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°76",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797022447273",
+        "zoneIds": [
+          "z1797022447273"
+        ]
+      },
+      {
+        "id": "m1797022499832",
+        "lat": 42.67571,
+        "lng": 2.265658,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°77",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797022447273",
+        "zoneIds": [
+          "z1797022447273"
+        ]
+      },
+      {
+        "id": "m1797022945738",
+        "lat": 42.692861,
+        "lng": 2.300134,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°78",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797022894160",
+        "zoneIds": [
+          "z1797022894160"
+        ]
+      },
+      {
+        "id": "m1797022952312",
+        "lat": 42.694488,
+        "lng": 2.301028,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°79",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797022894160",
+        "zoneIds": [
+          "z1797022894160"
+        ]
+      },
+      {
+        "id": "m1797022967057",
+        "lat": 42.699369,
+        "lng": 2.28919,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°80",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797022894160",
+        "zoneIds": [
+          "z1797022894160"
+        ]
+      },
+      {
+        "id": "m1797022981280",
+        "lat": 42.700205,
+        "lng": 2.287796,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°81",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797022894160",
+        "zoneIds": [
+          "z1797022894160"
+        ]
+      },
+      {
+        "id": "m1797022999721",
+        "lat": 42.694428,
+        "lng": 2.291654,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°82",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797022894160",
+        "zoneIds": [
+          "z1797022894160"
+        ]
+      },
+      {
+        "id": "m1797023346088",
+        "lat": 42.660942,
+        "lng": 2.318795,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°83",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797023251082",
+        "zoneIds": [
+          "z1797023251082"
+        ]
+      },
+      {
+        "id": "m1797023356175",
+        "lat": 42.656697,
+        "lng": 2.314603,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°84",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797023251082",
+        "zoneIds": [
+          "z1797023251082"
+        ]
+      },
+      {
+        "id": "m1797023360717",
+        "lat": 42.658607,
+        "lng": 2.310941,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°85",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797023251082",
+        "zoneIds": [
+          "z1797023251082"
+        ]
+      },
+      {
+        "id": "m1797023363547",
+        "lat": 42.657439,
+        "lng": 2.310705,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°86",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797023251082",
+        "zoneIds": [
+          "z1797023251082"
+        ]
+      },
+      {
+        "id": "m1797023373113",
+        "lat": 42.647197,
+        "lng": 2.319059,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°87",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797023251082",
+        "zoneIds": [
+          "z1797023251082"
+        ]
+      },
+      {
+        "id": "m1797023375791",
+        "lat": 42.64655,
+        "lng": 2.321956,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°88",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797023251082",
+        "zoneIds": [
+          "z1797023251082"
+        ]
+      },
+      {
+        "id": "m1797023385796",
+        "lat": 42.656797,
+        "lng": 2.322385,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°89",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797023251082",
+        "zoneIds": [
+          "z1797023251082"
+        ]
+      },
+      {
+        "id": "m1797023389488",
+        "lat": 42.656845,
+        "lng": 2.320561,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°90",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797023251082",
+        "zoneIds": [
+          "z1797023251082"
+        ]
+      },
+      {
+        "id": "m1797023405134",
+        "lat": 42.651258,
+        "lng": 2.316628,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°91",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797023251082",
+        "zoneIds": [
+          "z1797023251082"
+        ]
+      },
+      {
+        "id": "m1797023407714",
+        "lat": 42.652994,
+        "lng": 2.318258,
+        "nom": "",
+        "notes": "",
+        "numero": "Poste N°92",
+        "photo": "",
+        "zone2Id": "",
+        "zoneId": "z1797023251082",
+        "zoneIds": [
+          "z1797023251082"
+        ]
+      }
+    ],
+    "season": "2026-09-13",
+    "seasonClosed": false,
+    "seasonEnd": "2027-02-28",
+    "seasonLabel": "2026-2027",
+    "showAllZones": false,
+    "showMosset": false,
+    "tags": [
+      {
+        "c": "CEM",
+        "l": "Cerf (mâle adulte)",
+        "o": 1,
+        "q": 2
+      },
+      {
+        "c": "CEF",
+        "l": "Biche (femelle adulte)",
+        "o": 0,
+        "q": 3
+      },
+      {
+        "c": "CEJ",
+        "l": "Jeune cerf (daguet / faon)",
+        "o": 1,
+        "q": 1
+      },
+      {
+        "c": "CEI",
+        "l": "Cerf élaphe indéterminé (mâle ou femelle)",
+        "o": 0,
+        "q": 1
+      },
+      {
+        "c": "CHI",
+        "l": "Chevreuil",
+        "o": 2,
+        "q": 6
+      }
+    ],
+    "zones": [
+      {
+        "col": "#7c4a27",
+        "id": "z1797015051635",
+        "nom": "Soulane",
+        "pts": [
+          [
+            42.663472,
+            2.34365
+          ],
+          [
+            42.662809,
+            2.341762
+          ],
+          [
+            42.661042,
+            2.340174
+          ],
+          [
+            42.658833,
+            2.338929
+          ],
+          [
+            42.655866,
+            2.335539
+          ],
+          [
+            42.654635,
+            2.333736
+          ],
+          [
+            42.654856,
+            2.331419
+          ],
+          [
+            42.655835,
+            2.330775
+          ],
+          [
+            42.65615,
+            2.329187
+          ],
+          [
+            42.655456,
+            2.328415
+          ],
+          [
+            42.656035,
+            2.327113
+          ],
+          [
+            42.657108,
+            2.324452
+          ],
+          [
+            42.657265,
+            2.323251
+          ],
+          [
+            42.659064,
+            2.322736
+          ],
+          [
+            42.660832,
+            2.32398
+          ],
+          [
+            42.661999,
+            2.326555
+          ],
+          [
+            42.663041,
+            2.326899
+          ],
+          [
+            42.664903,
+            2.326298
+          ],
+          [
+            42.664871,
+            2.324595
+          ],
+          [
+            42.664777,
+            2.322793
+          ],
+          [
+            42.665018,
+            2.321334
+          ],
+          [
+            42.665492,
+            2.319102
+          ],
+          [
+            42.666323,
+            2.318573
+          ],
+          [
+            42.667396,
+            2.318058
+          ],
+          [
+            42.670173,
+            2.318959
+          ],
+          [
+            42.671235,
+            2.319632
+          ],
+          [
+            42.673728,
+            2.320619
+          ],
+          [
+            42.674579,
+            2.321348
+          ],
+          [
+            42.674611,
+            2.322807
+          ],
+          [
+            42.674927,
+            2.325425
+          ],
+          [
+            42.674453,
+            2.327185
+          ],
+          [
+            42.673749,
+            2.329245
+          ],
+          [
+            42.673338,
+            2.331262
+          ],
+          [
+            42.67378,
+            2.332506
+          ],
+          [
+            42.673275,
+            2.334867
+          ],
+          [
+            42.672634,
+            2.336941
+          ],
+          [
+            42.671561,
+            2.339172
+          ],
+          [
+            42.670804,
+            2.341318
+          ],
+          [
+            42.669321,
+            2.342963
+          ],
+          [
+            42.667837,
+            2.343993
+          ],
+          [
+            42.666291,
+            2.344551
+          ],
+          [
+            42.663546,
+            2.343607
+          ]
+        ]
+      },
+      {
+        "col": "#dc2626",
+        "id": "z1797015226679",
+        "nom": "Bergerie",
+        "pts": [
+          [
+            42.674211,
+            2.33139
+          ],
+          [
+            42.675552,
+            2.332292
+          ],
+          [
+            42.67631,
+            2.333086
+          ],
+          [
+            42.676604,
+            2.333694
+          ],
+          [
+            42.677235,
+            2.333214
+          ],
+          [
+            42.67845,
+            2.33285
+          ],
+          [
+            42.679743,
+            2.332463
+          ],
+          [
+            42.680879,
+            2.332227
+          ],
+          [
+            42.681794,
+            2.33212
+          ],
+          [
+            42.682209,
+            2.331605
+          ],
+          [
+            42.682777,
+            2.33104
+          ],
+          [
+            42.682761,
+            2.329345
+          ],
+          [
+            42.68202,
+            2.329023
+          ],
+          [
+            42.680995,
+            2.328358
+          ],
+          [
+            42.680401,
+            2.327178
+          ],
+          [
+            42.68039,
+            2.325325
+          ],
+          [
+            42.681074,
+            2.323329
+          ],
+          [
+            42.681815,
+            2.322257
+          ],
+          [
+            42.682262,
+            2.322156
+          ],
+          [
+            42.682546,
+            2.321534
+          ],
+          [
+            42.683035,
+            2.320397
+          ],
+          [
+            42.68264,
+            2.319689
+          ],
+          [
+            42.681442,
+            2.318873
+          ],
+          [
+            42.679959,
+            2.319453
+          ],
+          [
+            42.679396,
+            2.318437
+          ],
+          [
+            42.679444,
+            2.316334
+          ],
+          [
+            42.679601,
+            2.314317
+          ],
+          [
+            42.678607,
+            2.314317
+          ],
+          [
+            42.677929,
+            2.316291
+          ],
+          [
+            42.677945,
+            2.318566
+          ],
+          [
+            42.67774,
+            2.319853
+          ],
+          [
+            42.677156,
+            2.320561
+          ],
+          [
+            42.676446,
+            2.321334
+          ],
+          [
+            42.675878,
+            2.321913
+          ],
+          [
+            42.675468,
+            2.322471
+          ],
+          [
+            42.675642,
+            2.323666
+          ],
+          [
+            42.675957,
+            2.324803
+          ],
+          [
+            42.675673,
+            2.326112
+          ],
+          [
+            42.675594,
+            2.327528
+          ],
+          [
+            42.675158,
+            2.329295
+          ],
+          [
+            42.674637,
+            2.33011
+          ],
+          [
+            42.674227,
+            2.331355
+          ]
+        ]
+      },
+      {
+        "col": "#eab308",
+        "id": "z1797019538487",
+        "nom": "Carrière ",
+        "pts": [
+          [
+            42.678439,
+            2.313352
+          ],
+          [
+            42.678692,
+            2.315068
+          ],
+          [
+            42.680648,
+            2.314467
+          ],
+          [
+            42.682004,
+            2.313609
+          ],
+          [
+            42.683455,
+            2.312922
+          ],
+          [
+            42.68478,
+            2.31215
+          ],
+          [
+            42.685664,
+            2.311034
+          ],
+          [
+            42.685622,
+            2.309747
+          ],
+          [
+            42.685511,
+            2.308838
+          ],
+          [
+            42.685432,
+            2.307401
+          ],
+          [
+            42.685338,
+            2.305984
+          ],
+          [
+            42.68528,
+            2.304626
+          ],
+          [
+            42.685501,
+            2.303317
+          ],
+          [
+            42.685595,
+            2.302201
+          ],
+          [
+            42.685743,
+            2.3014
+          ],
+          [
+            42.686074,
+            2.300649
+          ],
+          [
+            42.686358,
+            2.299876
+          ],
+          [
+            42.686405,
+            2.299075
+          ],
+          [
+            42.686358,
+            2.29768
+          ],
+          [
+            42.685727,
+            2.295256
+          ],
+          [
+            42.68508,
+            2.293282
+          ],
+          [
+            42.683724,
+            2.293282
+          ],
+          [
+            42.682178,
+            2.294075
+          ],
+          [
+            42.681184,
+            2.294762
+          ],
+          [
+            42.680537,
+            2.295706
+          ],
+          [
+            42.680716,
+            2.297173
+          ],
+          [
+            42.680243,
+            2.299018
+          ],
+          [
+            42.679775,
+            2.300928
+          ],
+          [
+            42.679869,
+            2.302852
+          ],
+          [
+            42.679617,
+            2.303925
+          ],
+          [
+            42.679302,
+            2.305233
+          ],
+          [
+            42.679344,
+            2.306743
+          ],
+          [
+            42.679328,
+            2.308781
+          ],
+          [
+            42.67917,
+            2.310884
+          ],
+          [
+            42.678823,
+            2.311914
+          ],
+          [
+            42.678397,
+            2.313352
+          ]
+        ]
+      },
+      {
+        "col": "#2563eb",
+        "id": "z1797020122362",
+        "nom": "Bas Mafia",
+        "pts": [
+          [
+            42.678539,
+            2.313688
+          ],
+          [
+            42.678444,
+            2.31504
+          ],
+          [
+            42.678965,
+            2.320311
+          ],
+          [
+            42.679249,
+            2.321012
+          ],
+          [
+            42.680637,
+            2.320175
+          ],
+          [
+            42.68273,
+            2.321048
+          ],
+          [
+            42.684118,
+            2.319002
+          ],
+          [
+            42.6862,
+            2.316942
+          ],
+          [
+            42.687588,
+            2.315612
+          ],
+          [
+            42.688261,
+            2.314997
+          ],
+          [
+            42.689649,
+            2.313216
+          ],
+          [
+            42.68998,
+            2.311306
+          ],
+          [
+            42.689696,
+            2.310083
+          ],
+          [
+            42.689055,
+            2.308509
+          ],
+          [
+            42.688329,
+            2.306385
+          ],
+          [
+            42.688187,
+            2.305098
+          ],
+          [
+            42.687877,
+            2.304039
+          ],
+          [
+            42.686505,
+            2.303503
+          ],
+          [
+            42.684628,
+            2.303932
+          ],
+          [
+            42.683108,
+            2.304876
+          ],
+          [
+            42.682698,
+            2.307687
+          ],
+          [
+            42.682425,
+            2.309189
+          ],
+          [
+            42.681594,
+            2.309375
+          ],
+          [
+            42.680395,
+            2.30974
+          ],
+          [
+            42.679591,
+            2.310576
+          ],
+          [
+            42.678613,
+            2.313688
+          ]
+        ]
+      },
+      {
+        "col": "#9333ea",
+        "id": "z1797020350408",
+        "nom": "Planes",
+        "pts": [
+          [
+            42.672844,
+            2.321491
+          ],
+          [
+            42.671298,
+            2.32162
+          ],
+          [
+            42.668616,
+            2.321663
+          ],
+          [
+            42.666502,
+            2.321105
+          ],
+          [
+            42.664051,
+            2.320161
+          ],
+          [
+            42.664461,
+            2.318444
+          ],
+          [
+            42.665218,
+            2.316899
+          ],
+          [
+            42.665629,
+            2.315097
+          ],
+          [
+            42.665692,
+            2.31308
+          ],
+          [
+            42.665597,
+            2.311249
+          ],
+          [
+            42.666133,
+            2.309661
+          ],
+          [
+            42.667301,
+            2.308288
+          ],
+          [
+            42.66809,
+            2.307215
+          ],
+          [
+            42.668658,
+            2.305799
+          ],
+          [
+            42.669594,
+            2.30514
+          ],
+          [
+            42.670762,
+            2.30454
+          ],
+          [
+            42.671329,
+            2.303166
+          ],
+          [
+            42.670888,
+            2.300892
+          ],
+          [
+            42.671403,
+            2.298946
+          ],
+          [
+            42.671866,
+            2.297473
+          ],
+          [
+            42.672245,
+            2.295113
+          ],
+          [
+            42.67297,
+            2.292838
+          ],
+          [
+            42.672676,
+            2.288547
+          ],
+          [
+            42.673728,
+            2.28766
+          ],
+          [
+            42.675368,
+            2.28663
+          ],
+          [
+            42.676756,
+            2.286329
+          ],
+          [
+            42.678334,
+            2.286544
+          ],
+          [
+            42.678902,
+            2.288604
+          ],
+          [
+            42.679123,
+            2.290578
+          ],
+          [
+            42.679249,
+            2.292967
+          ],
+          [
+            42.679501,
+            2.294683
+          ],
+          [
+            42.679975,
+            2.297087
+          ],
+          [
+            42.678755,
+            2.301507
+          ],
+          [
+            42.678281,
+            2.304254
+          ],
+          [
+            42.678071,
+            2.308574
+          ],
+          [
+            42.677535,
+            2.310805
+          ],
+          [
+            42.676914,
+            2.315855
+          ],
+          [
+            42.675842,
+            2.316928
+          ],
+          [
+            42.674737,
+            2.316413
+          ],
+          [
+            42.675147,
+            2.318387
+          ],
+          [
+            42.674422,
+            2.320275
+          ],
+          [
+            42.672939,
+            2.321434
+          ]
+        ]
+      },
+      {
+        "col": "#db2777",
+        "id": "z1797021093799",
+        "nom": "Saradera",
+        "pts": [
+          [
+            42.668174,
+            2.282495
+          ],
+          [
+            42.670919,
+            2.284169
+          ],
+          [
+            42.672686,
+            2.284985
+          ],
+          [
+            42.675084,
+            2.285757
+          ],
+          [
+            42.677261,
+            2.285843
+          ],
+          [
+            42.678492,
+            2.285628
+          ],
+          [
+            42.678807,
+            2.28374
+          ],
+          [
+            42.67906,
+            2.281208
+          ],
+          [
+            42.67947,
+            2.27932
+          ],
+          [
+            42.679912,
+            2.277904
+          ],
+          [
+            42.680669,
+            2.275844
+          ],
+          [
+            42.681447,
+            2.274027
+          ],
+          [
+            42.681973,
+            2.27201
+          ],
+          [
+            42.682414,
+            2.271023
+          ],
+          [
+            42.681705,
+            2.270701
+          ],
+          [
+            42.680648,
+            2.270615
+          ],
+          [
+            42.679812,
+            2.271023
+          ],
+          [
+            42.678755,
+            2.271559
+          ],
+          [
+            42.678092,
+            2.271967
+          ],
+          [
+            42.677288,
+            2.271817
+          ],
+          [
+            42.676346,
+            2.269957
+          ],
+          [
+            42.675258,
+            2.269056
+          ],
+          [
+            42.67469,
+            2.26927
+          ],
+          [
+            42.674374,
+            2.270129
+          ],
+          [
+            42.674001,
+            2.271502
+          ],
+          [
+            42.673906,
+            2.272725
+          ],
+          [
+            42.673244,
+            2.273498
+          ],
+          [
+            42.67255,
+            2.273862
+          ],
+          [
+            42.672087,
+            2.273698
+          ],
+          [
+            42.670904,
+            2.272797
+          ],
+          [
+            42.66972,
+            2.272303
+          ],
+          [
+            42.669436,
+            2.272732
+          ],
+          [
+            42.669179,
+            2.275293
+          ],
+          [
+            42.668768,
+            2.276087
+          ],
+          [
+            42.667953,
+            2.277861
+          ],
+          [
+            42.667843,
+            2.279341
+          ],
+          [
+            42.668127,
+            2.282302
+          ]
+        ]
+      },
+      {
+        "col": "#64748b",
+        "id": "z1797021576323",
+        "nom": "Mafia",
+        "pts": [
+          [
+            42.684139,
+            2.310777
+          ],
+          [
+            42.683871,
+            2.312622
+          ],
+          [
+            42.684018,
+            2.313759
+          ],
+          [
+            42.685106,
+            2.315669
+          ],
+          [
+            42.685885,
+            2.318423
+          ],
+          [
+            42.68763,
+            2.320118
+          ],
+          [
+            42.68886,
+            2.320075
+          ],
+          [
+            42.692519,
+            2.320075
+          ],
+          [
+            42.695831,
+            2.319231
+          ],
+          [
+            42.697493,
+            2.318144
+          ],
+          [
+            42.69908,
+            2.31667
+          ],
+          [
+            42.700468,
+            2.313924
+          ],
+          [
+            42.701635,
+            2.311521
+          ],
+          [
+            42.702644,
+            2.30916
+          ],
+          [
+            42.703464,
+            2.307358
+          ],
+          [
+            42.704126,
+            2.304955
+          ],
+          [
+            42.703012,
+            2.302752
+          ],
+          [
+            42.701687,
+            2.299962
+          ],
+          [
+            42.700436,
+            2.299032
+          ],
+          [
+            42.699217,
+            2.297487
+          ],
+          [
+            42.697924,
+            2.296543
+          ],
+          [
+            42.69622,
+            2.296157
+          ],
+          [
+            42.693792,
+            2.297058
+          ],
+          [
+            42.691615,
+            2.299032
+          ],
+          [
+            42.689996,
+            2.301378
+          ],
+          [
+            42.688492,
+            2.302365
+          ],
+          [
+            42.687199,
+            2.30391
+          ],
+          [
+            42.686158,
+            2.304854
+          ],
+          [
+            42.685306,
+            2.306657
+          ],
+          [
+            42.684612,
+            2.308717
+          ],
+          [
+            42.684139,
+            2.310777
+          ]
+        ]
+      },
+      {
+        "col": "#0d9488",
+        "id": "z1797022237304",
+        "nom": "Cantine",
+        "pts": [
+          [
+            42.685064,
+            2.271996
+          ],
+          [
+            42.685117,
+            2.274156
+          ],
+          [
+            42.685495,
+            2.27555
+          ],
+          [
+            42.685338,
+            2.277288
+          ],
+          [
+            42.6863,
+            2.278168
+          ],
+          [
+            42.687152,
+            2.277782
+          ],
+          [
+            42.68896,
+            2.277167
+          ],
+          [
+            42.691011,
+            2.276223
+          ],
+          [
+            42.69213,
+            2.275472
+          ],
+          [
+            42.692383,
+            2.27412
+          ],
+          [
+            42.692383,
+            2.272847
+          ],
+          [
+            42.692351,
+            2.271903
+          ],
+          [
+            42.692446,
+            2.270401
+          ],
+          [
+            42.692556,
+            2.269285
+          ],
+          [
+            42.692561,
+            2.267554
+          ],
+          [
+            42.692588,
+            2.266402
+          ],
+          [
+            42.692572,
+            2.26475
+          ],
+          [
+            42.692651,
+            2.262876
+          ],
+          [
+            42.691988,
+            2.261117
+          ],
+          [
+            42.690238,
+            2.260258
+          ],
+          [
+            42.689286,
+            2.258434
+          ],
+          [
+            42.688829,
+            2.256289
+          ],
+          [
+            42.688177,
+            2.254579
+          ],
+          [
+            42.687262,
+            2.253077
+          ],
+          [
+            42.685622,
+            2.252884
+          ],
+          [
+            42.683682,
+            2.254171
+          ],
+          [
+            42.681142,
+            2.255566
+          ],
+          [
+            42.680984,
+            2.257948
+          ],
+          [
+            42.680963,
+            2.260294
+          ],
+          [
+            42.681768,
+            2.260616
+          ],
+          [
+            42.682735,
+            2.261209
+          ],
+          [
+            42.682893,
+            2.261961
+          ],
+          [
+            42.683114,
+            2.262454
+          ],
+          [
+            42.683492,
+            2.263398
+          ],
+          [
+            42.683603,
+            2.264578
+          ],
+          [
+            42.683634,
+            2.265587
+          ],
+          [
+            42.684581,
+            2.265716
+          ],
+          [
+            42.684896,
+            2.266273
+          ],
+          [
+            42.684628,
+            2.267067
+          ],
+          [
+            42.684376,
+            2.267754
+          ],
+          [
+            42.68447,
+            2.268462
+          ],
+          [
+            42.684675,
+            2.269428
+          ],
+          [
+            42.684959,
+            2.270865
+          ],
+          [
+            42.685117,
+            2.271917
+          ]
+        ]
+      },
+      {
+        "col": "#c2a878",
+        "id": "z1797022447273",
+        "nom": "Haut Saradera",
+        "pts": [
+          [
+            42.672297,
+            2.273802
+          ],
+          [
+            42.671592,
+            2.273176
+          ],
+          [
+            42.670725,
+            2.272403
+          ],
+          [
+            42.669431,
+            2.271588
+          ],
+          [
+            42.668379,
+            2.269979
+          ],
+          [
+            42.665381,
+            2.265537
+          ],
+          [
+            42.665492,
+            2.264378
+          ],
+          [
+            42.666928,
+            2.264035
+          ],
+          [
+            42.668253,
+            2.264228
+          ],
+          [
+            42.669368,
+            2.264185
+          ],
+          [
+            42.670283,
+            2.263563
+          ],
+          [
+            42.670614,
+            2.262683
+          ],
+          [
+            42.671109,
+            2.26141
+          ],
+          [
+            42.671298,
+            2.260323
+          ],
+          [
+            42.670777,
+            2.258863
+          ],
+          [
+            42.670499,
+            2.255781
+          ],
+          [
+            42.672281,
+            2.255738
+          ],
+          [
+            42.673212,
+            2.256167
+          ],
+          [
+            42.673749,
+            2.258248
+          ],
+          [
+            42.673649,
+            2.2597
+          ],
+          [
+            42.674869,
+            2.262304
+          ],
+          [
+            42.675673,
+            2.263806
+          ],
+          [
+            42.675673,
+            2.264614
+          ],
+          [
+            42.676304,
+            2.266631
+          ],
+          [
+            42.675831,
+            2.267833
+          ],
+          [
+            42.674664,
+            2.268133
+          ],
+          [
+            42.673969,
+            2.269464
+          ],
+          [
+            42.673628,
+            2.271473
+          ],
+          [
+            42.673202,
+            2.272668
+          ],
+          [
+            42.672287,
+            2.273612
+          ]
+        ]
+      },
+      {
+        "col": "#dc2626",
+        "id": "z1797022894160",
+        "nom": "Crête ",
+        "pts": [
+          [
+            42.701766,
+            2.280471
+          ],
+          [
+            42.701466,
+            2.282789
+          ],
+          [
+            42.701346,
+            2.283854
+          ],
+          [
+            42.701551,
+            2.285035
+          ],
+          [
+            42.701677,
+            2.285678
+          ],
+          [
+            42.701551,
+            2.286601
+          ],
+          [
+            42.701051,
+            2.287581
+          ],
+          [
+            42.700704,
+            2.288804
+          ],
+          [
+            42.700163,
+            2.290435
+          ],
+          [
+            42.700242,
+            2.292581
+          ],
+          [
+            42.700573,
+            2.29316
+          ],
+          [
+            42.700936,
+            2.29331
+          ],
+          [
+            42.70093,
+            2.296
+          ],
+          [
+            42.701088,
+            2.298017
+          ],
+          [
+            42.701593,
+            2.299132
+          ],
+          [
+            42.701309,
+            2.300677
+          ],
+          [
+            42.699858,
+            2.302694
+          ],
+          [
+            42.698912,
+            2.304454
+          ],
+          [
+            42.697587,
+            2.304282
+          ],
+          [
+            42.69601,
+            2.304454
+          ],
+          [
+            42.694685,
+            2.303081
+          ],
+          [
+            42.693297,
+            2.30175
+          ],
+          [
+            42.692351,
+            2.299404
+          ],
+          [
+            42.691563,
+            2.296014
+          ],
+          [
+            42.69172,
+            2.294383
+          ],
+          [
+            42.691889,
+            2.292295
+          ],
+          [
+            42.69274,
+            2.290106
+          ],
+          [
+            42.693687,
+            2.288861
+          ],
+          [
+            42.694328,
+            2.286615
+          ],
+          [
+            42.695337,
+            2.283912
+          ],
+          [
+            42.695905,
+            2.28168
+          ],
+          [
+            42.696441,
+            2.280393
+          ],
+          [
+            42.697671,
+            2.281208
+          ],
+          [
+            42.69827,
+            2.280779
+          ],
+          [
+            42.698744,
+            2.27932
+          ],
+          [
+            42.699847,
+            2.279792
+          ],
+          [
+            42.701487,
+            2.280307
+          ]
+        ]
+      },
+      {
+        "col": "#9333ea",
+        "id": "z1797023251082",
+        "nom": "Haut de la Soulane",
+        "pts": [
+          [
+            42.656918,
+            2.323301
+          ],
+          [
+            42.658907,
+            2.324567
+          ],
+          [
+            42.66008,
+            2.325854
+          ],
+          [
+            42.66079,
+            2.326798
+          ],
+          [
+            42.662441,
+            2.328873
+          ],
+          [
+            42.664571,
+            2.329881
+          ],
+          [
+            42.665297,
+            2.329452
+          ],
+          [
+            42.665765,
+            2.328873
+          ],
+          [
+            42.666176,
+            2.327435
+          ],
+          [
+            42.66627,
+            2.326062
+          ],
+          [
+            42.665145,
+            2.322757
+          ],
+          [
+            42.664435,
+            2.321169
+          ],
+          [
+            42.663967,
+            2.319882
+          ],
+          [
+            42.663556,
+            2.31883
+          ],
+          [
+            42.662965,
+            2.317722
+          ],
+          [
+            42.66257,
+            2.316563
+          ],
+          [
+            42.662123,
+            2.315304
+          ],
+          [
+            42.661494,
+            2.313237
+          ],
+          [
+            42.660953,
+            2.311463
+          ],
+          [
+            42.660527,
+            2.309897
+          ],
+          [
+            42.65958,
+            2.308116
+          ],
+          [
+            42.657292,
+            2.309296
+          ],
+          [
+            42.65503,
+            2.311714
+          ],
+          [
+            42.654288,
+            2.311928
+          ],
+          [
+            42.652557,
+            2.312379
+          ],
+          [
+            42.651327,
+            2.312765
+          ],
+          [
+            42.650648,
+            2.314718
+          ],
+          [
+            42.649864,
+            2.31559
+          ],
+          [
+            42.648665,
+            2.316341
+          ],
+          [
+            42.648223,
+            2.316363
+          ],
+          [
+            42.647007,
+            2.317243
+          ],
+          [
+            42.646366,
+            2.317729
+          ],
+          [
+            42.646129,
+            2.318416
+          ],
+          [
+            42.646318,
+            2.320068
+          ],
+          [
+            42.646071,
+            2.32094
+          ],
+          [
+            42.645955,
+            2.323308
+          ],
+          [
+            42.646618,
+            2.325368
+          ],
+          [
+            42.648386,
+            2.3276
+          ],
+          [
+            42.650153,
+            2.327299
+          ],
+          [
+            42.652237,
+            2.325797
+          ],
+          [
+            42.654257,
+            2.324982
+          ],
+          [
+            42.656845,
+            2.323222
+          ]
+        ]
+      }
+    ]
+  },
+  "battues_66_live": {
+    "activeCommune": "66119",
+    "battues": {
+      "66144__2026-12-11": {
+        "commune": "66144",
+        "sessions": [
+          null,
+          {
+            "consignes": "Tir fichant 30° - gilet fluo - arme déchargée hors poste",
+            "secteur": "",
+            "zoneId": ""
+          },
+          {
+            "consignes": "Tir fichant 30° - gilet fluo - arme déchargée hors poste",
+            "secteur": "",
+            "zoneId": ""
+          }
+        ]
+      }
+    },
+    "name": "BATTUES 66",
+    "superAdmins": [
+      {
+        "id": "sa_1",
+        "identifiant": "super.admin",
+        "nom": "JACOBI",
+        "pass": "Moset66..",
+        "prenom": "Rémy"
+      }
+    ]
+  }
+}

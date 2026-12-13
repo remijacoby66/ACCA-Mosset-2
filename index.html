@@ -268,24 +268,21 @@
         </div>
     </div>
 
-    <header class="relative w-full px-4 sm:px-6 py-3.5 text-white flex items-center justify-between gap-3 shrink-0" style="background:linear-gradient(135deg,#0f2e24,#2d6a4f);border-radius:0 0 24px 24px;box-shadow:0 6px 20px rgba(15, 46, 36, 0.22);z-index:5">
-        <div class="flex items-center gap-3 flex-1 min-w-0">
-            <div class="catalan-badge w-12 h-12 sm:w-14 sm:h-14 rounded-2xl flex items-center justify-center text-2xl sm:text-3xl shrink-0">
+    <header class="relative w-full px-3.5 sm:px-6 py-3 text-white flex items-center justify-between gap-2.5 shrink-0" style="background:linear-gradient(135deg,#0c261d 0%,#1b4332 55%,#2d6a4f 100%);border-radius:0 0 26px 26px;box-shadow:0 8px 24px rgba(12, 38, 29, 0.24);z-index:5">
+        <div class="flex items-center gap-2.5 flex-1 min-w-0">
+            <div class="catalan-badge w-11 h-11 sm:w-13 sm:h-13 rounded-2xl flex items-center justify-center text-2xl shrink-0">
                 <span>🐗</span>
             </div>
             <div class="min-w-0">
-                <h1 id="ttl" class="font-extrabold text-lg sm:text-2xl leading-tight tracking-tight truncate">ACCA MOSSET</h1>
+                <div class="flex items-center gap-2">
+                    <h1 id="ttl" class="font-extrabold text-base sm:text-xl leading-tight tracking-tight truncate">ACCA MOSSET</h1>
+                </div>
                 <div id="dt-hunt-pill" class="text-[11px] font-bold text-emerald-100/90 truncate"></div>
             </div>
         </div>
         <div class="flex items-center gap-1.5 shrink-0">
-            <button type="button" onclick="go('carnet')" class="top-ctrl !bg-emerald-950/55 !border-emerald-200/35">Carnet</button>
-            <button type="button" onclick="openHunterAppPreview()" class="hidden sm:inline-block top-ctrl !bg-amber-600/85 !border-amber-200/40">App Chasseur</button>
-            <input type="date" id="dt" class="top-ctrl w-[116px] sm:w-auto" style="color-scheme:dark">
-            <select id="ses-sel" title="Moment de la journée" class="top-ctrl" onchange="setSession(this.value, true)">
-                <option value="1" class="text-slate-900">Matin</option>
-                <option value="2" class="text-slate-900">Après-midi</option>
-            </select>
+            <button type="button" onclick="openTopCompte()" class="top-ctrl !bg-white/20 hover:!bg-white/30">Compte</button>
+            <input type="date" id="dt" class="top-ctrl w-[114px] sm:w-auto" style="color-scheme:dark">
             <button type="button" onclick="logoutAdmin()" title="Se déconnecter" class="top-ctrl !bg-white/10 hover:!bg-white/20">Sortir</button>
         </div>
     </header>
@@ -298,19 +295,27 @@
     <main class="flex-1 relative overflow-hidden min-h-0">
         <section id="v-carte" class="absolute inset-0">
             <div id="map" class="w-full h-full"></div>
-            <div class="absolute top-2 left-2 right-2 flex flex-wrap gap-1.5" style="z-index:1000">
-                <select onchange="base(this.value)" class="in !py-2 !px-2.5 !text-xs" style="width:auto">
-                    <option value="hyb">Hybride</option>
-                    <option value="sat">Satellite</option>
-                    <option value="topo">Topo</option>
-                </select>
-                <select id="map-zone-sel" onchange="selectDayZone(this.value)" class="in !py-2 !px-2.5 !text-xs font-extrabold" style="width:auto;max-width:165px"></select>
-                <button id="btn-mosset" class="btn !py-2 !px-2.5 !text-xs" onclick="toggleMosset()">Mosset</button>
-                <button class="btn !py-2 !px-2.5 !text-xs" onclick="setMode('post')">+ Poste</button>
-                <button id="btn-move-post" class="btn btn-soft !py-2 !px-2.5 !text-xs" onclick="toggleMovePostMode()">Déplacer poste</button>
-                <button class="btn !py-2 !px-2.5 !text-xs" onclick="startPlaceTracker()">+ Traqueur</button>
-                <button class="btn !py-2 !px-2.5 !text-xs" onclick="setMode('zone')">+ Zone</button>
-                <button class="btn btn-soft !py-2 !px-2.5 !text-xs" onclick="loc()">GPS</button>
+            <div class="absolute top-2.5 left-2.5 right-2.5 flex flex-col items-start gap-1.5 pointer-events-none" style="z-index:1000">
+                <div class="flex items-center gap-1.5 pointer-events-auto">
+                    <button id="btn-map-drawer" type="button" onclick="toggleMapToolbar()" class="btn !py-2 !px-3 !text-xs flex items-center gap-1.5 shadow-md">
+                        <span>Outils carte</span>
+                        <span id="map-drawer-arrow" class="inline-block transition-transform duration-200">▾</span>
+                    </button>
+                    <select id="map-zone-sel" onchange="selectDayZone(this.value)" class="in !py-2 !px-2.5 !text-xs font-extrabold !shadow-md" style="width:auto;max-width:175px"></select>
+                    <button type="button" class="btn btn-soft !py-2 !px-2.5 !text-xs !shadow-md" onclick="loc()">GPS</button>
+                </div>
+                <div id="map-toolbar-panel" class="hidden pointer-events-auto flex flex-wrap items-center gap-1.5 p-2 rounded-2xl bg-white/95 backdrop-blur border border-[#d5e0d8] shadow-xl max-w-full">
+                    <select onchange="base(this.value)" class="in !py-1.5 !px-2.5 !text-xs" style="width:auto">
+                        <option value="hyb">Hybride</option>
+                        <option value="sat">Satellite</option>
+                        <option value="topo">Topo</option>
+                    </select>
+                    <button id="btn-mosset" class="btn !py-1.5 !px-2.5 !text-xs" onclick="toggleMosset()">Mosset</button>
+                    <button class="btn !py-1.5 !px-2.5 !text-xs" onclick="setMode('post')">+ Poste</button>
+                    <button id="btn-move-post" class="btn btn-soft !py-1.5 !px-2.5 !text-xs" onclick="toggleMovePostMode()">Déplacer poste</button>
+                    <button class="btn !py-1.5 !px-2.5 !text-xs" onclick="startPlaceTracker()">+ Traqueur</button>
+                    <button class="btn !py-1.5 !px-2.5 !text-xs" onclick="setMode('zone')">+ Zone</button>
+                </div>
             </div>
             <div id="bn" class="hidden absolute left-2 right-2 bg-[#0f2e24]/95 text-white p-2.5 rounded-2xl text-xs shadow-lg" style="top:52px;z-index:1000"></div>
         </section>
@@ -2732,8 +2737,7 @@ renderTeamCards();
                 const rec = ensureDayRecord(D);
                 SESS = clockSess;
                 rec.activeSession = clockSess;
-                if ($('ses-sel')) $('ses-sel').value = SESS;
-                save();
+                                save();
                 zones();
                 if (!isUserTypingInInput()) render();
             }
@@ -2809,8 +2813,7 @@ renderTeamCards();
             if (targetSess != SESS) {
                 SESS = targetSess;
                 manualSessionLock = true;
-                if ($('ses-sel')) $('ses-sel').value = SESS;
-            }
+                            }
             const rec = ensureDayRecord(D);
             rec.activeSession = SESS;
             const b = day(D, SESS);
@@ -2833,8 +2836,7 @@ renderTeamCards();
             battueSaveBanner = '';
             const rec = ensureDayRecord(D);
             rec.activeSession = SESS;
-            if ($('ses-sel')) $('ses-sel').value = SESS;
-            save();
+                        save();
             zones();
             render();
         }
@@ -2984,22 +2986,37 @@ renderTeamCards();
             return `<select class="in np" onchange="assign('${E(pid)}',this.value)"><option value="">— Libre —</option>${s.hunters.filter(h => h.id == c || (h.present && !Object.values(a).includes(h.id))).map(h => `<option value="${E(h.id)}" ${h.id == c ? 'selected' : ''}>${E(hn(h))} (${E(normalizeRoleLabel(h.role))})</option>`).join('')}</select>`;
         };
 
+        const ALL_SECTIONS = ['carte', 'zones', 'postes', 'carnet', 'equipe', 'gibier', 'histo', 'compte', 'regl'];
         const TABS = [
             ['carte', '<path d="M9 3 3 5.5v15L9 18l6 3 6-2.5v-15L15 6zM9 3v15M15 6v15"/>', 'Carte'],
-            ['zones', '<polygon points="12 2 22 8.5 22 15.5 12 22 2 15.5 2 8.5 12 2"/>', 'Zones'],
-            ['postes', '<path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/>', 'Postes'],
+            ['zones', '<polygon points="12 2 22 8.5 22 15.5 12 22 2 15.5 2 8.5 12 2"/>', 'Territoire'],
             ['carnet', '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><path d="M8 7h8M8 11h8"/>', 'Carnet'],
             ['equipe', '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>', 'Équipe'],
             ['gibier', '<path d="M12 2H2v10l9.3 9.3a1 1 0 0 0 1.4 0l8.6-8.6a1 1 0 0 0 0-1.4z"/><circle cx="7" cy="7" r="1.5"/>', 'Gibier'],
             ['histo', '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l4 2"/>', 'Historique'],
-            ['compte', '<path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 20a8 8 0 0 1 16 0"/>', 'Compte'],
             ['regl', '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>', 'Réglages']
         ];
 
+        function openTopCompte() {
+            go('regl');
+            setTimeout(() => {
+                const det = $('regl-compte-details');
+                if (det) {
+                    det.open = true;
+                    det.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+            }, 60);
+        }
+
         function go(t) {
             if (t === 'battue') t = 'carnet';
+            if (t === 'postes') t = 'zones';
+            if (t === 'compte') t = 'regl';
             tab = t;
-            TABS.forEach(([k]) => $('v-' + k).classList.toggle('hidden', k != t));
+            ALL_SECTIONS.forEach(k => {
+                const el = $('v-' + k);
+                if (el) el.classList.toggle('hidden', k != t);
+            });
             $('nav').innerHTML = TABS.map(([k, i, l]) => {
                 const on = k == t;
                 return `<button onclick="go('${k}')" class="flex items-center justify-center gap-1 rounded-2xl py-2.5 font-extrabold text-[11px] shrink-0 ${on ? 'px-3 text-white' : 'px-2 text-slate-500'}" style="min-width:${on ? '86px' : '38px'};transition:all .2s;${on ? 'background:linear-gradient(135deg,#1b4332,#2d6a4f);box-shadow:0 3px 10px rgba(27,67,50,0.28)' : ''}"><svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${i}</svg>${on ? `<span>${l}</span>` : ''}</button>`;
@@ -3050,8 +3067,7 @@ renderTeamCards();
             if (mergePendingHunterPresence() || mergePendingHunterAcks()) {
                 save(true);
             }
-            if ($('ses-sel')) $('ses-sel').value = SESS;
-            updateHeaderDateHighlight();
+                        updateHeaderDateHighlight();
             updateOfflineBanner();
             syncMapZoneSelect();
             if (R[tab]) R[tab]();
@@ -3113,6 +3129,18 @@ renderTeamCards();
                 }
             });
             setTimeout(() => map.invalidateSize(), 200);
+        }
+
+
+        function toggleMapToolbar(forceOpen) {
+            const panel = $('map-toolbar-panel');
+            const arrow = $('map-drawer-arrow');
+            if (!panel) return;
+            const willOpen = typeof forceOpen === 'boolean' ? forceOpen : panel.classList.contains('hidden');
+            panel.classList.toggle('hidden', !willOpen);
+            if (arrow) {
+                arrow.style.transform = willOpen ? 'rotate(180deg)' : 'rotate(0deg)';
+            }
         }
 
         function updateMovePostBanner() {
@@ -4103,8 +4131,7 @@ renderTeamCards();
             }
             const rec = ensureDayRecord(D);
             SESS = manualSessionLock ? SESS : (rec.activeSession || getTimeBasedSession(new Date()));
-            if ($('ses-sel')) $('ses-sel').value = SESS;
-            updateHeaderDateHighlight();
+                        updateHeaderDateHighlight();
             zones();
             render();
         }
@@ -5066,9 +5093,14 @@ renderTeamCards();
             zones() {
                 const curZ = day().zoneId || '';
                 const zOpts = `<option value="">— Choisir une zone —</option>` + s.zones.map(z => `<option value="${E(z.id)}" ${z.id == curZ ? 'selected' : ''}>${E(z.nom)}</option>`).join('');
-                $('v-zones').innerHTML = `<div class="card space-y-2">
+                const unassignedCount = s.postes.filter(p => posteZones(p).length == 0).length;
+                const pList = postFilter == 'unassigned' ? s.postes.filter(p => posteZones(p).length == 0) : s.postes;
+                const pzOpts = id => `<option value="">— Aucune zone —</option>` + s.zones.map(z => `<option value="${E(z.id)}" ${z.id == id ? 'selected' : ''}>${E(z.nom)}</option>`).join('');
+
+                $('v-zones').innerHTML = `
+                <div class="card space-y-2">
                     <div class="flex items-center justify-between gap-2">
-                        <b>Zone (${sessLabel(SESS)})</b>
+                        <b>Séance (${sessLabel(SESS)}) &amp; Zone</b>
                         <div class="flex gap-1">
                             <button onclick="setSession('1', true)" class="px-2.5 py-1 rounded-lg text-xs font-extrabold ${SESS == '1' ? 'bg-[#1b4332] text-white' : 'bg-[#eef4f0] text-[#163829]'}">Matin</button>
                             <button onclick="setSession('2', true)" class="px-2.5 py-1 rounded-lg text-xs font-extrabold ${SESS == '2' ? 'bg-[#1b4332] text-white' : 'bg-[#eef4f0] text-[#163829]'}">Après-midi</button>
@@ -5076,68 +5108,78 @@ renderTeamCards();
                         </div>
                     </div>
                     <select class="in font-bold" onchange="selectDayZone(this.value)">${zOpts}</select>
-                    <label class="flex items-center gap-2 cursor-pointer mt-2"><input type="checkbox" ${s.hideUntilZoneSelected ? 'checked' : ''} onchange="s.hideUntilZoneSelected=this.checked;save();render()"><span>Masquer les postes tant qu’aucune zone n’est choisie</span></label>
-                    <label class="flex items-center gap-2 cursor-pointer mt-1"><input type="checkbox" ${s.filterBySelectedZone ? 'checked' : ''} onchange="s.filterBySelectedZone=this.checked;save();render()"><span>Filtrer les postes sur la zone choisie</span></label>
-                    <label class="flex items-center gap-2 cursor-pointer mt-1"><input type="checkbox" ${s.showAllZones ? 'checked' : ''} onchange="s.showAllZones=this.checked;save();zones();render()"><span>Afficher toutes les zones sur la carte</span></label>
                 </div>
-                <div class="card space-y-2">
-                    <div class="flex items-center justify-between"><b>Contour Mosset</b><button class="btn text-xs" onclick="startEditMosset()">Modifier tracé</button></div>
-                    <div class="flex gap-2">
-                        <button class="btn btn-soft flex-1 text-xs" onclick="go('carte');setTimeout(()=>{if(map&&mosPoly){map.invalidateSize();map.fitBounds(mosPoly.getBounds(),{padding:[20,20]})}},100)">Voir carte</button>
-                        <button class="btn btn-soft flex-1 text-xs" onclick="s.showMosset=!s.showMosset;syncMossetLayer();save();render()">${s.showMosset ? 'Masquer' : 'Afficher'}</button>
+
+                <details class="card">
+                    <summary class="flex items-center justify-between font-extrabold text-sm text-[#10231b]">
+                        <span>🗺️ Zones de battue &amp; Mosset (${s.zones.length})</span>
+                        <span class="text-[11px] font-bold text-[#2d6a4f]">Ouvrir</span>
+                    </summary>
+                    <div class="pt-2.5 space-y-2">
+                        <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" ${s.hideUntilZoneSelected ? 'checked' : ''} onchange="s.hideUntilZoneSelected=this.checked;save();render()"><span>Masquer les postes tant qu’aucune zone n’est choisie</span></label>
+                        <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" ${s.filterBySelectedZone ? 'checked' : ''} onchange="s.filterBySelectedZone=this.checked;save();render()"><span>Filtrer les postes sur la zone choisie</span></label>
+                        <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" ${s.showAllZones ? 'checked' : ''} onchange="s.showAllZones=this.checked;save();zones();render()"><span>Afficher toutes les zones sur la carte</span></label>
+                        <div class="p-2.5 rounded-xl bg-[#f4f8f5] border border-[#dce6df] space-y-2">
+                            <div class="flex items-center justify-between"><b class="text-xs">Contour Mosset</b><button class="btn text-xs py-1 px-2.5" onclick="startEditMosset()">Modifier tracé</button></div>
+                            <div class="flex gap-2">
+                                <button class="btn btn-soft flex-1 text-xs py-1.5" onclick="go('carte');setTimeout(()=>{if(map&&mosPoly){map.invalidateSize();map.fitBounds(mosPoly.getBounds(),{padding:[20,20]})}},100)">Voir carte</button>
+                                <button class="btn btn-soft flex-1 text-xs py-1.5" onclick="s.showMosset=!s.showMosset;syncMossetLayer();save();render()">${s.showMosset ? 'Masquer' : 'Afficher'}</button>
+                            </div>
+                        </div>
+                        <button class="btn w-full text-xs" onclick="setMode('zone')">+ Nouvelle zone</button>
+                        ${s.zones.length ? s.zones.map(z => `<div class="p-2.5 rounded-xl bg-[#f9fbfa] border border-[#e2eae4] space-y-2">
+                            <div class="flex items-center gap-2">
+                                <span class="w-4 h-4 rounded-full shrink-0 border border-white shadow" style="background:${E(z.col || '#16a34a')}"></span>
+                                <input class="in font-bold flex-1" value="${E(z.nom)}" oninput="const obj=s.zones.find(x=>x.id=='${E(z.id)}');if(obj){obj.nom=this.value;save();zones();syncMapZoneSelect();}">
+                                <select class="in" style="width:auto" onchange="const obj=s.zones.find(x=>x.id=='${E(z.id)}');if(obj){obj.col=this.value;save();zones();render();}">${COL.map(([c, n]) => `<option value="${E(c)}" ${z.col == c ? 'selected' : ''}>${E(n)}</option>`).join('')}</select>
+                                <button class="btn btn-soft text-xs py-2 px-2.5" onclick="if(confirm('Supprimer la zone « ${E(z.nom)} » ?')){s.zones=s.zones.filter(x=>x.id!='${E(z.id)}');s.postes.forEach(p=>{const kept=posteZones(p).filter(id=>id!='${E(z.id)}');setPosteZones(p,kept[0]||'',kept[1]||'');});save();zones();render()}">Suppr.</button>
+                            </div>
+                            <div class="flex flex-wrap gap-1.5">
+                                <button class="btn ${day().zoneId == z.id ? 'btn-accent' : ''} text-xs py-1.5 px-2.5" onclick="selectDayZone('${E(z.id)}')">${day().zoneId == z.id ? 'Sélectionnée' : 'Choisir'}</button>
+                                <button class="btn btn-soft text-xs py-1.5 px-2.5" onclick="startEditZone('${E(z.id)}')">Modifier tracé</button>
+                                <button class="btn btn-soft text-xs py-1.5 px-2.5" onclick="shareOrDownloadZoneCard('${E(z.id)}')">Partager / Image</button>
+                                <button class="btn btn-soft text-xs py-1.5 px-2.5" onclick="go('carte');setTimeout(()=>{if(map){const zObj=s.zones.find(x=>x.id=='${E(z.id)}');if(zObj&&zObj.pts&&zObj.pts.length){map.invalidateSize();map.fitBounds(L.latLngBounds(zObj.pts),{padding:[20,20]})}}},100)">Carte</button>
+                            </div>
+                        </div>`).join('') : '<p class="text-center text-slate-500 p-3 text-xs">Aucune zone.</p>'}
                     </div>
-                </div>
-                <button class="btn w-full" onclick="setMode('zone')">+ Nouvelle zone</button>`
-                    + (s.zones.length ? s.zones.map(z => `<div class="card space-y-2">
-                        <div class="flex items-center gap-2">
-                            <span class="w-4 h-4 rounded-full shrink-0 border border-white shadow" style="background:${E(z.col || '#16a34a')}"></span>
-                            <input class="in font-bold flex-1" value="${E(z.nom)}" oninput="const obj=s.zones.find(x=>x.id=='${E(z.id)}');if(obj){obj.nom=this.value;save();zones();syncMapZoneSelect();}">
-                            <select class="in" style="width:auto" onchange="const obj=s.zones.find(x=>x.id=='${E(z.id)}');if(obj){obj.col=this.value;save();zones();render();}">${COL.map(([c, n]) => `<option value="${E(c)}" ${z.col == c ? 'selected' : ''}>${E(n)}</option>`).join('')}</select>
-                            <button class="btn btn-soft text-xs py-2 px-2.5" onclick="if(confirm('Supprimer la zone « ${E(z.nom)} » ?')){s.zones=s.zones.filter(x=>x.id!='${E(z.id)}');s.postes.forEach(p=>{const kept=posteZones(p).filter(id=>id!='${E(z.id)}');setPosteZones(p,kept[0]||'',kept[1]||'');});save();zones();render()}">Suppr.</button>
+                </details>
+
+                <details class="card">
+                    <summary class="flex items-center justify-between font-extrabold text-sm text-[#10231b]">
+                        <span>📍 Postes de tir (${s.postes.length} · ${unassignedCount} sans zone)</span>
+                        <span class="text-[11px] font-bold text-[#2d6a4f]">Ouvrir</span>
+                    </summary>
+                    <div class="pt-2.5 space-y-2">
+                        <div class="flex gap-2"><button class="btn flex-1 text-xs" onclick="setMode('post')">Placer sur carte</button><button class="btn btn-soft flex-1 text-xs" onclick="pform(null,42.668,2.348)">+ Nouveau poste</button></div>
+                        <div class="flex gap-1.5">
+                            <button type="button" onclick="postFilter='all';R.zones()" class="flex-1 py-1.5 px-2.5 rounded-xl text-xs font-extrabold ${postFilter == 'all' ? 'bg-[#1b4332] text-white' : 'bg-[#eef4f0] text-[#163829]'}">Tous (${s.postes.length})</button>
+                            <button type="button" onclick="postFilter='unassigned';R.zones()" class="flex-1 py-1.5 px-2.5 rounded-xl text-xs font-extrabold ${postFilter == 'unassigned' ? 'bg-[#1b4332] text-white' : 'bg-[#eef4f0] text-[#163829]'}">Sans zone (${unassignedCount})</button>
                         </div>
-                        <div class="flex flex-wrap gap-1.5">
-                            <button class="btn ${day().zoneId == z.id ? 'btn-accent' : ''} text-xs py-1.5 px-2.5" onclick="selectDayZone('${E(z.id)}')">${day().zoneId == z.id ? 'Sélectionnée' : 'Choisir'}</button>
-                            <button class="btn btn-soft text-xs py-1.5 px-2.5" onclick="startEditZone('${E(z.id)}')">Modifier tracé</button>
-                            <button class="btn btn-soft text-xs py-1.5 px-2.5" onclick="shareOrDownloadZoneCard('${E(z.id)}')">Partager / Image</button>
-                            <button class="btn btn-soft text-xs py-1.5 px-2.5" onclick="go('carte');setTimeout(()=>{if(map){const zObj=s.zones.find(x=>x.id=='${E(z.id)}');if(zObj&&zObj.pts&&zObj.pts.length){map.invalidateSize();map.fitBounds(L.latLngBounds(zObj.pts),{padding:[20,20]})}}},100)">Carte</button>
-                        </div>
-                    </div>`).join('') : '<p class="text-center text-slate-500 p-4">Aucune zone.</p>');
+                        ${pList.length ? pList.map(p => {
+                            const hid = day().as[p.id];
+                            const zList = posteZones(p);
+                            return `<div class="p-2.5 rounded-xl bg-[#f9fbfa] border border-[#e2eae4]">
+                                <div class="flex gap-2 items-start">
+                                    <div class="flex-1 min-w-0" onclick="focusP('${E(p.id)}')">
+                                        <b>${E(p.numero)}</b> ${E(p.nom)}
+                                        <div class="text-xs mt-0.5">${zname(p) || '<span class="text-slate-400">Non assigné</span>'}</div>
+                                    </div>
+                                    ${p.photo ? `<img src="${E(p.photo)}" onclick="big(this.src)" class="w-16 h-12 object-cover rounded shrink-0">` : ''}
+                                    <button class="btn py-1.5 px-3 text-xs shrink-0" onclick="pform('${E(p.id)}')">Fiche</button>
+                                </div>
+                                <div class="grid grid-cols-2 gap-1.5 mt-2">
+                                    <select class="in text-xs py-1.5" onchange="setPostZoneSlot('${E(p.id)}',1,this.value)">${pzOpts(zList[0] || '')}</select>
+                                    <select class="in text-xs py-1.5" onchange="setPostZoneSlot('${E(p.id)}',2,this.value)">${pzOpts(zList[1] || '')}</select>
+                                </div>
+                                <div class="flex gap-1 mt-1.5">${hsel(p.id)}</div>
+                                ${renderPostKillBox(p.id, hid)}
+                            </div>`;
+                        }).join('') : '<p class="text-center text-slate-500 p-3 text-xs">Aucun poste.</p>'}
+                    </div>
+                </details>`;
             },
             postes() {
-                const unassignedCount = s.postes.filter(p => posteZones(p).length == 0).length;
-                const list = postFilter == 'unassigned' ? s.postes.filter(p => posteZones(p).length == 0) : s.postes;
-                const zOpts = id => `<option value="">— Aucune zone —</option>` + s.zones.map(z => `<option value="${E(z.id)}" ${z.id == id ? 'selected' : ''}>${E(z.nom)}</option>`).join('');
-                $('v-postes').innerHTML = `<div class="flex gap-2"><button class="btn flex-1" onclick="setMode('post')">Placer sur carte</button><button class="btn btn-soft flex-1" onclick="pform(null,42.668,2.348)">+ Nouveau poste</button></div>`
-                    + `<div class="card space-y-2">
-                        <div class="flex items-center justify-between gap-2">
-                            <b>Postes (${s.postes.length})</b>
-                            <span class="text-xs font-bold text-slate-500">${unassignedCount} sans zone</span>
-                        </div>
-                        <div class="flex gap-1.5">
-                            <button type="button" onclick="postFilter='all';R.postes()" class="flex-1 py-1.5 px-2.5 rounded-xl text-xs font-extrabold ${postFilter == 'all' ? 'bg-[#1b4332] text-white' : 'bg-[#eef4f0] text-[#163829]'}">Tous (${s.postes.length})</button>
-                            <button type="button" onclick="postFilter='unassigned';R.postes()" class="flex-1 py-1.5 px-2.5 rounded-xl text-xs font-extrabold ${postFilter == 'unassigned' ? 'bg-[#1b4332] text-white' : 'bg-[#eef4f0] text-[#163829]'}">Sans zone (${unassignedCount})</button>
-                        </div>
-                    </div>`
-                    + (list.length ? list.map(p => {
-                        const hid = day().as[p.id];
-                        const zList = posteZones(p);
-                        return `<div class="card">
-                            <div class="flex gap-2 items-start">
-                                <div class="flex-1 min-w-0" onclick="focusP('${E(p.id)}')">
-                                    <b>${E(p.numero)}</b> ${E(p.nom)}
-                                    <div class="text-xs mt-0.5">${zname(p) || '<span class="text-slate-400">Non assigné</span>'}</div>
-                                </div>
-                                ${p.photo ? `<img src="${E(p.photo)}" onclick="big(this.src)" class="w-16 h-12 object-cover rounded shrink-0">` : ''}
-                                <button class="btn py-1.5 px-3 text-xs shrink-0" onclick="pform('${E(p.id)}')">Fiche</button>
-                            </div>
-                            <div class="grid grid-cols-2 gap-1.5 mt-2">
-                                <select class="in text-xs py-1.5" onchange="setPostZoneSlot('${E(p.id)}',1,this.value)">${zOpts(zList[0] || '')}</select>
-                                <select class="in text-xs py-1.5" onchange="setPostZoneSlot('${E(p.id)}',2,this.value)">${zOpts(zList[1] || '')}</select>
-                            </div>
-                            <div class="flex gap-1 mt-1.5">${hsel(p.id)}</div>
-                            ${renderPostKillBox(p.id, hid)}
-                        </div>`;
-                    }).join('') : '<p class="text-center text-slate-500 p-4">Aucun poste.</p>');
+                this.zones();
             },
             equipe() {
                 PH = '';
@@ -5387,115 +5429,116 @@ renderTeamCards();
                     }).join('') || '<p class="text-slate-500 text-center p-4">Aucun historique.</p>');
             },
             compte() {
-                const curAcc = s.admins.find(a => a.id === activeAdminId) || s.admins[0];
-                const bioMap = readBiometricMap();
-                const bioSupported = isBiometricSupported();
-                const curBio = curAcc ? bioMap[curAcc.id] : null;
-                const editingAcc = editingAdminId ? s.admins.find(a => a.id === editingAdminId) : null;
-
-                $('v-compte').innerHTML = `<div class="card space-y-2">
-                    <div class="flex items-center justify-between gap-2">
-                        <div>
-                            <h2 class="font-extrabold text-base text-[#10231b]">Mon compte administrateur</h2>
-                            <div class="text-xs text-slate-500">Connecté en tant que <b>${curAcc ? E(`${curAcc.prenom} ${curAcc.nom}`) : 'Administrateur'}</b></div>
+                go('regl');
+                setTimeout(() => {
+                    const det = $('regl-compte-details');
+                    if (det) det.open = true;
+                    const inner = $('regl-compte-inner');
+                    if (inner) {
+                        const curAcc = s.admins.find(a => a.id === activeAdminId) || s.admins[0];
+                        const bioMap = readBiometricMap();
+                        const bioSupported = isBiometricSupported();
+                        const curBio = curAcc ? bioMap[curAcc.id] : null;
+                        const editingAcc = editingAdminId ? s.admins.find(a => a.id === editingAdminId) : null;
+                        inner.innerHTML = `
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="text-xs text-slate-600">Connecté : <b>${curAcc ? E(`${curAcc.prenom} ${curAcc.nom}`) : 'Administrateur'}</b></div>
+                            <button type="button" onclick="logoutAdmin()" class="btn btn-soft text-xs py-1 px-2.5">Se déconnecter</button>
                         </div>
-                        <button type="button" onclick="logoutAdmin()" class="btn btn-soft text-xs py-1.5 px-2.5">Se déconnecter</button>
-                    </div>
-                    ${accountNotice ? `<div class="p-2.5 rounded-xl bg-[#eef7f1] border border-[#1b4332]/30 text-xs font-extrabold text-[#163829]">${E(accountNotice)}</div>` : ''}
-                    ${curAcc ? `<form onsubmit="saveCurrentAccountProfile(event)" class="space-y-2 pt-1">
-                        <div class="grid grid-cols-2 gap-2">
-                            <div><label>Prénom</label><input id="acc-pre" class="in" value="${E(curAcc.prenom)}"></div>
-                            <div><label>Nom</label><input id="acc-nom" class="in" value="${E(curAcc.nom)}"></div>
-                        </div>
-                        <div class="grid grid-cols-2 gap-2">
-                            <div><label>Identifiant</label><input id="acc-login" class="in" value="${E(curAcc.identifiant)}" autocapitalize="none" autocorrect="off" oninput="this.value=toCleanLogin(this.value)"></div>
-                            <div><label>Téléphone</label><input id="acc-tel" type="tel" class="in" value="${E(curAcc.telephone || '')}" placeholder="Ex. 06 12 34 56 78"></div>
-                        </div>
-                        <div><label>Adresse mail</label><input id="acc-mail" type="email" class="in" value="${E(curAcc.email)}"></div>
-                        <div class="pt-2 border-t border-[#e2eae4] space-y-2">
-                            <div class="text-xs font-extrabold text-[#163829]">Changer / personnaliser mon mot de passe</div>
+                        ${accountNotice ? `<div class="p-2.5 rounded-xl bg-[#eef7f1] border border-[#1b4332]/30 text-xs font-extrabold text-[#163829]">${E(accountNotice)}</div>` : ''}
+                        ${curAcc ? `<form onsubmit="saveCurrentAccountProfile(event)" class="space-y-2">
                             <div class="grid grid-cols-2 gap-2">
-                                <div><label>Nouveau mot de passe</label><input id="acc-new-pass" type="password" class="in" placeholder="6 caractères min."></div>
-                                <div><label>Confirmer le mot de passe</label><input id="acc-conf-pass" type="password" class="in" placeholder="Répéter le mot de passe"></div>
+                                <div><label>Prénom</label><input id="acc-pre" class="in" value="${E(curAcc.prenom)}"></div>
+                                <div><label>Nom</label><input id="acc-nom" class="in" value="${E(curAcc.nom)}"></div>
                             </div>
-                        </div>
-                        <button type="submit" class="btn w-full">Enregistrer mon compte</button>
-                    </form>
-                    <div class="pt-2 border-t border-[#e2eae4] flex items-center justify-between gap-2 text-xs">
-                        <div>
-                            <div class="font-extrabold text-[#163829]">Face ID / Empreinte sur cet appareil</div>
-                            <div class="text-slate-500">${curBio ? `Activé (${E(curBio.enrolledAt || 'enregistré')})` : (bioSupported ? 'Non activé sur ce téléphone' : 'Non disponible (HTTPS requis)')}</div>
-                        </div>
-                        <div class="flex gap-1.5 shrink-0">
-                            ${bioSupported ? `<button type="button" class="btn btn-soft text-xs py-1 px-2.5" onclick="enrollAdminBiometric('${E(curAcc.id)}')">${curBio ? 'Renouveler' : 'Activer'}</button>` : ''}
-                            ${curBio ? `<button type="button" class="btn btn-soft text-xs py-1 px-2.5 text-[#9f2a2a]" onclick="revokeAdminBiometric('${E(curAcc.id)}')">Désactiver</button>` : ''}
-                        </div>
-                    </div>` : ''}
-                </div>
-                ${editingAcc ? `<div class="card space-y-2 !border-[#1b4332]">
-                    <div class="flex items-center justify-between gap-2">
-                        <h3 class="font-extrabold text-sm text-[#10231b]">Modifier le compte de ${E(editingAcc.prenom)} ${E(editingAcc.nom)}</h3>
-                        <button type="button" onclick="cancelEditAdminAccount()" class="btn btn-soft text-xs py-1 px-2">Annuler</button>
-                    </div>
-                    <form onsubmit="saveEditedAdminAccount(event, '${E(editingAcc.id)}')" class="space-y-2">
-                        <div class="grid grid-cols-2 gap-2">
-                            <div><label>Prénom</label><input id="edit-adm-pre" class="in" value="${E(editingAcc.prenom)}"></div>
-                            <div><label>Nom</label><input id="edit-adm-nom" class="in" value="${E(editingAcc.nom)}"></div>
-                        </div>
-                        <div class="grid grid-cols-2 gap-2">
-                            <div><label>Identifiant</label><input id="edit-adm-login" class="in" value="${E(editingAcc.identifiant)}" autocapitalize="none" autocorrect="off" oninput="this.value=toCleanLogin(this.value)"></div>
-                            <div><label>Téléphone</label><input id="edit-adm-tel" type="tel" class="in" value="${E(editingAcc.telephone || '')}" placeholder="Ex. 06 12 34 56 78"></div>
-                        </div>
-                        <div><label>Adresse mail</label><input id="edit-adm-mail" type="email" class="in" value="${E(editingAcc.email)}"></div>
-                        <div class="grid grid-cols-2 gap-2">
-                            <div><label>Nouveau mot de passe (optionnel)</label><input id="edit-adm-pass" type="password" class="in" placeholder="Laisser vide pour garder"></div>
-                            <div><label>Confirmer mot de passe</label><input id="edit-adm-conf" type="password" class="in" placeholder="Répéter"></div>
-                        </div>
-                        <button type="submit" class="btn w-full text-xs">Enregistrer les modifications</button>
-                    </form>
-                </div>` : ''}
-                <div class="card space-y-2">
-                    <h3 class="font-extrabold text-sm text-[#10231b]">Comptes administrateurs (${s.admins.length})</h3>
-                    <div class="space-y-1.5">`
-                    + s.admins.map(a => {
-                        const isMe = a.id === activeAdminId;
-                        const hasBio = !!bioMap[a.id];
-                        return `<div class="p-2.5 rounded-xl bg-[#f4f8f5] border border-[#dce6df] space-y-1.5 text-xs">
+                            <div class="grid grid-cols-2 gap-2">
+                                <div><label>Identifiant</label><input id="acc-login" class="in" value="${E(curAcc.identifiant)}" autocapitalize="none" autocorrect="off" oninput="this.value=toCleanLogin(this.value)"></div>
+                                <div><label>Téléphone</label><input id="acc-tel" type="tel" class="in" value="${E(curAcc.telephone || '')}" placeholder="Ex. 06 12 34 56 78"></div>
+                            </div>
+                            <div><label>Adresse mail</label><input id="acc-mail" type="email" class="in" value="${E(curAcc.email)}"></div>
+                            <div class="pt-2 border-t border-[#e2eae4] space-y-2">
+                                <div class="text-xs font-extrabold text-[#163829]">Changer / personnaliser mon mot de passe</div>
+                                <div class="grid grid-cols-2 gap-2">
+                                    <div><label>Nouveau mot de passe</label><input id="acc-new-pass" type="password" class="in" placeholder="6 caractères min."></div>
+                                    <div><label>Confirmer le mot de passe</label><input id="acc-conf-pass" type="password" class="in" placeholder="Répéter le mot de passe"></div>
+                                </div>
+                            </div>
+                            <button type="submit" class="btn w-full">Enregistrer mon compte</button>
+                        </form>
+                        <div class="pt-2 border-t border-[#e2eae4] flex items-center justify-between gap-2 text-xs">
+                            <div>
+                                <div class="font-extrabold text-[#163829]">Face ID / Empreinte sur cet appareil</div>
+                                <div class="text-slate-500">${curBio ? `Activé (${E(curBio.enrolledAt || 'enregistré')})` : (bioSupported ? 'Non activé sur ce téléphone' : 'Non disponible (HTTPS requis)')}</div>
+                            </div>
+                            <div class="flex gap-1.5 shrink-0">
+                                ${bioSupported ? `<button type="button" class="btn btn-soft text-xs py-1 px-2.5" onclick="enrollAdminBiometric('${E(curAcc.id)}')">${curBio ? 'Renouveler' : 'Activer'}</button>` : ''}
+                                ${curBio ? `<button type="button" class="btn btn-soft text-xs py-1 px-2.5 text-[#9f2a2a]" onclick="revokeAdminBiometric('${E(curAcc.id)}')">Désactiver</button>` : ''}
+                            </div>
+                        </div>` : ''}
+                        ${editingAcc ? `<div class="p-2.5 rounded-xl bg-[#f4f8f5] border border-[#1b4332] space-y-2">
                             <div class="flex items-center justify-between gap-2">
-                                <div class="min-w-0">
-                                    <div class="font-extrabold text-[#10231b]">${E(a.prenom)} ${E(a.nom)} ${isMe ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-[#1b4332] text-white ml-1">Actif</span>' : ''} ${hasBio ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-900 ml-1">Face ID / Empreinte</span>' : ''}</div>
-                                    <div class="text-slate-600 truncate">ID : <b>${E(a.identifiant)}</b> · ${E(a.email)}${a.telephone ? ` · <b>${E(a.telephone)}</b>` : ''}</div>
-                                </div>
-                                <div class="flex items-center gap-1 shrink-0">
-                                    <button type="button" onclick="startEditAdminAccount('${E(a.id)}')" class="btn btn-soft py-1 px-2 text-[11px]">Modifier</button>
-                                    ${s.admins.length > 1 && !isMe ? `<button type="button" onclick="removeAdminAccount('${E(a.id)}')" class="btn btn-soft py-1 px-2 text-[11px] text-[#9f2a2a]">✕</button>` : ''}
-                                </div>
+                                <b class="text-xs text-[#10231b]">Modifier ${E(editingAcc.prenom)} ${E(editingAcc.nom)}</b>
+                                <button type="button" onclick="cancelEditAdminAccount()" class="btn btn-soft text-xs py-1 px-2">Annuler</button>
                             </div>
-                            <div class="flex flex-wrap gap-1 pt-1 border-t border-[#e2eae4]">
-                                <button type="button" onclick="sendAdminInviteSms('${E(a.id)}')" class="btn btn-soft py-1 px-2 text-[11px]">Envoyer SMS</button>
-                                <button type="button" onclick="sendAdminInviteWhatsapp('${E(a.id)}')" class="btn btn-soft py-1 px-2 text-[11px]">WhatsApp</button>
-                                <button type="button" onclick="sendAdminInviteEmail('${E(a.id)}')" class="btn btn-soft py-1 px-2 text-[11px]">Envoyer mail</button>
-                            </div>
+                            <form onsubmit="saveEditedAdminAccount(event, '${E(editingAcc.id)}')" class="space-y-2">
+                                <div class="grid grid-cols-2 gap-2">
+                                    <div><label>Prénom</label><input id="edit-adm-pre" class="in" value="${E(editingAcc.prenom)}"></div>
+                                    <div><label>Nom</label><input id="edit-adm-nom" class="in" value="${E(editingAcc.nom)}"></div>
+                                </div>
+                                <div class="grid grid-cols-2 gap-2">
+                                    <div><label>Identifiant</label><input id="edit-adm-login" class="in" value="${E(editingAcc.identifiant)}" autocapitalize="none" autocorrect="off" oninput="this.value=toCleanLogin(this.value)"></div>
+                                    <div><label>Téléphone</label><input id="edit-adm-tel" type="tel" class="in" value="${E(editingAcc.telephone || '')}" placeholder="Ex. 06 12 34 56 78"></div>
+                                </div>
+                                <div><label>Adresse mail</label><input id="edit-adm-mail" type="email" class="in" value="${E(editingAcc.email)}"></div>
+                                <div class="grid grid-cols-2 gap-2">
+                                    <div><label>Nouveau mot de passe</label><input id="edit-adm-pass" type="password" class="in" placeholder="Optionnel"></div>
+                                    <div><label>Confirmer</label><input id="edit-adm-conf" type="password" class="in" placeholder="Répéter"></div>
+                                </div>
+                                <button type="submit" class="btn w-full text-xs">Enregistrer</button>
+                            </form>
+                        </div>` : ''}
+                        <div class="pt-2 border-t border-[#e2eae4] space-y-1.5">
+                            <div class="text-xs font-extrabold text-[#10231b]">Comptes administrateurs (${s.admins.length})</div>
+                            ${s.admins.map(a => {
+                                const isMe = a.id === activeAdminId;
+                                const hasBio = !!bioMap[a.id];
+                                return `<div class="p-2.5 rounded-xl bg-[#f4f8f5] border border-[#dce6df] space-y-1.5 text-xs">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <div class="min-w-0">
+                                            <div class="font-extrabold text-[#10231b]">${E(a.prenom)} ${E(a.nom)} ${isMe ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-[#1b4332] text-white ml-1">Actif</span>' : ''} ${hasBio ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-900 ml-1">Face ID / Empreinte</span>' : ''}</div>
+                                            <div class="text-slate-600 truncate">ID : <b>${E(a.identifiant)}</b> · ${E(a.email)}${a.telephone ? ` · <b>${E(a.telephone)}</b>` : ''}</div>
+                                        </div>
+                                        <div class="flex items-center gap-1 shrink-0">
+                                            <button type="button" onclick="startEditAdminAccount('${E(a.id)}')" class="btn btn-soft py-1 px-2 text-[11px]">Modifier</button>
+                                            ${s.admins.length > 1 && !isMe ? `<button type="button" onclick="removeAdminAccount('${E(a.id)}')" class="btn btn-soft py-1 px-2 text-[11px] text-[#9f2a2a]">✕</button>` : ''}
+                                        </div>
+                                    </div>
+                                    <div class="flex flex-wrap gap-1 pt-1 border-t border-[#e2eae4]">
+                                        <button type="button" onclick="sendAdminInviteSms('${E(a.id)}')" class="btn btn-soft py-1 px-2 text-[11px]">Envoyer SMS</button>
+                                        <button type="button" onclick="sendAdminInviteWhatsapp('${E(a.id)}')" class="btn btn-soft py-1 px-2 text-[11px]">WhatsApp</button>
+                                        <button type="button" onclick="sendAdminInviteEmail('${E(a.id)}')" class="btn btn-soft py-1 px-2 text-[11px]">Envoyer mail</button>
+                                    </div>
+                                </div>`;
+                            }).join('')}
+                            <form onsubmit="addAdminAccount(event)" class="pt-2 border-t border-[#e2eae4] space-y-2">
+                                <div class="text-xs font-extrabold text-[#163829]">Ajouter un autre administrateur</div>
+                                <div class="grid grid-cols-2 gap-2">
+                                    <input id="new-adm-pre" required placeholder="Prénom" class="in">
+                                    <input id="new-adm-nom" required placeholder="Nom" class="in">
+                                </div>
+                                <div class="grid grid-cols-2 gap-2">
+                                    <input id="new-adm-mail" type="email" required placeholder="Adresse mail" class="in">
+                                    <input id="new-adm-tel" type="tel" placeholder="Téléphone (SMS/WA)" class="in">
+                                </div>
+                                <div class="grid grid-cols-2 gap-2">
+                                    <input id="new-adm-login" placeholder="Identifiant (auto)" autocapitalize="none" autocorrect="off" class="in" oninput="this.value=toCleanLogin(this.value)">
+                                    <input id="new-adm-pass" type="password" required placeholder="Mot de passe (6 car. min.)" class="in">
+                                </div>
+                                <button type="submit" class="btn w-full text-xs">Créer le compte administrateur</button>
+                            </form>
                         </div>`;
-                    }).join('')
-                    + `</div>
-                    <form onsubmit="addAdminAccount(event)" class="pt-2 border-t border-[#e2eae4] space-y-2">
-                        <div class="text-xs font-extrabold text-[#163829]">Ajouter un autre administrateur</div>
-                        <div class="grid grid-cols-2 gap-2">
-                            <input id="new-adm-pre" required placeholder="Prénom" class="in">
-                            <input id="new-adm-nom" required placeholder="Nom" class="in">
-                        </div>
-                        <div class="grid grid-cols-2 gap-2">
-                            <input id="new-adm-mail" type="email" required placeholder="Adresse mail" class="in">
-                            <input id="new-adm-tel" type="tel" placeholder="Téléphone (SMS/WA)" class="in">
-                        </div>
-                        <div class="grid grid-cols-2 gap-2">
-                            <input id="new-adm-login" placeholder="Identifiant (auto)" autocapitalize="none" autocorrect="off" class="in" oninput="this.value=toCleanLogin(this.value)">
-                            <input id="new-adm-pass" type="password" required placeholder="Mot de passe (6 car. min.)" class="in">
-                        </div>
-                        <button type="submit" class="btn w-full text-xs">Créer le compte administrateur</button>
-                    </form>
-                </div>`;
+                    }
+                }, 0);
             },
             regl() {
                 const start = s.season || '2026-09-13';
@@ -5505,6 +5548,14 @@ renderTeamCards();
                 const storageUsedKb = Math.round((JSON.stringify(s).length * 2) / 1024);
 
                 $('v-regl').innerHTML = `
+                <details id="regl-compte-details" class="card">
+                    <summary class="flex items-center justify-between font-extrabold text-sm text-[#10231b]">
+                        <span>👤 Mon compte &amp; Administrateurs (${s.admins.length})</span>
+                        <span class="text-[11px] font-bold text-[#2d6a4f]">Ouvrir</span>
+                    </summary>
+                    <div id="regl-compte-inner" class="pt-2.5 space-y-2"></div>
+                </details>
+
                 <div class="flex items-center justify-between gap-2">
                     <div>
                         <div class="text-[11px] font-extrabold text-[#2d6a4f]">CONFIGURATION COMPLÈTE</div>
@@ -5746,6 +5797,7 @@ renderTeamCards();
                         <button class="btn btn-danger w-full" onclick="if(confirm('Effacer toutes les données locales et distantes ?')){s=DEF();setPendingFlag(false);save(true);render();zones()}">Réinitialiser toutes les données</button>
                     </div>
                 </details>`;
+                setTimeout(() => { const el=$('regl-compte-inner'); if(el && !el.innerHTML.trim()) { const prevDet=$('regl-compte-details'); const wasOpen=prevDet?prevDet.open:false; R.compte(); if(prevDet) prevDet.open=wasOpen; } }, 0);
             }
         };
         function shareOrDownloadZoneCard(zid) {
@@ -6184,8 +6236,7 @@ renderTeamCards();
         };
 
         $('dt').value = D;
-        if ($('ses-sel')) $('ses-sel').value = SESS;
-        $('dt').onchange = e => applyDateChange(e.target.value);
+                $('dt').onchange = e => applyDateChange(e.target.value);
         injectWebManifest();
         initMap();
         go('carte');
