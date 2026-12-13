@@ -281,7 +281,7 @@
             </div>
         </div>
         <div class="flex items-center gap-1.5 shrink-0">
-            <button type="button" onclick="openTopCompte()" class="top-ctrl !bg-white/20 hover:!bg-white/30">Compte</button>
+            <button type="button" onclick="openTopCompte()" title="Mon compte & Administrateurs" aria-label="Mon compte & Administrateurs" class="top-ctrl !bg-white/20 hover:!bg-white/30 !px-2.5 !py-1.5 text-sm leading-none">👤</button>
             <input type="date" id="dt" class="top-ctrl w-[114px] sm:w-auto" style="color-scheme:dark">
             <button type="button" onclick="logoutAdmin()" title="Se déconnecter" class="top-ctrl !bg-white/10 hover:!bg-white/20">Sortir</button>
         </div>
@@ -2999,20 +2999,12 @@ renderTeamCards();
         ];
 
         function openTopCompte() {
-            go('regl');
-            setTimeout(() => {
-                const det = $('regl-compte-details');
-                if (det) {
-                    det.open = true;
-                    det.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                }
-            }, 60);
+            go('compte');
         }
 
         function go(t) {
             if (t === 'battue') t = 'carnet';
             if (t === 'postes') t = 'zones';
-            if (t === 'compte') t = 'regl';
             tab = t;
             ALL_SECTIONS.forEach(k => {
                 const el = $('v-' + k);
@@ -5519,11 +5511,9 @@ renderTeamCards();
                     }).join('') || '<p class="text-slate-500 text-center p-4">Aucun historique.</p>');
             },
             compte() {
-                go('regl');
+                if (tab !== 'compte') go('compte');
                 setTimeout(() => {
-                    const det = $('regl-compte-details');
-                    if (det) det.open = true;
-                    const inner = $('regl-compte-inner');
+                    const inner = $('v-compte');
                     if (inner) {
                         const curAcc = s.admins.find(a => a.id === activeAdminId) || s.admins[0];
                         const bioMap = readBiometricMap();
@@ -5638,13 +5628,6 @@ renderTeamCards();
                 const storageUsedKb = Math.round((JSON.stringify(s).length * 2) / 1024);
 
                 $('v-regl').innerHTML = `
-                <details id="regl-compte-details" class="card">
-                    <summary class="flex items-center justify-between font-extrabold text-sm text-[#10231b]">
-                        <span>👤 Mon compte &amp; Administrateurs (${s.admins.length})</span>
-                        <span class="text-[11px] font-bold text-[#2d6a4f]">Ouvrir</span>
-                    </summary>
-                    <div id="regl-compte-inner" class="pt-2.5 space-y-2"></div>
-                </details>
 
                 <div class="flex items-center justify-between gap-2">
                     <div>
@@ -5887,7 +5870,6 @@ renderTeamCards();
                         <button class="btn btn-danger w-full" onclick="if(confirm('Effacer toutes les données locales et distantes ?')){s=DEF();setPendingFlag(false);save(true);render();zones()}">Réinitialiser toutes les données</button>
                     </div>
                 </details>`;
-                setTimeout(() => { const el=$('regl-compte-inner'); if(el && !el.innerHTML.trim()) { const prevDet=$('regl-compte-details'); const wasOpen=prevDet?prevDet.open:false; R.compte(); if(prevDet) prevDet.open=wasOpen; } }, 0);
             }
         };
         function shareOrDownloadZoneCard(zid) {
