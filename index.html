@@ -2764,7 +2764,7 @@ renderTeamCards();
                 }
                 if (!initialRemoteDone) {
                     initialRemoteDone = true;
-                    clearInitialZoneSelection(false);
+                    if (!manualDateLock) clearInitialZoneSelection(false);
                 } else {
                     const rec = ensureDayRecord(D);
                     if (!manualSessionLock) {
@@ -2821,6 +2821,8 @@ renderTeamCards();
             }
         });
 
+        let manualDateLock = false;
+
         setInterval(() => {
             if (isOnlineNow() && !fbConnected) {
                 try { db.goOnline(); } catch (e) {}
@@ -2829,8 +2831,8 @@ renderTeamCards();
                 save(true);
             }
             const todayIso = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
-            if (todayIso !== D && !manualSessionLock) {
-                applyDateChange(todayIso);
+            if (todayIso !== D && !manualSessionLock && !manualDateLock) {
+                applyDateChange(todayIso, false);
                 return;
             }
             if (manualSessionLock) return;
@@ -3163,12 +3165,47 @@ renderTeamCards();
             }
         }
 
+        function captureOpenDetailsState() {
+            const openMap = {};
+            ['zones', 'postes', 'equipe', 'gibier', 'histo', 'compte', 'carnet', 'regl'].forEach(sec => {
+                const secEl = $('v-' + sec);
+                if (!secEl) return;
+                const list = Array.from(secEl.querySelectorAll('details'));
+                if (list.length) {
+                    openMap[sec] = list.map((d, idx) => {
+                        const key = d.dataset.detailsKey || (d.querySelector('summary')?.textContent || '').trim() || ('details_' + idx);
+                        d.dataset.detailsKey = key;
+                        return [key, !!d.open];
+                    });
+                }
+            });
+            return openMap;
+        }
+
+        function restoreOpenDetailsState(openMap) {
+            if (!openMap || typeof openMap !== 'object') return;
+            Object.entries(openMap).forEach(([sec, entries]) => {
+                const secEl = $('v-' + sec);
+                if (!secEl || !Array.isArray(entries)) return;
+                const list = Array.from(secEl.querySelectorAll('details'));
+                list.forEach((d, idx) => {
+                    const key = (d.querySelector('summary')?.textContent || '').trim() || ('details_' + idx);
+                    const found = entries.find(item => item[0] === key);
+                    if (found) {
+                        d.open = !!found[1];
+                    }
+                });
+            });
+        }
+
         function render() {
+            const openDetails = captureOpenDetailsState();
             applyVisualTheme();
             updateHeaderDateHighlight();
             updateOfflineBanner();
             syncMapZoneSelect();
             if (R[tab]) R[tab]();
+            restoreOpenDetailsState(openDetails);
             $('ttl').textContent = s.name;
             markers();
         }
@@ -4301,8 +4338,9 @@ renderTeamCards();
             inp.value = '';
         }
 
-        function applyDateChange(newIso) {
+        function applyDateChange(newIso, isManual = true) {
             if (!newIso) return;
+            if (isManual) manualDateLock = true;
             const prevDay = D;
             D = newIso;
             battueSaveBanner = '';
@@ -6162,7 +6200,7 @@ renderTeamCards();
         };
 
         $('dt').value = D;
-        $('dt').onchange = e => applyDateChange(e.target.value);
+        $('dt').onchange = e => applyDateChange(e.target.value, true);
         injectWebManifest();
         initMap();
         go('carte');
