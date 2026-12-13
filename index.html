@@ -1563,9 +1563,13 @@ body{font-family:system-ui,-apple-system,sans-serif;margin:0;background:#eaf0ec;
   <select id="me-hunter" onchange="onChangeActiveHunter()" style="margin-bottom:6px"></select>
   <div id="my-notifs-list"></div>
 </div>
-<div class="alert">
+<div class="alert" id="safety-alert-card">
   <div style="font-weight:800">⚠️ Consignes de sécurité du jour</div>
   <div id="safety-box" style="margin-top:4px;font-weight:600"></div>
+  <div id="presence-banner" style="margin-top:10px;padding:10px;border-radius:12px;background:#fee2e2;border:1.5px solid #dc2626;color:#991b1b;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+    <div id="presence-status-txt" style="font-size:12px;font-weight:800"></div>
+    <button type="button" class="btn" id="presence-toggle-btn" style="background:#dc2626" onclick="toggleHunterPresence()">Marquer Présent</button>
+  </div>
   <div style="margin-top:10px;padding-top:10px;border-top:1px solid rgba(159,42,42,0.25);display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
     <div id="ack-status-txt" style="font-size:12px;font-weight:800"></div>
     <button type="button" class="btn" id="ack-sign-btn" onclick="signSafetyRules()">✍️ Émarger les consignes</button>
@@ -1760,6 +1764,90 @@ function toggleNotifDrawer() {
 }
 
 const PENDING_ACKS_KEY = 'acca_mosset_hunter_pending_acks';
+const PENDING_PRESENCE_KEY = 'acca_mosset_hunter_pending_presence';
+
+function isHunterPresentNow(hid) {
+  if (!hid) return false;
+  try {
+    const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+    if (raw && Array.isArray(raw.hunters)) {
+      const found = raw.hunters.find(x => x && x.id === hid);
+      if (found && typeof found.present === 'boolean') return found.present;
+    }
+  } catch (e) {}
+  try {
+    const q = JSON.parse(localStorage.getItem(PENDING_PRESENCE_KEY) || '[]');
+    if (Array.isArray(q)) {
+      for (let i = q.length - 1; i >= 0; i--) {
+        const it = q[i];
+        if (it && it.hunterId === hid && it.date === CFG.date) return !!it.present;
+      }
+    }
+  } catch (e) {}
+  const h = CFG.team.find(x => x.id === hid);
+  return !!(h && h.present);
+}
+
+function renderHunterPresenceStatus() {
+  const banner = document.getElementById('presence-banner');
+  const txt = document.getElementById('presence-status-txt');
+  const btn = document.getElementById('presence-toggle-btn');
+  if (!banner || !txt || !btn) return;
+  const h = CFG.team.find(x => x.id === currentHunterId);
+  const who = h ? ((h.prenom || '') + ' ' + (h.nom || '')).trim() : 'Chasseur';
+  const isPres = isHunterPresentNow(currentHunterId);
+  const postTxt = (h && h.postToday) ? ('Poste : ' + h.postToday) : 'Poste non encore attribué';
+  if (isPres) {
+    banner.style.background = '#fef2f2';
+    banner.style.borderColor = '#dc2626';
+    banner.style.color = '#991b1b';
+    txt.textContent = '✓ Présent aujourd’hui (' + who + ') · ' + postTxt;
+    btn.textContent = 'Marquer Absent';
+    btn.style.background = '#7f1d1d';
+  } else {
+    banner.style.background = '#fee2e2';
+    banner.style.borderColor = '#dc2626';
+    banner.style.color = '#991b1b';
+    txt.textContent = '⚠️ Non marqué présent (' + who + ') · ' + postTxt;
+    btn.textContent = 'Marquer Présent';
+    btn.style.background = '#dc2626';
+  }
+}
+
+function toggleHunterPresence() {
+  if (!currentHunterId) return;
+  const h = CFG.team.find(x => x.id === currentHunterId);
+  const who = h ? ((h.prenom || '') + ' ' + (h.nom || '')).trim() : 'Chasseur';
+  const nextPres = !isHunterPresentNow(currentHunterId);
+  const item = {
+    id: 'pres_' + Date.now() + '_' + currentHunterId,
+    date: CFG.date,
+    hunterId: currentHunterId,
+    hunterName: who,
+    present: nextPres
+  };
+  try {
+    const q = JSON.parse(localStorage.getItem(PENDING_PRESENCE_KEY) || '[]');
+    q.push(item);
+    localStorage.setItem(PENDING_PRESENCE_KEY, JSON.stringify(q));
+    localStorage.setItem(PENDING_PUSH_KEY, '1');
+  } catch (e) {}
+  try {
+    const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+    if (raw && Array.isArray(raw.hunters)) {
+      const target = raw.hunters.find(x => x && x.id === currentHunterId);
+      if (target) target.present = nextPres;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(raw));
+    }
+  } catch (e) {}
+  try {
+    if (window.opener && !window.opener.closed) {
+      window.opener.postMessage({ type: 'ACCA_HUNTER_PRESENCE', payload: item }, '*');
+    }
+  } catch (e) {}
+  renderHunterPresenceStatus();
+  renderTeamCards();
+}
 
 function getHunterAckAt(hid) {
   if (!hid) return '';
@@ -1841,6 +1929,7 @@ function onChangeActiveHunter() {
   try { localStorage.setItem(ACTIVE_HUNTER_KEY, currentHunterId); } catch (e) {}
   if (currentHunterId) hSel.value = currentHunterId;
   renderPersonalNotifications();
+  renderHunterPresenceStatus();
   renderHunterAckStatus();
 }
 
@@ -1881,22 +1970,29 @@ function submitKill() {
   document.getElementById('k-ring').value = '';
 }
 
-const listEl = document.getElementById('team-list');
-CFG.team.forEach(h => {
-  const div = document.createElement('div');
-  div.className = 'card';
-  const histHtml = h.battues.length
-    ? h.battues.map(b => '<div style="font-size:12px;padding:3px 0;border-top:1px solid #eef4f0">' + b.dateFr + ' (' + b.session + ') – ' + (b.zone || 'Zone') + (b.post ? ' · ' + b.post : '') + '</div>').join('')
-    : '<div style="font-size:12px;color:#64748b">Aucune battue enregistrée.</div>';
-  const killsHtml = h.seasonKills.length
-    ? h.seasonKills.map(k => '<div style="font-size:12px;color:#9a5b13;font-weight:700">Prélèvement : ' + k.sp + (k.code ? ' (' + k.code + ')' : '') + ' le ' + k.date + '</div>').join('')
-    : '';
-  div.innerHTML = '<div class="row" onclick="const d=this.nextElementSibling;d.style.display=d.style.display===\'none\'?\'block\':\'none\'"><div><b>' + h.nom.toUpperCase() + ' ' + h.prenom + '</b> <span class="tag">' + h.role + '</span><div style="font-size:12px;color:#475569;margin-top:2px">' + (h.present ? 'Présent' : 'Absent') + (h.postToday ? ' · ' + h.postToday : '') + ' · ' + h.battues.length + ' battue(s)</div></div><span class="tag">Fiche</span></div><div style="display:none;margin-top:8px">' + killsHtml + histHtml + '</div>';
-  listEl.appendChild(div);
-});
+function renderTeamCards() {
+  const listEl = document.getElementById('team-list');
+  if (!listEl) return;
+  listEl.innerHTML = '';
+  CFG.team.forEach(h => {
+    const isPres = isHunterPresentNow(h.id);
+    const div = document.createElement('div');
+    div.className = 'card';
+    const histHtml = h.battues.length
+      ? h.battues.map(b => '<div style="font-size:12px;padding:3px 0;border-top:1px solid #eef4f0">' + b.dateFr + ' (' + b.session + ') – ' + (b.zone || 'Zone') + (b.post ? ' · ' + b.post : '') + '</div>').join('')
+      : '<div style="font-size:12px;color:#64748b">Aucune battue enregistrée.</div>';
+    const killsHtml = h.seasonKills.length
+      ? h.seasonKills.map(k => '<div style="font-size:12px;color:#9a5b13;font-weight:700">Prélèvement : ' + k.sp + (k.code ? ' (' + k.code + ')' : '') + ' le ' + k.date + '</div>').join('')
+      : '';
+    div.innerHTML = '<div class="row" onclick="const d=this.nextElementSibling;d.style.display=d.style.display==='none'?'block':'none'"><div><b>' + h.nom.toUpperCase() + ' ' + h.prenom + '</b> <span class="tag">' + h.role + '</span><div style="font-size:12px;color:' + (isPres ? '#dc2626' : '#475569') + ';font-weight:' + (isPres ? '800' : '400') + ';margin-top:2px">' + (isPres ? 'Présent' : 'Absent') + (h.postToday ? ' · ' + h.postToday : ' · Poste non attribué') + ' · ' + h.battues.length + ' battue(s)</div></div><span class="tag">Fiche</span></div><div style="display:none;margin-top:8px">' + killsHtml + histHtml + '</div>';
+    listEl.appendChild(div);
+  });
+}
+renderTeamCards();
 
 renderCollectiveBanner();
 renderPersonalNotifications();
+renderHunterPresenceStatus();
 renderHunterAckStatus();
 <\/script>
 </body>
@@ -2323,6 +2419,7 @@ renderHunterAckStatus();
                 return false;
             }
         }
+        mergePendingHunterPresence();
         mergePendingHunterAcks();
         if (mergePendingHunterKills()) {
             pendingCloudPush = true;
@@ -2476,7 +2573,8 @@ renderHunterAckStatus();
                 fbApplying = true;
                 const prevZoneId = day().zoneId || '';
                 s = normalizeState(remote);
-                mergePendingHunterAcks();
+                mergePendingHunterPresence();
+        mergePendingHunterAcks();
                 mergePendingHunterKills();
                 if (activeAdminId && !s.admins.some(a => a.id === activeAdminId)) {
                     activeAdminId = '';
@@ -2542,8 +2640,8 @@ renderHunterAckStatus();
 
 
         window.addEventListener('storage', e => {
-            if (e && (e.key === HUNTER_PENDING_ACKS_KEY || e.key === HUNTER_PENDING_KILLS_KEY || e.key === K)) {
-                if (mergePendingHunterAcks() || mergePendingHunterKills()) {
+            if (e && (e.key === HUNTER_PENDING_PRESENCE_KEY || e.key === HUNTER_PENDING_ACKS_KEY || e.key === HUNTER_PENDING_KILLS_KEY || e.key === K)) {
+                if (mergePendingHunterPresence() || mergePendingHunterAcks() || mergePendingHunterKills()) {
                     save(true);
                 }
                 render();
@@ -2551,8 +2649,8 @@ renderHunterAckStatus();
         });
         window.addEventListener('message', e => {
             const data = e && e.data;
-            if (data && data.type === 'ACCA_HUNTER_ACK') {
-                if (mergePendingHunterAcks()) {
+            if (data && (data.type === 'ACCA_HUNTER_ACK' || data.type === 'ACCA_HUNTER_PRESENCE')) {
+                if (mergePendingHunterPresence() || mergePendingHunterAcks()) {
                     save(true);
                 }
                 render();
@@ -2861,6 +2959,9 @@ renderHunterAckStatus();
         }
 
         function render() {
+            if (mergePendingHunterPresence() || mergePendingHunterAcks()) {
+                save(true);
+            }
             if ($('ses-sel')) $('ses-sel').value = SESS;
             updateHeaderDateHighlight();
             updateOfflineBanner();
@@ -4229,6 +4330,32 @@ renderHunterAckStatus();
         function ensureAckSentMap(sessObj) {
             if (!sessObj || typeof sessObj !== 'object') return;
             if (!sessObj.consignesSent || typeof sessObj.consignesSent !== 'object') sessObj.consignesSent = {};
+        }
+
+
+        const HUNTER_PENDING_PRESENCE_KEY = 'acca_mosset_hunter_pending_presence';
+
+        function mergePendingHunterPresence() {
+            try {
+                const rawQueue = JSON.parse(localStorage.getItem(HUNTER_PENDING_PRESENCE_KEY) || '[]');
+                if (!Array.isArray(rawQueue) || !rawQueue.length) return false;
+                let changed = false;
+                rawQueue.forEach(item => {
+                    if (!item || !item.hunterId || item.date !== D) return;
+                    const h = H(item.hunterId);
+                    if (h && typeof item.present === 'boolean' && h.present !== item.present) {
+                        h.present = item.present;
+                        if (!h.present) {
+                            for (const k in day().as) if (day().as[k] == h.id) delete day().as[k];
+                        }
+                        changed = true;
+                    }
+                });
+                localStorage.removeItem(HUNTER_PENDING_PRESENCE_KEY);
+                return changed;
+            } catch (e) {
+                return false;
+            }
         }
 
         function mergePendingHunterAcks() {
