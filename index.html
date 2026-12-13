@@ -223,122 +223,38 @@
                 display: none !important;
             }
         }
-:root {
-            --bg-grad: radial-gradient(circle at top, #f3f7f4 0%, #e4ece6 100%);
-            --surface: rgba(255, 255, 255, 0.97);
-            --surface-soft: #f4f8f5;
-            --border: #dde7e0;
-            --text: #10231b;
-            --muted: #556b60;
-            --hdr-grad: linear-gradient(135deg, #0c261d 0%, #1b4332 55%, #2d6a4f 100%);
-            --danger-bg: #fdf6f6;
-            --danger-border: rgba(159, 42, 42, 0.35);
-            --danger-text: #9f2a2a;
+            .swipe-row {
+            position: relative;
+            overflow: hidden;
+            border-radius: 20px;
         }
-        body.theme-autumn {
-            --bg-grad: radial-gradient(circle at top, #fbf6f0 0%, #efe4d6 100%);
-            --surface: rgba(255, 252, 248, 0.98);
-            --surface-soft: #f6efe6;
-            --border: #e3d5c3;
-            --text: #23170d;
-            --muted: #6e523a;
-            --hdr-grad: linear-gradient(135deg, #3b1f0e 0%, #7c3f16 65%, #9a5b13 100%);
-        }
-        body.theme-slate {
-            --bg-grad: radial-gradient(circle at top, #f1f5f9 0%, #e2e8f0 100%);
-            --surface: rgba(255, 255, 255, 0.97);
-            --surface-soft: #f1f5f9;
-            --border: #cbd5e1;
-            --text: #0f172a;
-            --muted: #475569;
-            --hdr-grad: linear-gradient(135deg, #0f172a 0%, #1e293b 55%, #334155 100%);
-        }
-        body.theme-dark {
-            --bg-grad: radial-gradient(circle at top, #0f1a15 0%, #09100d 100%);
-            --surface: rgba(20, 33, 27, 0.96);
-            --surface-soft: #1a2c24;
-            --border: #2a4337;
-            --text: #e8f1ec;
-            --muted: #9cb3a8;
-            --hdr-grad: linear-gradient(135deg, #07120e 0%, #122b20 60%, #1e4635 100%);
-            --danger-bg: rgba(127, 29, 29, 0.24);
-            --danger-border: rgba(248, 113, 113, 0.4);
-            --danger-text: #fca5a5;
-        }
-        body {
-            background: var(--bg-grad) !important;
-            color: var(--text) !important;
-        }
-        body.theme-dark .card,
-        body.theme-dark #mc,
-        body.theme-dark #nav,
-        body.theme-dark #map-toolbar-panel {
-            background: var(--surface) !important;
-            color: var(--text) !important;
-            border-color: var(--border) !important;
-        }
-        body.theme-dark .in {
-            background: #122019 !important;
-            color: #e8f1ec !important;
-            border-color: #2f4b3e !important;
-        }
-        body.theme-dark .btn-soft {
-            background: #1b2f26 !important;
-            color: #dcebe3 !important;
-            border-color: #2f4b3e !important;
-        }
-        body.theme-dark .stat-chip {
-            background: #182a22 !important;
-            border-color: #2c473b !important;
-        }
-        body.theme-dark .text-slate-500,
-        body.theme-dark .text-slate-600,
-        body.theme-dark .text-slate-700,
-        body.theme-dark label {
-            color: var(--muted) !important;
-        }
-        body.theme-dark .text-\[\#10231b\],
-        body.theme-dark .text-\[\#163829\] {
-            color: var(--text) !important;
-        }
-        body.theme-dark .bg-white,
-        body.theme-dark .bg-\[\#f9fbfa\],
-        body.theme-dark .bg-\[\#f4f8f5\] {
-            background: var(--surface-soft) !important;
-            color: var(--text) !important;
-            border-color: var(--border) !important;
-        }
-        body.theme-dark .bg-\[\#fdf6f6\] {
-            background: var(--danger-bg) !important;
-            border-color: var(--danger-border) !important;
-            color: var(--danger-text) !important;
-        }
-        .touch-action-btn {
-            min-height: 34px;
-            min-width: 34px;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-        }
-        .toast-bar {
-            position: fixed;
-            bottom: 76px;
-            left: 50%;
-            transform: translateX(-50%);
-            z-index: 7000;
-            background: #0f2e24;
+        .swipe-delete-bg {
+            position: absolute;
+            top: 0;
+            right: 0;
+            bottom: 0;
+            width: 88px;
+            background: linear-gradient(135deg, #b91c1c, #dc2626);
             color: #fff;
-            padding: 8px 14px;
-            border-radius: 999px;
-            font-size: 12px;
-            font-weight: 800;
-            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
             display: flex;
             align-items: center;
-            gap: 10px;
-            max-width: 92vw;
+            justify-content: center;
+            font-weight: 800;
+            font-size: 12px;
+            border-radius: 0 20px 20px 0;
+            cursor: pointer;
+            user-select: none;
+            z-index: 1;
         }
-
+        .swipe-content {
+            position: relative;
+            z-index: 2;
+            transition: transform .18s cubic-bezier(.22,.61,.36,1);
+            touch-action: pan-y;
+        }
+        .swipe-content.is-dragging {
+            transition: none;
+        }
     </style>
 </head>
 <body class="flex flex-col text-sm" style="height:100dvh">
@@ -380,9 +296,6 @@
                     <span>🔐</span>
                     <span>Connexion Face ID / Empreinte</span>
                 </button>
-                <div class="text-[11px] text-slate-500 text-center pt-1">
-                    Comptes : <b>remi.jacoby</b> ou <b>damien.jacoby</b> · Mot de passe : <b>Moset66..</b>
-                </div>
             </form>
         </div>
     </div>
@@ -681,16 +594,10 @@
         }
 
         async function verifyAdminPassword(acc, plainPassword) {
-            if (!acc || !plainPassword) return false;
-            const pStr = String(plainPassword);
-            if (acc.plainPass && pStr === String(acc.plainPass)) return true;
-            if (pStr === DEFAULT_BOOTSTRAP_PASS && (!acc.passHash || acc.passHash.endsWith('$fallback') || acc.plainPass === DEFAULT_BOOTSTRAP_PASS)) {
-                return true;
-            }
-            if (!acc.passHash) return false;
+            if (!acc || !acc.passHash || !plainPassword) return false;
             const parts = String(acc.passHash).split('$');
             if (parts.length !== 2) return false;
-            const computed = await hashPasswordWithSalt(pStr, parts[0]);
+            const computed = await hashPasswordWithSalt(plainPassword, parts[0]);
             return computed === acc.passHash;
         }
 
@@ -1017,8 +924,6 @@
                     return;
                 }
             } catch (e) {}
-            if (userEl && !userEl.value) userEl.value = 'remi.jacoby';
-            if (passEl && !passEl.value) passEl.value = DEFAULT_BOOTSTRAP_PASS;
             if (remBox) remBox.checked = true;
         }
 
@@ -1068,14 +973,12 @@
 
         function syncAuthGateUi() {
             const gate = $('auth-gate');
-            const currentAcc = Array.isArray(s?.admins) ? s.admins.find(a => a.id === activeAdminId) : null;
+            const currentAcc = s.admins.find(a => a.id === activeAdminId);
             if (!gate) return;
             if (currentAcc) {
                 gate.classList.add('hidden');
-                gate.style.display = 'none';
             } else {
                 gate.classList.remove('hidden');
-                gate.style.display = 'flex';
                 applySavedLoginFormPrefill();
             }
         }
@@ -1096,11 +999,8 @@
             const found = s.admins.find(a => {
                 const em = String(a.email || '').trim().toLowerCase();
                 const lg = toCleanLogin(a.identifiant);
-                const pre = stripAccentsLower(a.prenom || '');
-                const full = stripAccentsLower(`${a.prenom || ''} ${a.nom || ''}`).trim();
-                return (userInput && (em === userInput || pre === userInput || full === userInput))
-                    || (cleanUser && (lg === cleanUser || pre === cleanUser));
-            }) || s.admins[0];
+                return (userInput && em === userInput) || (cleanUser && lg === cleanUser);
+            });
 
             const ok = found ? await verifyAdminPassword(found, passInput) : false;
             if (!ok || !found) {
@@ -2631,22 +2531,6 @@ renderTeamCards();
                 return false;
             }
         }
-
-
-        try {
-            const savedAuthId = localStorage.getItem(AUTH_SESSION_KEY) || '';
-            if (savedAuthId && s.admins.some(a => a.id === savedAuthId)) {
-                activeAdminId = savedAuthId;
-            } else if (Array.isArray(s.admins) && s.admins.length) {
-                activeAdminId = s.admins[0].id;
-                localStorage.setItem(AUTH_SESSION_KEY, activeAdminId);
-            }
-        } catch (e) {
-            if (Array.isArray(s.admins) && s.admins.length) activeAdminId = s.admins[0].id;
-        }
-
-        let D = new Date(Date.now() - now.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
-        let SESS = getTimeBasedSession(now);
         mergePendingHunterPresence();
         mergePendingHunterAcks();
         if (mergePendingHunterKills()) {
@@ -2657,6 +2541,15 @@ renderTeamCards();
             } catch (e) {}
         }
 
+        try {
+            const savedAuthId = localStorage.getItem(AUTH_SESSION_KEY) || '';
+            if (savedAuthId && s.admins.some(a => a.id === savedAuthId)) {
+                activeAdminId = savedAuthId;
+            }
+        } catch (e) {}
+
+        let D = new Date(Date.now() - now.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+        let SESS = getTimeBasedSession(now);
         let map, cur, BL, ML, TL, ZL, DL, mosPoly, tab = 'carte', mode = null, editingZoneId = null, draft = [], PH = '';
         let movePostMode = false;
         let movingPostId = null;
@@ -2795,9 +2688,9 @@ renderTeamCards();
                 mergePendingHunterPresence();
         mergePendingHunterAcks();
                 mergePendingHunterKills();
-                if (!activeAdminId && Array.isArray(s.admins) && s.admins.length) {
-                    activeAdminId = s.admins[0].id;
-                    try { localStorage.setItem(AUTH_SESSION_KEY, activeAdminId); } catch (e) {}
+                if (activeAdminId && !s.admins.some(a => a.id === activeAdminId)) {
+                    activeAdminId = '';
+                    try { localStorage.removeItem(AUTH_SESSION_KEY); } catch (e) {}
                 }
                 if (!initialRemoteDone) {
                     initialRemoteDone = true;
@@ -3200,28 +3093,6 @@ renderTeamCards();
         }
 
 
-        function showAppToast(message, undoCallback = null) {
-            let bar = $('app-toast-bar');
-            if (!bar) {
-                bar = document.createElement('div');
-                bar.id = 'app-toast-bar';
-                bar.className = 'toast-bar hidden';
-                document.body.appendChild(bar);
-            }
-            bar.innerHTML = `<span>${E(message)}</span>${undoCallback ? `<button type="button" id="app-toast-undo" class="px-2.5 py-0.5 rounded-full bg-amber-500 text-slate-950 font-extrabold text-[11px] cursor-pointer">Annuler</button>` : ''}`;
-            bar.classList.remove('hidden');
-            if (undoCallback && $('app-toast-undo')) {
-                $('app-toast-undo').onclick = () => {
-                    bar.classList.add('hidden');
-                    undoCallback();
-                };
-            }
-            clearTimeout(window._appToastTimer);
-            window._appToastTimer = setTimeout(() => {
-                bar.classList.add('hidden');
-            }, undoCallback ? 5500 : 2800);
-        }
-
         function applyUiPreferences() {
             if (typeof document === 'undefined' || !s) return;
             const body = document.body;
@@ -3232,16 +3103,22 @@ renderTeamCards();
             body.style.zoom = fontSize === 'large' ? '1.07' : (fontSize === 'small' ? '0.93' : '1');
             body.classList.toggle('ui-compact', !!s.uiCompactCards);
 
-            body.classList.remove('theme-forest', 'theme-slate', 'theme-autumn', 'theme-dark');
-            body.classList.add('theme-' + theme);
             if (theme === 'slate') {
+                body.style.background = 'radial-gradient(circle at top, #f1f5f9 0%, #e2e8f0 100%)';
+                body.style.color = '#0f172a';
                 if (hdr) hdr.style.background = 'linear-gradient(135deg,#0f172a,#334155)';
             } else if (theme === 'autumn') {
+                body.style.background = 'radial-gradient(circle at top, #fbf6f0 0%, #efe4d6 100%)';
+                body.style.color = '#23170d';
                 if (hdr) hdr.style.background = 'linear-gradient(135deg,#3b1f0e,#7c3f16)';
             } else if (theme === 'dark') {
+                body.style.background = '#111916';
+                body.style.color = '#e6efe9';
                 if (hdr) hdr.style.background = 'linear-gradient(135deg,#081410,#153327)';
             } else {
-                if (hdr) hdr.style.background = 'linear-gradient(135deg,#0c261d 0%,#1b4332 55%,#2d6a4f 100%)';
+                body.style.background = 'radial-gradient(circle at top, #f3f7f4 0%, #e4ece6 100%)';
+                body.style.color = '#10231b';
+                if (hdr) hdr.style.background = 'linear-gradient(135deg,#0f2e24,#2d6a4f)';
             }
         }
 
@@ -5249,13 +5126,14 @@ renderTeamCards();
                     <div class="text-xs text-slate-500">Présents : ${tr.map(h => E(hn(h))).join(' · ') || 'Aucun'}</div>
                     ${trList.map(item => {
                         const hObj = H(item.hunterId);
-                        return <div class="flex items-center justify-between gap-2 bg-[#f4f8f5] rounded-xl px-2.5 py-1.5 text-xs">
+                        return swipeRow(`<div class="flex items-center justify-between gap-2 bg-[#f4f8f5] rounded-xl px-2.5 py-1.5 text-xs">
                             <div><b>${E(hn(hObj) || 'Traqueur')}</b> · ${E(item.radius || 150)} m</div>
                             <div class="flex gap-1 np">
                                 <button class="btn btn-soft py-1 px-2 text-[11px]" onclick="editTrackerModal('${E(item.id)}')">Rayon</button>
                                 <button class="btn btn-soft py-1 px-2 text-[11px]" onclick="removeTracker('${E(item.id)}')">✕</button>
                             </div>
-                        </div>.join('')}
+                        </div>`, `removeTracker('${E(item.id)}')`);
+                    }).join('')}
                 </div>
 
                 <div class="card space-y-2 !border-[#9f2a2a]/40 !bg-[#fdf6f6]">
@@ -5304,10 +5182,10 @@ renderTeamCards();
                         <b class="text-sm text-[#10231b]">5. Tableau de chasse de la séance (${dayKills.length})</b>
                         <button type="button" class="btn btn-accent text-xs py-1 px-2.5 np" onclick="kform()">+ Prélèvement</button>
                     </div>
-                    ${dayKills.length ? dayKills.map(k => <div class="text-xs p-2 rounded-xl bg-[#f4f8f5] border border-[#dce6df] flex items-center justify-between gap-2">
+                    ${dayKills.length ? dayKills.map(k => `<div class="text-xs p-2 rounded-xl bg-[#f4f8f5] border border-[#dce6df] flex items-center justify-between gap-2">
                         <div><b>${E(k.sp)}</b>${k.code ? ` (${E(k.code)})` : ''}${k.br ? ` · Bracelet n°${E(k.br)}` : ''}${k.tireur ? ` · Tireur : ${E(k.tireur)}` : ''}${k.poste ? ` · ${E(k.poste)}` : ''}${k.w ? ` · ${E(k.w)} kg` : ''}</div>
                         <span class="text-[11px] font-bold text-[#163829]">${k.src == 'O' ? 'ONF' : (k.src == 'B' ? 'Sanglier' : 'ACCA')}</span>
-                    </div>.join('') : '<div class="text-xs text-slate-400">Aucun animal prélevé enregistré sur cette séance.</div>'}
+                    </div>`).join('') : '<div class="text-xs text-slate-400">Aucun animal prélevé enregistré sur cette séance.</div>'}
                 </div>
 
                 <div class="card space-y-2">
@@ -5332,14 +5210,14 @@ renderTeamCards();
                         <button type="button" class="btn text-xs shrink-0" onclick="addBattueIncident()">Ajouter</button>
                     </div>
                     <div class="space-y-1.5">
-                        ${(b.incidents || []).length ? b.incidents.map(inc => <div class="p-2 rounded-xl bg-[#fdf6f6] border border-[#9f2a2a]/25 text-xs flex items-start justify-between gap-2">
+                        ${(b.incidents || []).length ? b.incidents.map(inc => swipeRow(`<div class="p-2 rounded-xl bg-[#fdf6f6] border border-[#9f2a2a]/25 text-xs flex items-start justify-between gap-2">
                             <div>
                                 <div class="font-extrabold text-[#9f2a2a]">[${E(inc.time)}] ${E(inc.type)}</div>
                                 <div class="text-[#10231b] mt-0.5">${E(inc.detail)}</div>
                                 ${inc.action ? `<div class="text-slate-600 mt-0.5"><b>Suite :</b> ${E(inc.action)}</div>` : ''}
                             </div>
                             <button type="button" onclick="delBattueIncident('${E(inc.id)}')" class="text-xs font-bold text-[#9f2a2a] np">✕</button>
-                        </div>.join('') : '<div class="text-xs text-slate-400">Aucun incident signalé sur cette séance.</div>'}
+                        </div>`, `delBattueIncident('${E(inc.id)}')`)).join('') : '<div class="text-xs text-slate-400">Aucun incident signalé sur cette séance.</div>'}
                     </div>
                 </div>
 
@@ -5402,7 +5280,7 @@ renderTeamCards();
                             <div class="flex items-center gap-2">
                                 <span class="w-4 h-4 rounded-full shrink-0 border border-white shadow" style="background:${E(z.col || '#16a34a')}"></span>
                                 <input class="in font-bold flex-1" value="${E(z.nom)}" oninput="const obj=s.zones.find(x=>x.id=='${E(z.id)}');if(obj){obj.nom=this.value;save();zones();syncMapZoneSelect();}">
-                                <select class="in" style="width:auto" onchange="const obj=s.zones.find(x=>x.id=='${E(z.id)}');if(obj){obj.col=this.value;save();zones();render();}">${COL.map(([c, n]) => `<option value="${E(c)}" ${z.col == c ? 'selected' : ''}>${E(n)}</option>`.join('')}</select>
+                                <select class="in" style="width:auto" onchange="const obj=s.zones.find(x=>x.id=='${E(z.id)}');if(obj){obj.col=this.value;save();zones();render();}">${COL.map(([c, n]) => `<option value="${E(c)}" ${z.col == c ? 'selected' : ''}>${E(n)}</option>`).join('')}</select>
                                 <button class="btn btn-soft text-xs py-2 px-2.5" onclick="if(confirm('Supprimer la zone « ${E(z.nom)} » ?')){s.zones=s.zones.filter(x=>x.id!='${E(z.id)}');s.postes.forEach(p=>{const kept=posteZones(p).filter(id=>id!='${E(z.id)}');setPosteZones(p,kept[0]||'',kept[1]||'');});save();zones();render()}">Suppr.</button>
                             </div>
                             <div class="flex flex-wrap gap-1.5">
@@ -5411,7 +5289,7 @@ renderTeamCards();
                                 <button class="btn btn-soft text-xs py-1.5 px-2.5" onclick="shareOrDownloadZoneCard('${E(z.id)}')">Partager / Image</button>
                                 <button class="btn btn-soft text-xs py-1.5 px-2.5" onclick="go('carte');setTimeout(()=>{if(map){const zObj=s.zones.find(x=>x.id=='${E(z.id)}');if(zObj&&zObj.pts&&zObj.pts.length){map.invalidateSize();map.fitBounds(L.latLngBounds(zObj.pts),{padding:[20,20]})}}},100)">Carte</button>
                             </div>
-                        </div>`, `if(confirm('Supprimer la zone « ${E(z.nom)} » ?')){s.zones=s.zones.filter(x=>x.id!='${E(z.id)}');s.postes.forEach(p=>{const kept=posteZones(p).filter(id=>id!='${E(z.id)}');setPosteZones(p,kept[0]||'',kept[1]||'');});save();zones();render()}`))`).join('') : '<p class="text-center text-slate-500 p-3 text-xs">Aucune zone.</p>'}
+                        </div>`).join('') : '<p class="text-center text-slate-500 p-3 text-xs">Aucune zone.</p>'}
                     </div>
                 </details>
 
@@ -5429,7 +5307,7 @@ renderTeamCards();
                         ${pList.length ? pList.map(p => {
                             const hid = day().as[p.id];
                             const zList = posteZones(p);
-                            return <div class="p-2.5 rounded-xl bg-[#f9fbfa] border border-[#e2eae4]">
+                            return `<div class="p-2.5 rounded-xl bg-[#f9fbfa] border border-[#e2eae4]">
                                 <div class="flex gap-2 items-start">
                                     <div class="flex-1 min-w-0" onclick="focusP('${E(p.id)}')">
                                         <b>${E(p.numero)}</b> ${E(p.nom)}
@@ -5444,7 +5322,8 @@ renderTeamCards();
                                 </div>
                                 <div class="flex gap-1 mt-1.5">${hsel(p.id)}</div>
                                 ${renderPostKillBox(p.id, hid)}
-                            </div>.join('') : '<p class="text-center text-slate-500 p-3 text-xs">Aucun poste.</p>'}
+                            </div>`;
+                        }).join('') : '<p class="text-center text-slate-500 p-3 text-xs">Aucun poste.</p>'}
                     </div>
                 </details>`;
             },
@@ -5461,17 +5340,11 @@ renderTeamCards();
                     if (cmpNom !== 0) return cmpNom;
                     return (x.prenom || '').localeCompare(y.prenom || '', 'fr', { sensitivity: 'base' });
                 });
-                const assignedSet = new Set(Object.values(a).filter(Boolean));
-                let filteredHunters = sortedHunters;
-                if (eqFilter === '__presents__') {
-                    filteredHunters = sortedHunters.filter(h => !!h.present);
-                } else if (eqFilter === '__unassigned__') {
-                    filteredHunters = sortedHunters.filter(h => h.present && !assignedSet.has(h.id));
-                } else if (eqFilter === '__incomplete__') {
-                    filteredHunters = sortedHunters.filter(h => !normalizePhone(h.telephone) || !String(h.permis || '').trim());
-                } else if (q) {
-                    filteredHunters = sortedHunters.filter(h => (`${h.nom || ''} ${h.prenom || ''} ${h.identifiant || ''} ${h.telephone || ''} ${h.permis || ''} ${h.email || ''} ${normalizeRoleLabel(h.role)}`).toLowerCase().includes(q));
-                }
+                const filteredHunters = eqFilter === '__presents__'
+                    ? sortedHunters.filter(h => !!h.present)
+                    : (q
+                        ? sortedHunters.filter(h => (`${h.nom || ''} ${h.prenom || ''} ${h.identifiant || ''} ${h.telephone || ''} ${h.permis || ''} ${h.email || ''} ${normalizeRoleLabel(h.role)}`).toLowerCase().includes(q))
+                        : sortedHunters);
                 $('v-equipe').innerHTML = `<form onsubmit="addH(event)" class="card space-y-2">
                     <div class="flex items-center justify-between gap-2">
                         <b>Nouveau chasseur</b>
@@ -5507,8 +5380,6 @@ renderTeamCards();
                         ${[
                             ['', 'Tous'],
                             ['__presents__', 'Présents'],
-                            ['__unassigned__', 'Non postés'],
-                            ['__incomplete__', 'Dossier incomplet'],
                             ['Posté', 'Postés'],
                             ['Traqueur', 'Traqueurs'],
                             ['Chef de battue', 'Chefs']
@@ -5535,7 +5406,7 @@ renderTeamCards();
                         const hasPermis = !!String(h.permis || '').trim();
                         const isMissing = !hasPhone || !hasPermis;
                         const alreadySent = !!h.inviteSentAt;
-                        return <div class="card !p-2 !rounded-2xl cursor-pointer text-xs ${isMissing ? '!border-[#9f2a2a] !bg-[#fdf6f6]' : ''}" onclick="openHunterProfile('${E(h.id)}')">
+                        return swipeRow(`<div class="card !p-2 !rounded-2xl cursor-pointer text-xs ${isMissing ? '!border-[#9f2a2a] !bg-[#fdf6f6]' : ''}" onclick="if(this.closest('.swipe-content')?.dataset.swipeSuppressClick==='1')return;openHunterProfile('${E(h.id)}')">
                             <div class="flex items-center justify-between gap-1.5">
                                 <div class="min-w-0 flex-1">
                                     <div class="flex flex-wrap items-center gap-1 leading-tight">
@@ -5553,8 +5424,8 @@ renderTeamCards();
                                 </div>
                                 <div class="flex items-center gap-1 shrink-0" onclick="event.stopPropagation()">
                                     <button class="btn ${h.present ? '' : 'btn-soft'} py-1 px-2 text-[11px]" onclick="tp('${E(h.id)}')">${h.present ? 'Présent' : 'Absent'}</button>
-                                    <button class="btn btn-soft touch-action-btn py-1 px-2 text-[11px]" onclick="editH('${E(h.id)}')">Modif.</button>
-                                    <button class="btn btn-soft touch-action-btn py-1 px-2 text-[11px]" onclick="delH('${E(h.id)}')">✕</button>
+                                    <button class="btn btn-soft py-1 px-1.5 text-[11px]" onclick="editH('${E(h.id)}')">Modif.</button>
+                                    <button class="btn btn-soft py-1 px-1.5 text-[11px]" onclick="delH('${E(h.id)}')">✕</button>
                                 </div>
                             </div>
                             ${hasPhone ? `<div class="mt-1.5 pt-1 border-t border-slate-100 flex items-center justify-between gap-2 text-[10px]" onclick="event.stopPropagation()">
@@ -5564,7 +5435,8 @@ renderTeamCards();
                                     <button type="button" class="btn btn-soft py-0.5 px-1.5 text-[10px]" onclick="sendHunterInviteWhatsapp('${E(h.id)}', ${alreadySent})">WhatsApp</button>
                                 </div>
                             </div>` : ''}
-                        </div>.join('') + `</div>` : `<p class="text-center text-slate-500 p-4">Aucun chasseur.</p>`);
+                        </div>`, `delH('${E(h.id)}')`);
+                    }).join('') + `</div>` : `<p class="text-center text-slate-500 p-4">Aucun chasseur.</p>`);
             },
             gibier() {
                 const o = gs == 'O';
@@ -6041,10 +5913,10 @@ renderTeamCards();
                             <input id="new-rule-inp" class="in text-xs flex-1" placeholder="Ajouter une règle interne ACCA...">
                             <button type="button" class="btn text-xs shrink-0" onclick="const v=$('new-rule-inp').value.trim();if(!v)return;if(!Array.isArray(s.customSafetyRules))s.customSafetyRules=[];s.customSafetyRules.push(v);save();R.regl()">Ajouter</button>
                         </div>
-                        ${customRules.length ? `<div class="space-y-1 pt-1">` + customRules.map((r, idx) => <div class="flex items-center justify-between gap-2 bg-[#fdf6f6] border border-[#9f2a2a]/20 rounded-xl px-2.5 py-1.5 text-xs">
+                        ${customRules.length ? `<div class="space-y-1 pt-1">` + customRules.map((r, idx) => `<div class="flex items-center justify-between gap-2 bg-[#fdf6f6] border border-[#9f2a2a]/20 rounded-xl px-2.5 py-1.5 text-xs">
                             <span class="flex-1">${E(r)}</span>
                             <button type="button" class="text-[#9f2a2a] font-bold" onclick="s.customSafetyRules.splice(${idx},1);save();R.regl()">✕</button>
-                        </div>.join('') + `</div>` : ''}
+                        </div>`).join('') + `</div>` : ''}
                     </div>
                 </details>
 
@@ -6194,7 +6066,118 @@ renderTeamCards();
                 </details>`;
             }
         };
-let _wakeLockSentinel = null;
+
+
+        let _activeSwipedEl = null;
+
+        function closeAllSwipes(exceptEl = null) {
+            if (_activeSwipedEl && _activeSwipedEl !== exceptEl) {
+                _activeSwipedEl.style.transform = '';
+                _activeSwipedEl.dataset.swipeOpen = '0';
+                _activeSwipedEl = null;
+            }
+            document.querySelectorAll('.swipe-content[data-swipe-open="1"]').forEach(el => {
+                if (el !== exceptEl) {
+                    el.style.transform = '';
+                    el.dataset.swipeOpen = '0';
+                }
+            });
+        }
+
+        document.addEventListener('pointerdown', e => {
+            if (_activeSwipedEl && !_activeSwipedEl.parentElement?.contains(e.target)) {
+                closeAllSwipes(null);
+            }
+        }, { passive: true });
+
+        function swipeRow(innerHtml, onDeleteExpr, extraRowClass = '', extraContentClass = '') {
+            return `<div class="swipe-row ${extraRowClass}">
+                <div class="swipe-delete-bg" onclick="event.stopPropagation();${onDeleteExpr}">Supprimer</div>
+                <div class="swipe-content ${extraContentClass}" data-swipe-open="0"
+                     onpointerdown="handleSwipeStart(event, this)"
+                     onpointermove="handleSwipeMove(event, this)"
+                     onpointerup="handleSwipeEnd(event, this, '${onDeleteExpr.replace(/'/g, "\\'")}')"
+                     onpointercancel="handleSwipeCancel(this)">
+                    ${innerHtml}
+                </div>
+            </div>`;
+        }
+
+        function handleSwipeStart(e, el) {
+            if (!el) return;
+            if (e.pointerType === 'mouse' && e.buttons !== 1) return;
+            if (['INPUT', 'SELECT', 'TEXTAREA', 'BUTTON', 'LABEL'].includes((e.target?.tagName || '').toUpperCase())) return;
+            closeAllSwipes(el);
+            el.classList.add('is-dragging');
+            el._sx = e.clientX;
+            el._sy = e.clientY;
+            el._locked = null;
+            el._baseX = el.dataset.swipeOpen === '1' ? -88 : 0;
+            el._curX = el._baseX;
+        }
+
+        function handleSwipeMove(e, el) {
+            if (!el || el._sx == null) return;
+            const dx = e.clientX - el._sx;
+            const dy = e.clientY - el._sy;
+            if (!el._locked) {
+                if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) {
+                    el._locked = 'v';
+                    return;
+                }
+                if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) {
+                    el._locked = 'h';
+                    el.dataset.swipeSuppressClick = '1';
+                }
+            }
+            if (el._locked !== 'h') return;
+            const nextX = Math.max(-165, Math.min(0, (el._baseX || 0) + dx));
+            el._curX = nextX;
+            el.style.transform = `translateX(${nextX}px)`;
+        }
+
+        function handleSwipeEnd(e, el, onDeleteExpr) {
+            if (!el || el._sx == null) return;
+            el.classList.remove('is-dragging');
+            const finalX = el._curX ?? (el._baseX || 0);
+            el._sx = null;
+            el._sy = null;
+            if (el._locked !== 'h') {
+                el._locked = null;
+                return;
+            }
+            el._locked = null;
+            setTimeout(() => { el.dataset.swipeSuppressClick = '0'; }, 120);
+
+            if (finalX <= -145 && onDeleteExpr) {
+                el.style.transform = 'translateX(-100%)';
+                setTimeout(() => {
+                    try { new Function(onDeleteExpr)(); } catch (err) {}
+                }, 140);
+                return;
+            }
+
+            if (finalX <= -44) {
+                el.style.transform = 'translateX(-88px)';
+                el.dataset.swipeOpen = '1';
+                _activeSwipedEl = el;
+            } else {
+                el.style.transform = '';
+                el.dataset.swipeOpen = '0';
+                if (_activeSwipedEl === el) _activeSwipedEl = null;
+            }
+        }
+
+        function handleSwipeCancel(el) {
+            if (!el) return;
+            el.classList.remove('is-dragging');
+            el._sx = null;
+            el._sy = null;
+            el._locked = null;
+            el.style.transform = el.dataset.swipeOpen === '1' ? 'translateX(-88px)' : '';
+        }
+
+        let _wakeLockSentinel = null;
         async function syncKeepScreenAwake() {
             if (!('wakeLock' in navigator) || typeof navigator.wakeLock.request !== 'function') return;
             try {
@@ -6482,7 +6465,16 @@ let _wakeLockSentinel = null;
             `;
         }
         
-        const kcard = k => <div class="card flex gap-2 items-center">${k.photo ? `<img src="${E(k.photo)}" onclick="big(this.src)" class="w-16 h-16 object-cover rounded shrink-0">` : ''}<div class="flex-1 min-w-0"><b>${E(k.sp)}</b> ${k.code ? `(${E(k.code)})` : ''} ${k.br ? `· n°${E(k.br)}` : ''}<div class="text-xs text-slate-500">${fd(k.date)}${k.session ? ` (${sessLabel(k.session)})` : ''}${k.poste ? ` · ${E(k.poste)}` : ''}${k.tireur ? ` · ${E(k.tireur)}` : ''}${k.w ? ` · ${E(k.w)} kg` : ''}</div></div><button onclick="delK('${E(k.id)}')" class="text-xs text-slate-400 px-2 np">✕</button></div>.join('')}</select>
+        const kcard = k => swipeRow(`<div class="card flex gap-2 items-center">${k.photo ? `<img src="${E(k.photo)}" onclick="big(this.src)" class="w-16 h-16 object-cover rounded shrink-0">` : ''}<div class="flex-1 min-w-0"><b>${E(k.sp)}</b> ${k.code ? `(${E(k.code)})` : ''} ${k.br ? `· n°${E(k.br)}` : ''}<div class="text-xs text-slate-500">${fd(k.date)}${k.session ? ` (${sessLabel(k.session)})` : ''}${k.poste ? ` · ${E(k.poste)}` : ''}${k.tireur ? ` · ${E(k.tireur)}` : ''}${k.w ? ` · ${E(k.w)} kg` : ''}</div></div><button onclick="delK('${E(k.id)}')" class="text-xs text-slate-400 px-2 np">✕</button></div>`, `delK('${E(k.id)}')`);
+
+        function kform(prefPostId = '', prefHunterId = '') {
+            PH = '';
+            const a = day().as || {};
+            const defaultPostId = prefPostId || Object.keys(a).find(pid => prefHunterId && a[pid] == prefHunterId) || '';
+            const defaultHunterId = prefHunterId || (defaultPostId ? a[defaultPostId] : '') || '';
+            const defaultSrc = gs == 'O' ? 'O' : 'A';
+            M(`<h3 class="font-extrabold text-base">Déclarer un prélèvement (${sessLabel(SESS)})</h3>
+            <label>Espèce</label><select id="ks" class="in" onchange="kch()">${ANI.map(([n, c]) => `<option value="${E(n)}" data-c="${E(c)}">${E(n)}</option>`).join('')}</select>
             <div id="kb"><label>Code bracelet</label><select id="kc" class="in"><option value="">— Aucun —</option>${s.tags.map(t => `<option value="${E(t.c)}">${E(t.c)} – ${E(t.l)}</option>`).join('')}</select><label>N° de bracelet</label><input id="kn" class="in" placeholder="Ex. 1245"></div>
             <label>Origine du bracelet</label><select id="ksrc" class="in"><option value="A" ${defaultSrc == 'A' ? 'selected' : ''}>ACCA</option><option value="O" ${defaultSrc == 'O' ? 'selected' : ''}>ONF</option></select>
             <label>Poste</label><select id="kp" class="in"><option value="">—</option>${s.postes.map(p => `<option value="${E(p.id)}" data-label="${E(p.numero + ' ' + p.nom)}" ${p.id == defaultPostId ? 'selected' : ''}>${E(p.numero)} ${E(p.nom)}</option>`).join('')}</select>
@@ -6628,21 +6620,12 @@ let _wakeLockSentinel = null;
 
         const tp = id => {
             const h = H(id);
-            if (!h) return;
-            const prevPres = !!h.present;
-            const prevAssignedPid = Object.keys(day().as || {}).find(k => day().as[k] == id) || '';
-            h.present = !prevPres;
+            h.present = !h.present;
             if (!h.present) {
                 for (const k in day().as) if (day().as[k] == id) delete day().as[k];
             }
             save();
             render();
-            showAppToast(`${hn(h)} marqué ${h.present ? 'Présent' : 'Absent'}`, () => {
-                h.present = prevPres;
-                if (prevAssignedPid) day().as[prevAssignedPid] = id;
-                save();
-                render();
-            });
         };
 
         const allP = v => {
@@ -6671,18 +6654,14 @@ let _wakeLockSentinel = null;
             render();
         };
 
-        try {
-            if ($('dt')) {
-                $('dt').value = D;
+        $('dt').value = D;
                 $('dt').onchange = e => applyDateChange(e.target.value);
-            }
-        } catch (e) {}
-        try { injectWebManifest(); } catch (e) {}
-        try { initMap(); } catch (e) {}
-        try { go('carte'); } catch (e) {}
-        try { syncAuthGateUi(); } catch (e) {}
-        try { ensureDefaultAdminHashes(); } catch (e) {}
-        try { setFbBadge(isOnlineNow() ? (pendingCloudPush ? 'En attente' : '● En ligne') : 'Hors-ligne', false); } catch (e) {}
+        injectWebManifest();
+        initMap();
+        go('carte');
+        syncAuthGateUi();
+        ensureDefaultAdminHashes();
+        setFbBadge(isOnlineNow() ? (pendingCloudPush ? 'En attente' : '● En ligne') : 'Hors-ligne', false);
     </script>
 </body>
 </html>
