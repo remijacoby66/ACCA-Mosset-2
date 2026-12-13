@@ -2658,6 +2658,7 @@ renderTeamCards();
                 setFbBadge('● En ligne', false);
                 syncAuthGateUi();
                 syncMossetLayer();
+            loadOfficialMossetBoundary(false);
                 zones();
                 if (!isUserTypingInInput()) {
                     render();
@@ -3077,7 +3078,13 @@ renderTeamCards();
 
         function initMap() {
             if (typeof L === 'undefined') return;
-            map = L.map('map', { zoomControl: false }).setView([42.675, 2.314], 12);
+            const mossetBoundsLock = L.latLngBounds([[42.615, 2.215], [42.740, 2.415]]);
+            map = L.map('map', {
+                zoomControl: false,
+                maxBounds: mossetBoundsLock,
+                maxBoundsViscosity: 1.0,
+                minZoom: 11
+            }).setView([42.675, 2.314], 12);
             L.control.zoom({ position: 'bottomright' }).addTo(map);
             const g = l => L.tileLayer('https://mt1.google.com/vt/lyrs=' + l + '&x={x}&y={y}&z={z}', { maxZoom: 20, attribution: '© Google' });
             BL = {
@@ -3088,9 +3095,10 @@ renderTeamCards();
             const initBaseKey = (s.defaultMapLayer && BL[s.defaultMapLayer]) ? s.defaultMapLayer : 'hyb';
             cur = BL[initBaseKey].addTo(map);
             mosPoly = L.polygon(s.mossetPts, {
-                color: '#1b4332', weight: 3.5, opacity: 0.9, fillColor: '#2d6a4f', fillOpacity: 0.06, interactive: false
+                color: '#dc2626', weight: 3.5, opacity: 0.95, fillColor: '#dc2626', fillOpacity: 0.06, interactive: false
             });
             syncMossetLayer();
+            loadOfficialMossetBoundary(false);
             ZL = L.layerGroup().addTo(map);
             DL = L.layerGroup().addTo(map);
             TL = L.layerGroup().addTo(map);
@@ -3197,6 +3205,7 @@ renderTeamCards();
             draft = [];
             if (DL) DL.clearLayers();
             syncMossetLayer();
+            loadOfficialMossetBoundary(false);
             const b = $('bn');
             b.classList.remove('hidden');
             b.innerHTML = `<div class="font-bold mb-1.5">Touchez la carte pour placer le traqueur</div>
@@ -3261,11 +3270,90 @@ renderTeamCards();
             render();
         }
 
+        let _officialMossetLayer = null;
+        let _officialMossetLoading = false;
+
+        function extractLatLngRingsFromGeoJson(geom) {
+            if (!geom || !geom.coordinates) return [];
+            const toLatLngRing = ring => (Array.isArray(ring) ? ring.map(pt => [+pt[1], +pt[0]]).filter(p => Number.isFinite(p[0]) && Number.isFinite(p[1])) : []);
+            if (geom.type === 'Polygon') {
+                return geom.coordinates.map(toLatLngRing).filter(r => r.length >= 3);
+            }
+            if (geom.type === 'MultiPolygon') {
+                const rings = [];
+                geom.coordinates.forEach(poly => {
+                    if (Array.isArray(poly)) {
+                        poly.forEach(r => {
+                            const converted = toLatLngRing(r);
+                            if (converted.length >= 3) rings.push(converted);
+                        });
+                    }
+                });
+                return rings;
+            }
+            return [];
+        }
+
+        async function loadOfficialMossetBoundary(zoomToFit = false) {
+            if (!map || _officialMossetLoading) return;
+            _officialMossetLoading = true;
+            try {
+                const resp = await fetch('https://geo.api.gouv.fr/communes/66119?format=geojson&geometry=contour');
+                if (!resp.ok) throw new Error('HTTP ' + resp.status);
+                const feature = await resp.json();
+                const rings = extractLatLngRingsFromGeoJson(feature && feature.geometry);
+                if (rings.length) {
+                    if (_officialMossetLayer) {
+                        map.removeLayer(_officialMossetLayer);
+                        _officialMossetLayer = null;
+                    }
+                    _officialMossetLayer = L.polygon(rings, {
+                        color: '#dc2626',
+                        weight: 3.5,
+                        opacity: 0.95,
+                        fillColor: '#dc2626',
+                        fillOpacity: 0.06,
+                        interactive: false
+                    });
+                    if (rings[0] && rings[0].length >= 3) {
+                        s.mossetPts = rings[0].map(pt => [...pt]);
+                        try { localStorage.setItem(K, JSON.stringify(s)); } catch (e) {}
+                    }
+                    if (s.showMosset && mode != 'editMosset') {
+                        if (mosPoly) map.removeLayer(mosPoly);
+                        _officialMossetLayer.addTo(map);
+                        const bnds = _officialMossetLayer.getBounds();
+                        if (bnds && bnds.isValid()) {
+                            map.setMaxBounds(bnds.pad(0.03));
+                        }
+                        if (zoomToFit) {
+                            map.invalidateSize();
+                            map.fitBounds(bnds, { padding: [20, 20] });
+                        }
+                    }
+                }
+            } catch (e) {
+                // Keep fallback mosPoly when offline or request fails
+            } finally {
+                _officialMossetLoading = false;
+            }
+        }
+
         function syncMossetLayer() {
             if (!map || !mosPoly) return;
             mosPoly.setLatLngs(s.mossetPts);
-            if (s.showMosset && mode != 'editMosset') mosPoly.addTo(map);
-            else map.removeLayer(mosPoly);
+            if (s.showMosset && mode != 'editMosset') {
+                if (_officialMossetLayer) {
+                    map.removeLayer(mosPoly);
+                    _officialMossetLayer.addTo(map);
+                } else {
+                    mosPoly.addTo(map);
+                    loadOfficialMossetBoundary(false);
+                }
+            } else {
+                map.removeLayer(mosPoly);
+                if (_officialMossetLayer) map.removeLayer(_officialMossetLayer);
+            }
             const btn = $('btn-mosset');
             if (btn) btn.className = s.showMosset ? 'btn !py-2 !px-2.5 !text-xs' : 'btn btn-soft !py-2 !px-2.5 !text-xs';
         }
@@ -3273,6 +3361,7 @@ renderTeamCards();
         function toggleMosset() {
             s.showMosset = !s.showMosset;
             syncMossetLayer();
+            loadOfficialMossetBoundary(false);
             save();
             if (s.showMosset && mosPoly && map) {
                 map.invalidateSize();
@@ -3548,6 +3637,7 @@ renderTeamCards();
             draft = [];
             if (DL) DL.clearLayers();
             syncMossetLayer();
+            loadOfficialMossetBoundary(false);
             if (prevEditZone) zones();
             const b = $('bn');
             b.classList.toggle('hidden', !m);
@@ -5120,7 +5210,7 @@ renderTeamCards();
                         <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" ${s.filterBySelectedZone ? 'checked' : ''} onchange="s.filterBySelectedZone=this.checked;save();render()"><span>Filtrer les postes sur la zone choisie</span></label>
                         <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" ${s.showAllZones ? 'checked' : ''} onchange="s.showAllZones=this.checked;save();zones();render()"><span>Afficher toutes les zones sur la carte</span></label>
                         <div class="p-2.5 rounded-xl bg-[#f4f8f5] border border-[#dce6df] space-y-2">
-                            <div class="flex items-center justify-between"><b class="text-xs">Contour Mosset</b><button class="btn text-xs py-1 px-2.5" onclick="startEditMosset()">Modifier tracé</button></div>
+                            <div class="flex items-center justify-between gap-1.5 flex-wrap"><b class="text-xs">Contour Mosset (66119)</b><div class="flex gap-1"><button type="button" class="btn btn-soft text-xs py-1 px-2" onclick="loadOfficialMossetBoundary(true)">Limite officielle</button><button class="btn text-xs py-1 px-2.5" onclick="startEditMosset()">Modifier tracé</button></div></div>
                             <div class="flex gap-2">
                                 <button class="btn btn-soft flex-1 text-xs py-1.5" onclick="go('carte');setTimeout(()=>{if(map&&mosPoly){map.invalidateSize();map.fitBounds(mosPoly.getBounds(),{padding:[20,20]})}},100)">Voir carte</button>
                                 <button class="btn btn-soft flex-1 text-xs py-1.5" onclick="s.showMosset=!s.showMosset;syncMossetLayer();save();render()">${s.showMosset ? 'Masquer' : 'Afficher'}</button>
