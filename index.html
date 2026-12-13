@@ -2205,6 +2205,7 @@ renderTeamCards();
                 hideUntilZoneSelected: true,
                 mossetPts: MOS.map(pt => [...pt]),
                 hunterAppUrl: DEFAULT_HUNTER_APP_URL,
+                meteoFranceUrl: 'https://pro.meteofrance.com/page/index/affiche/id/247399/insee/66119002',
                 hunterSmsTemplate: DEFAULT_HUNTER_SMS_TEMPLATE,
                 hunterAlerts: [],
                 hunterNotifications: {},
@@ -2254,6 +2255,7 @@ renderTeamCards();
             if (!base.seasonEnd) base.seasonEnd = def.seasonEnd;
             base.seasonClosed = !!base.seasonClosed;
             base.hunterAppUrl = String(base.hunterAppUrl || '').trim() || DEFAULT_HUNTER_APP_URL;
+            base.meteoFranceUrl = String(base.meteoFranceUrl || '').trim() || 'https://pro.meteofrance.com/page/index/affiche/id/247399/insee/66119002';
             base.hunterSmsTemplate = String(base.hunterSmsTemplate || '').trim() || DEFAULT_HUNTER_SMS_TEMPLATE;
             if (!Array.isArray(base.hunterAlerts)) base.hunterAlerts = [];
             if (!base.hunterNotifications || typeof base.hunterNotifications !== 'object') base.hunterNotifications = {};
@@ -4582,10 +4584,13 @@ renderTeamCards();
                 box.innerHTML = `
                     <div class="flex items-center justify-between gap-2 flex-wrap">
                         <div>
-                            <div class="text-xs font-extrabold text-[#163829]">Météo à Mosset (66340) · ${fd(dateIso)}</div>
+                            <div class="text-xs font-extrabold text-[#163829]">Météo à Mosset (66500) · ${fd(dateIso)}</div>
                             <div class="text-base font-extrabold text-[#10231b] mt-0.5">${E(condText)} · <b>${E(curTemp)}°C</b> <span class="text-xs font-bold text-slate-500">(Min ${E(minT)}° / Max ${E(maxT)}°)</span></div>
                         </div>
-                        <button type="button" class="btn btn-soft text-[11px] py-1 px-2.5 np" onclick="delete _weatherCache['${E(cacheKey)}'];loadMossetWeather('${E(targetId)}','${E(dateIso)}')">Actualiser</button>
+                        <div class="flex items-center gap-1.5 np">
+                            <a href="${E(s.meteoFranceUrl || 'https://pro.meteofrance.com/page/index/affiche/id/247399/insee/66119002')}" target="_blank" rel="noopener noreferrer" class="btn btn-soft text-[11px] py-1 px-2.5">Météo-France Pro (66119002)</a>
+                            <button type="button" class="btn btn-soft text-[11px] py-1 px-2.5" onclick="delete _weatherCache['${E(cacheKey)}'];loadMossetWeather('${E(targetId)}','${E(dateIso)}')">Actualiser</button>
+                        </div>
                     </div>
                     <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-2 text-xs">
                         <div class="p-2 rounded-xl bg-[#f4f8f5] border border-[#dce6df]">
@@ -5368,6 +5373,8 @@ renderTeamCards();
                     </div>
                     <label>Lien application Chasseurs ({url})</label>
                     <input id="sms-url-input" type="url" class="in text-xs" value="${E(getHunterAppUrl())}" oninput="saveSmsTemplateFromSettings(false)">
+                    <label>Lien station Météo-France Pro (Mosset)</label>
+                    <input id="mf-url-input" type="url" class="in text-xs" value="${E(s.meteoFranceUrl || 'https://pro.meteofrance.com/page/index/affiche/id/247399/insee/66119002')}" oninput="s.meteoFranceUrl=this.value.trim()||'https://pro.meteofrance.com/page/index/affiche/id/247399/insee/66119002';save(true)">
                     <label>Cliquer pour insérer une variable</label>
                     <div class="flex flex-wrap gap-1">
                         ${['{prenom}', '{nom}', '{identifiant}', '{pin}', '{url}', '{acca}'].map(tok => `<button type="button" class="btn btn-soft py-1 px-2 text-[11px]" onclick="insertSmsVariable('${tok}')">${tok}</button>`).join('')}
