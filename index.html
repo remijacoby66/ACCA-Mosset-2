@@ -1101,12 +1101,14 @@
 
         function syncAuthGateUi() {
             const gate = $('auth-gate');
-            const currentAcc = s.admins.find(a => a.id === activeAdminId);
+            const currentAcc = Array.isArray(s?.admins) ? s.admins.find(a => a.id === activeAdminId) : null;
             if (!gate) return;
             if (currentAcc) {
                 gate.classList.add('hidden');
+                gate.style.display = 'none';
             } else {
                 gate.classList.remove('hidden');
+                gate.style.display = 'flex';
                 applySavedLoginFormPrefill();
             }
         }
@@ -2662,15 +2664,7 @@ renderTeamCards();
                 return false;
             }
         }
-        mergePendingHunterPresence();
-        mergePendingHunterAcks();
-        if (mergePendingHunterKills()) {
-            pendingCloudPush = true;
-            try {
-                localStorage.setItem(K, JSON.stringify(s));
-                localStorage.setItem(PENDING_PUSH_KEY, '1');
-            } catch (e) {}
-        }
+
 
         try {
             const savedAuthId = localStorage.getItem(AUTH_SESSION_KEY) || '';
@@ -2681,6 +2675,15 @@ renderTeamCards();
 
         let D = new Date(Date.now() - now.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
         let SESS = getTimeBasedSession(now);
+        mergePendingHunterPresence();
+        mergePendingHunterAcks();
+        if (mergePendingHunterKills()) {
+            pendingCloudPush = true;
+            try {
+                localStorage.setItem(K, JSON.stringify(s));
+                localStorage.setItem(PENDING_PUSH_KEY, '1');
+            } catch (e) {}
+        }
         let map, cur, BL, ML, TL, ZL, DL, mosPoly, tab = 'carte', mode = null, editingZoneId = null, draft = [], PH = '';
         let movePostMode = false;
         let movingPostId = null;
@@ -6818,14 +6821,18 @@ renderTeamCards();
             render();
         };
 
-        $('dt').value = D;
+        try {
+            if ($('dt')) {
+                $('dt').value = D;
                 $('dt').onchange = e => applyDateChange(e.target.value);
-        injectWebManifest();
-        initMap();
-        go('carte');
-        syncAuthGateUi();
-        ensureDefaultAdminHashes();
-        setFbBadge(isOnlineNow() ? (pendingCloudPush ? 'En attente' : '● En ligne') : 'Hors-ligne', false);
+            }
+        } catch (e) {}
+        try { injectWebManifest(); } catch (e) {}
+        try { initMap(); } catch (e) {}
+        try { go('carte'); } catch (e) {}
+        try { syncAuthGateUi(); } catch (e) {}
+        try { ensureDefaultAdminHashes(); } catch (e) {}
+        try { setFbBadge(isOnlineNow() ? (pendingCloudPush ? 'En attente' : '● En ligne') : 'Hors-ligne', false); } catch (e) {}
     </script>
 </body>
 </html>
