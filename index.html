@@ -2240,8 +2240,9 @@ renderTeamCards();
                 defaultConsigneText: 'Tir fichant 30° - gilet fluo - arme déchargée hors poste',
                 customSafetyRules: [],
                 showWeatherOnCarnet: true,
-                weatherLat: 42.675,
-                weatherLng: 2.314,
+                weatherLat: 42.7,
+                weatherLng: 2.3,
+                weatherElevation: 750,
                 weatherCityLabel: 'Mosset (66500)',
                 requireEmargementAlert: true,
                 autoResetPresenceDaily: true,
@@ -2308,8 +2309,9 @@ renderTeamCards();
             base.defaultConsigneText = String(base.defaultConsigneText || '').trim() || 'Tir fichant 30° - gilet fluo - arme déchargée hors poste';
             if (!Array.isArray(base.customSafetyRules)) base.customSafetyRules = [];
             if (base.showWeatherOnCarnet === undefined) base.showWeatherOnCarnet = true;
-            base.weatherLat = Number.isFinite(Number(base.weatherLat)) ? Number(base.weatherLat) : 42.675;
-            base.weatherLng = Number.isFinite(Number(base.weatherLng)) ? Number(base.weatherLng) : 2.314;
+            base.weatherLat = Number.isFinite(Number(base.weatherLat)) ? Number(base.weatherLat) : 42.7;
+            base.weatherLng = Number.isFinite(Number(base.weatherLng)) ? Number(base.weatherLng) : 2.3;
+            base.weatherElevation = Number.isFinite(Number(base.weatherElevation)) ? Number(base.weatherElevation) : 750;
             base.weatherCityLabel = String(base.weatherCityLabel || '').trim() || 'Mosset (66500)';
             if (base.requireEmargementAlert === undefined) base.requireEmargementAlert = true;
             if (base.autoResetPresenceDaily === undefined) base.autoResetPresenceDaily = true;
@@ -4644,11 +4646,16 @@ renderTeamCards();
                 const sunsetRaw = (daily.sunset && daily.sunset[dayIdx]) ? String(daily.sunset[dayIdx]) : '';
                 const sunriseStr = sunriseRaw.includes('T') ? sunriseRaw.split('T')[1].slice(0, 5) : '--:--';
                 const sunsetStr = sunsetRaw.includes('T') ? sunsetRaw.split('T')[1].slice(0, 5) : '--:--';
-                const maxT = (daily.temperature_2m_max && daily.temperature_2m_max[dayIdx] != null) ? Math.round(daily.temperature_2m_max[dayIdx]) : '--';
-                const minT = (daily.temperature_2m_min && daily.temperature_2m_min[dayIdx] != null) ? Math.round(daily.temperature_2m_min[dayIdx]) : '--';
+                const maxT = (daily.temperature_2m_max && daily.temperature_2m_max[dayIdx] != null) ? Math.round(daily.temperature_2m_max[dayIdx] * 10) / 10 : '--';
+                const minT = (daily.temperature_2m_min && daily.temperature_2m_min[dayIdx] != null) ? Math.round(daily.temperature_2m_min[dayIdx] * 10) / 10 : '--';
                 const maxGust = (daily.wind_gusts_10m_max && daily.wind_gusts_10m_max[dayIdx] != null) ? Math.round(daily.wind_gusts_10m_max[dayIdx]) : '--';
+                const rainSum = (daily.precipitation_sum && daily.precipitation_sum[dayIdx] != null) ? (Math.round(daily.precipitation_sum[dayIdx] * 10) / 10) : 0;
+                const rainProbMax = (daily.precipitation_probability_max && daily.precipitation_probability_max[dayIdx] != null) ? Math.round(daily.precipitation_probability_max[dayIdx]) : null;
 
                 const curTemp = cur.temperature_2m != null ? Math.round(cur.temperature_2m * 10) / 10 : '--';
+                const feelsLike = cur.apparent_temperature != null ? Math.round(cur.apparent_temperature * 10) / 10 : '--';
+                const humidity = cur.relative_humidity_2m != null ? Math.round(cur.relative_humidity_2m) : '--';
+                const pressure = cur.pressure_msl != null ? Math.round(cur.pressure_msl) : '--';
                 const windSpd = cur.wind_speed_10m != null ? Math.round(cur.wind_speed_10m) : '--';
                 const windGust = cur.wind_gusts_10m != null ? Math.round(cur.wind_gusts_10m) : '--';
                 const windDir = windDegToDir(cur.wind_direction_10m);
@@ -4656,19 +4663,21 @@ renderTeamCards();
 
                 const nextSlots = [];
                 if (Array.isArray(hourly.time)) {
-                    const nowPrefix = dateIso === D ? new Date().toISOString().slice(0, 13) : `${dateIso}T08`;
+                    const nowPrefix = dateIso === D ? new Date().toISOString().slice(0, 13) : `${dateIso}T07`;
                     let startIdx = hourly.time.findIndex(t => t >= nowPrefix);
                     if (startIdx < 0) startIdx = 0;
-                    for (let i = startIdx; i < Math.min(hourly.time.length, startIdx + 12); i += 3) {
+                    for (let i = startIdx; i < Math.min(hourly.time.length, startIdx + 12); i += 2) {
                         const hh = String(hourly.time[i]).split('T')[1]?.slice(0, 5) || '';
-                        const tVal = hourly.temperature_2m?.[i] != null ? Math.round(hourly.temperature_2m[i]) : '--';
+                        const tVal = hourly.temperature_2m?.[i] != null ? (Math.round(hourly.temperature_2m[i] * 10) / 10) : '--';
                         const wVal = hourly.wind_speed_10m?.[i] != null ? Math.round(hourly.wind_speed_10m[i]) : '--';
                         const wDir = windDegToDir(hourly.wind_direction_10m?.[i]);
+                        const pProb = hourly.precipitation_probability?.[i] != null ? Math.round(hourly.precipitation_probability[i]) : null;
                         const cTxt = describeWeatherCode(hourly.weather_code?.[i]).split(' ')[0];
-                        nextSlots.push(`<div class="p-2 rounded-xl bg-white border border-[#dce6df] text-center min-w-[74px]">
+                        nextSlots.push(`<div class="p-2 rounded-xl bg-white border border-[#dce6df] text-center min-w-[78px]">
                             <div class="text-[11px] font-extrabold text-[#163829]">${E(hh)}</div>
                             <div class="text-sm my-0.5">${E(cTxt)} <b>${E(tVal)}°</b></div>
                             <div class="text-[10px] font-bold text-slate-600">💨 ${E(wVal)} km/h ${E(wDir)}</div>
+                            ${pProb != null ? `<div class="text-[10px] font-bold text-sky-700 mt-0.5">💧 ${E(pProb)}%</div>` : ''}
                         </div>`);
                     }
                 }
@@ -4676,30 +4685,38 @@ renderTeamCards();
                 box.innerHTML = `
                     <div class="flex items-center justify-between gap-2 flex-wrap">
                         <div>
-                            <div class="text-xs font-extrabold text-[#163829]">Météo à ${E(s.weatherCityLabel || 'Mosset (66500)')} · ${fd(dateIso)}</div>
-                            <div class="text-base font-extrabold text-[#10231b] mt-0.5">${E(condText)} · <b>${E(curTemp)}°C</b> <span class="text-xs font-bold text-slate-500">(Min ${E(minT)}° / Max ${E(maxT)}°)</span></div>
+                            <div class="text-xs font-extrabold text-[#163829]">Météo à ${E(s.weatherCityLabel || 'Mosset (66500)')} (${E(s.weatherElevation ?? 750)} m) · ${fd(dateIso)}</div>
+                            <div class="text-base font-extrabold text-[#10231b] mt-0.5">${E(condText)} · <b>${E(curTemp)}°C</b> <span class="text-xs font-bold text-slate-600">(Ressenti ${E(feelsLike)}° · Min ${E(minT)}° / Max ${E(maxT)}°)</span></div>
                         </div>
                         <div class="flex items-center gap-1.5 np">
                             <a href="${E(s.meteoFranceUrl || 'https://pro.meteofrance.com/page/index/affiche/id/247399/insee/66119002')}" target="_blank" rel="noopener noreferrer" class="btn btn-soft text-[11px] py-1 px-2.5">Météo-France Pro (66119002)</a>
                             <button type="button" class="btn btn-soft text-[11px] py-1 px-2.5" onclick="delete _weatherCache['${E(cacheKey)}'];loadMossetWeather('${E(targetId)}','${E(dateIso)}')">Actualiser</button>
                         </div>
                     </div>
-                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-2 text-xs">
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-2 text-xs">
                         <div class="p-2 rounded-xl bg-[#f4f8f5] border border-[#dce6df]">
                             <div class="text-[10px] font-bold text-slate-500">💨 Vent &amp; rafales</div>
-                            <div class="font-extrabold text-[#10231b] mt-0.5">${E(windSpd)} km/h ${E(windDir)} <span class="text-slate-500 font-bold">(raf. ${E(windGust)} / max ${E(maxGust)} km/h)</span></div>
+                            <div class="font-extrabold text-[#10231b] mt-0.5">${E(windSpd)} km/h ${E(windDir)}</div>
+                            <div class="text-[10px] text-slate-600">Rafales ${E(windGust)} · Max ${E(maxGust)} km/h</div>
+                        </div>
+                        <div class="p-2 rounded-xl bg-[#f4f8f5] border border-[#dce6df]">
+                            <div class="text-[10px] font-bold text-slate-500">💧 Pluie &amp; humidité</div>
+                            <div class="font-extrabold text-[#10231b] mt-0.5">${rainProbMax != null ? `${E(rainProbMax)}% · ` : ''}${E(rainSum)} mm</div>
+                            <div class="text-[10px] text-slate-600">Humidité ${E(humidity)}% · ${E(pressure)} hPa</div>
                         </div>
                         <div class="p-2 rounded-xl bg-[#f4f8f5] border border-[#dce6df]">
                             <div class="text-[10px] font-bold text-slate-500">🌅 Lever du soleil</div>
                             <div class="font-extrabold text-[#9a5b13] mt-0.5">${E(sunriseStr)}</div>
+                            <div class="text-[10px] text-slate-600">Aube civile / jour</div>
                         </div>
                         <div class="p-2 rounded-xl bg-[#f4f8f5] border border-[#dce6df]">
                             <div class="text-[10px] font-bold text-slate-500">🌇 Coucher du soleil</div>
                             <div class="font-extrabold text-[#9a5b13] mt-0.5">${E(sunsetStr)}</div>
+                            <div class="text-[10px] text-slate-600">Fin de journée</div>
                         </div>
                     </div>
                     ${nextSlots.length ? `<div class="mt-2">
-                        <div class="text-[11px] font-extrabold text-[#163829] mb-1">Évolution à venir (température &amp; vent)</div>
+                        <div class="text-[11px] font-extrabold text-[#163829] mb-1">Évolution à venir (toutes les 2 h · température, vent &amp; pluie)</div>
                         <div class="flex gap-1.5 overflow-x-auto pb-1">${nextSlots.join('')}</div>
                     </div>` : ''}
                 `;
@@ -4712,9 +4729,10 @@ renderTeamCards();
 
             box.innerHTML = `<div class="text-xs text-slate-500 py-1">Chargement de la météo à Mosset...</div>`;
             try {
-                const wLat = Number.isFinite(Number(s.weatherLat)) ? Number(s.weatherLat) : 42.675;
-                const wLng = Number.isFinite(Number(s.weatherLng)) ? Number(s.weatherLng) : 2.314;
-                const url = `https://api.open-meteo.com/v1/forecast?latitude=${wLat}&longitude=${wLng}&current=temperature_2m,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m&hourly=temperature_2m,weather_code,wind_speed_10m,wind_direction_10m&daily=sunrise,sunset,temperature_2m_max,temperature_2m_min,wind_gusts_10m_max&timezone=Europe%2FParis&past_days=14&forecast_days=7`;
+                const wLat = Number.isFinite(Number(s.weatherLat)) ? Number(s.weatherLat) : 42.7;
+                const wLng = Number.isFinite(Number(s.weatherLng)) ? Number(s.weatherLng) : 2.3;
+                const wElev = Number.isFinite(Number(s.weatherElevation)) ? Number(s.weatherElevation) : 750;
+                const url = `https://api.open-meteo.com/v1/forecast?latitude=${wLat}&longitude=${wLng}&elevation=${wElev}&current=temperature_2m,apparent_temperature,relative_humidity_2m,pressure_msl,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m&hourly=temperature_2m,weather_code,wind_speed_10m,wind_direction_10m,precipitation_probability&daily=sunrise,sunset,temperature_2m_max,temperature_2m_min,wind_gusts_10m_max,precipitation_sum,precipitation_probability_max&timezone=Europe%2FParis&past_days=14&forecast_days=7`;
                 const resp = await fetch(url);
                 if (!resp.ok) throw new Error('HTTP ' + resp.status);
                 const json = await resp.json();
@@ -5661,11 +5679,11 @@ renderTeamCards();
                             </div>
                             <div>
                                 <label>Latitude</label>
-                                <input type="number" step="any" class="in text-xs" value="${E(s.weatherLat ?? 42.675)}" onchange="s.weatherLat=+this.value||42.675;Object.keys(_weatherCache).forEach(k=>delete _weatherCache[k]);save()">
+                                <input type="number" step="any" class="in text-xs" value="${E(s.weatherLat ?? 42.7)}" onchange="s.weatherLat=+this.value||42.7;Object.keys(_weatherCache).forEach(k=>delete _weatherCache[k]);save()">
                             </div>
                             <div>
                                 <label>Longitude</label>
-                                <input type="number" step="any" class="in text-xs" value="${E(s.weatherLng ?? 2.314)}" onchange="s.weatherLng=+this.value||2.314;Object.keys(_weatherCache).forEach(k=>delete _weatherCache[k]);save()">
+                                <input type="number" step="any" class="in text-xs" value="${E(s.weatherLng ?? 2.3)}" onchange="s.weatherLng=+this.value||2.3;Object.keys(_weatherCache).forEach(k=>delete _weatherCache[k]);save()">
                             </div>
                         </div>
                         <label>Lien station Météo-France Pro</label>
